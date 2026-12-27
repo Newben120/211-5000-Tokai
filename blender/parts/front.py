@@ -72,7 +72,7 @@ def build_windows(cx):
     # destination sign glass and frame; the sign surface itself is a separate display node
     w, h = FRONT['display']['size']
     yc = FRONT['display']['yCentre']
-    for m, bm in sheet(rrect(0, yc, w, h, .05), -.010).items():
+    for m, bm in sheet(rrect(0, yc, w, h, .05), -.010, mats=('mat_glass_display',)).items():
         g.add(bm, m)
     loop_strip(t, [on(rrect(0, yc, w + .02, h + .02, .06), .001), on(rrect(0, yc, w + .016, h + .016, .058), .004), on(rrect(0, yc, w - .016, h - .016, .045), .003), on(rrect(0, yc, w - .016, h - .016, .045), -.05)], 'mat_rubber')
     # wipers: arm, blade and pivot (M3)
@@ -405,7 +405,7 @@ def build_displays(cx):
         rad = h * .42 if h < .2 else .06
         body.ring_frame(b, s, z, y, w, h, rad, .014, .005, 'mat_stainless_body', .002)
         body.ring_frame(b, s, z, y, w - .004, h - .004, rad, .001, -.004, 'mat_rubber', .008)
-        g.prism(rrect(z, y, w, h, rad), 'x', *sorted((s * (HALF - .010), s * (HALF - .014))), 'mat_glass_lamp')
+        g.prism(rrect(z, y, w, h, rad), 'x', *sorted((s * (HALF - .010), s * (HALF - .014))), 'mat_glass_display')
     if cx.car['cab']:
         w, h = FRONT['display']['size']
         y = FRONT['display']['yCentre']
