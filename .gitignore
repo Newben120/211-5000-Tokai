@@ -1,0 +1,7 @@
+node_modules/
+dist/
+__pycache__/
+*.blend1
+.env*
+# Real-train reference photos are never committed (see REFERENCES.md)
+research/

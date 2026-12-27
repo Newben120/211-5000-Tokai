@@ -1,0 +1,11 @@
+{
+  "updated": "2026-12-27",
+  "phase": 1,
+  "state": "research",
+  "set": "K20",
+  "repository": { "url": "https://github.com/Newben120/211-5000-Tokai", "visibility": "public", "defaultBranch": "main", "workBranch": "claude/determined-feynman-72qov8" },
+  "site": { "url": "https://newben120.github.io/211-5000-Tokai/", "published": false, "pagesEnabled": true, "pagesSource": "unknown" },
+  "done": ["リポジトリ確認", "制作環境確認", "仕様契約の初版", "編成・寸法データの初版"],
+  "next": ["未読資料の読解", "基準時点の決定", "車体断面と前頭部のモデリング"],
+  "checkpoint": "git log -1 で確認"
+}

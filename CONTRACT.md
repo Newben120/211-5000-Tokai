@@ -1,0 +1,42 @@
+# 車両・マップ統合契約
+
+## 座標と単位
+- 1単位 = 1 m。glTF / Three.js の右手系、+Y が上。
+- 車両ローカル原点: 車体長手方向の中央、軌道中心、レール面 (y = 0)。
+- +Z = 中津川方 (クモハ側)、-Z = 名古屋方 (クハ側)。中津川方を向いて左が +X、右が -X。
+- Blender 側は Z が上、-Y が中津川方。glTF 出力の軸変換で上記に一致する。
+- 寸法は `data/dimensions.json`。`provisional` の値は変更されうる。
+
+## 編成
+- 車両間隔は連結面間 20.0 m。1号車から順に z = +30, +10, -10, -30。
+- 1車両 = 1 GLB。マップ側は編成定義 (`data/formation.json`) を読み、任意の両数・他形式と連結できる。
+
+## ノード階層
+```
+<carId>                     原点・レール面基準
+├─ body                     車体 (固定)
+│  ├─ door_<L|R><1-3>_<a|b> 乗降扉 (ローカルZ方向に移動)
+│  ├─ display_side_<L|R>    側面表示器
+│  └─ display_front_*       前面表示 (先頭車のみ)
+├─ bogie_<1|2>              旋回軸 = 台車中心、ローカルY回転
+│  └─ axle_<1|2>            車輪回転軸、ローカルX回転
+├─ coupler_<front|rear>     連結器中心、ローカルY回転
+├─ pantograph               昇降リンク (クモハのみ)
+└─ interior_provisional     Phase 2 で置換する暫定内部
+```
+
+## 制御API (`src/vehicle/`)
+| 項目 | 値 |
+|---|---|
+| `setDestination(id)` / `setServiceType(id)` | 編成全体で同期。データは外部JSON |
+| `setHeadlights(state)` / `setTaillights(state)` | 先頭車ごと |
+| `setDoors(side, 0..1)` | 開度 |
+| `setPantograph(0..1)` | 0 = 折畳み、1 = 上昇 |
+| `update(dt, state)` | `state` = 速度 m/s、ノッチ、ブレーキ、主回路状態。Phase 1 は速度による車輪回転のみ使用 |
+
+音響は `state` を購読する別モジュールとし、車両モデルに依存させない。
+
+## アセット
+- 編集用マスター: Blender 生成スクリプトと .blend。配信用: `assets/web/*.glb`。
+- 材質名は `mat_<素材>_<用途>`。マップ固有の地面・照明を車両GLBに含めない。
+- 衝突形状は `collider_*`、LOD は `lod<n>` とする。

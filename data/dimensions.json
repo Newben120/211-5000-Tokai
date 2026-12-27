@@ -1,0 +1,20 @@
+{
+  "schema": "k20-dimensions/1",
+  "unit": "m",
+  "note": "confidence: confirmed = 公開資料で数値を確認 / provisional = 根拠不十分、要照合",
+  "values": {
+    "carLength": { "value": 20.0, "confidence": "confirmed", "ref": "W1" },
+    "bodyLengthCab": { "value": 19.57, "confidence": "confirmed", "ref": "W1" },
+    "bodyLengthMid": { "value": 19.5, "confidence": "confirmed", "ref": "W1" },
+    "bodyWidth": { "value": 2.95, "confidence": "confirmed", "ref": "W1" },
+    "gutterWidth": { "value": 2.966, "confidence": "confirmed", "ref": "W1" },
+    "roofHeight": { "value": 3.67, "confidence": "confirmed", "ref": "W1" },
+    "airconTop": { "value": 3.97, "confidence": "confirmed", "ref": "W1" },
+    "floorHeight": { "value": 1.18, "confidence": "confirmed", "ref": "W1" },
+    "pantographFolded": { "value": 4.14, "confidence": "confirmed", "ref": "W1", "note": "登場時 (PS21系) の値。C-PS27 換装後は未確認" },
+    "gauge": { "value": 1.067, "confidence": "confirmed", "ref": "在来線標準" },
+    "bogieCentres": { "value": 13.8, "confidence": "provisional", "ref": "検索要約のみ、原典未読" },
+    "wheelbase": { "value": 2.3, "confidence": "provisional", "ref": "未照合" },
+    "wheelDiameter": { "value": 0.86, "confidence": "provisional", "ref": "未照合" }
+  }
+}
