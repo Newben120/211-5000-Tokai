@@ -1,0 +1,303 @@
+"""Shared modelling helpers.
+
+All geometry is authored directly in contract axes (x left, y up, z toward Nakatsugawa),
+in metres, and exported with export_yup=False so glTF receives the same numbers.
+"""
+import math, os, sys
+import bpy, bmesh
+from mathutils import Vector, Matrix
+
+# name: (base colour linear RGB, metallic, roughness, extras)
+MATS = {
+    'mat_stainless_body':  ((0.56, 0.55, 0.53), 1.0, 0.34, {}),
+    'mat_stainless_door':  ((0.52, 0.51, 0.49), 1.0, 0.28, {}),
+    'mat_stainless_dull':  ((0.42, 0.41, 0.40), 1.0, 0.45, {}),
+    'mat_paint_white':     ((0.80, 0.80, 0.78), 0.0, 0.32, {'coat': 0.4}),
+    'mat_paint_orange':    ((0.78, 0.22, 0.035), 0.0, 0.38, {'coat': 0.3}),
+    'mat_paint_green':     ((0.004, 0.19, 0.115), 0.0, 0.38, {'coat': 0.3}),
+    'mat_paint_black':     ((0.012, 0.012, 0.013), 0.0, 0.35, {}),
+    'mat_paint_roof':      ((0.10, 0.11, 0.125), 0.0, 0.78, {}),
+    'mat_paint_aircon':    ((0.33, 0.33, 0.32), 0.3, 0.55, {}),
+    'mat_paint_underfloor':((0.17, 0.175, 0.18), 0.1, 0.62, {}),
+    'mat_paint_bogie':     ((0.22, 0.23, 0.24), 0.1, 0.55, {}),
+    'mat_paint_skirt':     ((0.36, 0.38, 0.41), 0.0, 0.5, {}),
+    'mat_steel_wheel':     ((0.20, 0.17, 0.15), 0.8, 0.55, {}),
+    'mat_steel_tread':     ((0.62, 0.61, 0.60), 1.0, 0.2, {}),
+    'mat_steel_cast':      ((0.13, 0.12, 0.115), 0.6, 0.62, {}),
+    'mat_aluminium':       ((0.66, 0.66, 0.65), 1.0, 0.4, {}),
+    'mat_copper':          ((0.50, 0.24, 0.12), 1.0, 0.45, {}),
+    'mat_porcelain':       ((0.62, 0.62, 0.58), 0.0, 0.2, {}),
+    'mat_rubber':          ((0.014, 0.014, 0.015), 0.0, 0.72, {}),
+    'mat_carbon':          ((0.02, 0.02, 0.02), 0.2, 0.6, {}),
+    'mat_mesh_dark':       ((0.03, 0.03, 0.032), 0.4, 0.7, {}),
+    'mat_glass_window':    ((0.55, 0.60, 0.58), 0.0, 0.03, {'alpha': 0.28}),
+    'mat_glass_lamp':      ((0.92, 0.93, 0.92), 0.0, 0.04, {'alpha': 0.22}),
+    'mat_reflector':       ((0.86, 0.86, 0.84), 1.0, 0.12, {}),
+    'mat_interior_wall':   ((0.55, 0.50, 0.42), 0.0, 0.7, {}),
+    'mat_interior_seat':   ((0.20, 0.05, 0.05), 0.0, 0.9, {}),
+    'mat_interior_floor':  ((0.16, 0.12, 0.10), 0.0, 0.8, {}),
+}
+
+
+def mat(name):
+    m = bpy.data.materials.get(name)
+    if m:
+        return m
+    col, metal, rough, ex = MATS[name]
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    b = m.node_tree.nodes['Principled BSDF']
+    b.inputs['Base Color'].default_value = (*col, 1)
+    b.inputs['Metallic'].default_value = metal
+    b.inputs['Roughness'].default_value = rough
+    if 'coat' in ex:
+        b.inputs['Coat Weight'].default_value = ex['coat']
+        b.inputs['Coat Roughness'].default_value = 0.15
+    if 'alpha' in ex:
+        b.inputs['Alpha'].default_value = ex['alpha']
+        m.surface_render_method = 'BLENDED'
+    return m
+
+
+def reset():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+
+
+def node(name, parent=None, loc=(0, 0, 0)):
+    o = bpy.data.objects.new(name, None)
+    o.empty_display_size = 0.15
+    bpy.context.scene.collection.objects.link(o)
+    o.location = loc
+    if parent:
+        o.parent = parent
+    return o
+
+
+class Build:
+    """Accumulates primitives with per-part materials, then makes one object."""
+
+    def __init__(self):
+        self.bm = bmesh.new()
+        self.mats = []
+
+    def _mi(self, name):
+        if name not in self.mats:
+            self.mats.append(name)
+        return self.mats.index(name)
+
+    def add(self, bm, material, matrix=None):
+        """Merge a temporary bmesh (consumed)."""
+        mi = self._mi(material)
+        for f in bm.faces:
+            f.material_index = mi
+        if matrix is not None:
+            bm.transform(matrix)
+            if matrix.determinant() < 0:
+                bmesh.ops.reverse_faces(bm, faces=bm.faces[:])
+        me = bpy.data.meshes.new('_t')
+        bm.to_mesh(me)
+        bm.free()
+        self.bm.from_mesh(me)
+        bpy.data.meshes.remove(me)
+        return self
+
+    def box(self, c, s, material, bevel=0.0, seg=2, rot=None):
+        bm = bmesh.new()
+        bmesh.ops.create_cube(bm, size=1.0)
+        bmesh.ops.scale(bm, vec=s, verts=bm.verts)
+        if bevel:
+            bmesh.ops.bevel(bm, geom=bm.edges[:], offset=min(bevel, min(s) * 0.49), segments=seg, profile=0.5, affect='EDGES')
+        m = Matrix.Translation(c)
+        if rot is not None:
+            m = m @ rot.to_4x4()
+        return self.add(bm, material, m)
+
+    def cyl(self, c, r, length, axis, material, seg=32, r2=None, bevel=0.0):
+        """Solid cylinder or cone centred at c along 'x', 'y', 'z' or a vector."""
+        bm = bmesh.new()
+        bmesh.ops.create_cone(bm, cap_ends=True, segments=seg, radius1=r, radius2=r if r2 is None else r2, depth=length)
+        if bevel:
+            es = [e for e in bm.edges if len(e.link_faces) == 2 and any(len(f.verts) > 4 for f in e.link_faces)]
+            bmesh.ops.bevel(bm, geom=es, offset=bevel, segments=2, profile=0.5, affect='EDGES')
+        d = Vector({'x': (1, 0, 0), 'y': (0, 1, 0), 'z': (0, 0, 1)}[axis] if isinstance(axis, str) else axis).normalized()
+        return self.add(bm, material, Matrix.Translation(c) @ d.to_track_quat('Z', 'Y').to_matrix().to_4x4())
+
+    def rod(self, a, b, r, material, seg=12):
+        a, b = Vector(a), Vector(b)
+        return self.cyl((a + b) / 2, r, (b - a).length, b - a, material, seg)
+
+    def tube(self, pts, r, material, seg=10, bend=0.0, cap=True):
+        """Pipe or cable along points; bend > 0 rounds the corners with that radius."""
+        P = [Vector(p) for p in pts]
+        if bend and len(P) > 2:
+            Q = [P[0]]
+            for i in range(1, len(P) - 1):
+                a, o, b = P[i - 1], P[i], P[i + 1]
+                k = min(bend, (a - o).length * .49, (b - o).length * .49)
+                p0, p1 = o + (a - o).normalized() * k, o + (b - o).normalized() * k
+                for t in range(7):
+                    t /= 6
+                    Q.append(p0 * (1 - t) ** 2 + o * 2 * t * (1 - t) + p1 * t * t)
+            P = Q + [P[-1]]
+        bm = bmesh.new()
+        rings, up = [], None
+        for i, p in enumerate(P):
+            t = (P[min(i + 1, len(P) - 1)] - P[max(i - 1, 0)]).normalized()
+            if up is None:
+                up = t.orthogonal().normalized()
+            up = (up - t * up.dot(t)).normalized()
+            s = t.cross(up)
+            rings.append([bm.verts.new(p + (up * math.cos(a) + s * math.sin(a)) * r)
+                          for a in (2 * math.pi * k / seg for k in range(seg))])
+        for A, B in zip(rings, rings[1:]):
+            for k in range(seg):
+                bm.faces.new((A[k], A[(k + 1) % seg], B[(k + 1) % seg], B[k]))
+        if cap:
+            bm.faces.new(rings[0][::-1])
+            bm.faces.new(rings[-1])
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        return self.add(bm, material)
+
+    def prism(self, poly, axis, lo, hi, material, bevel=0.0):
+        """Extrude a 2D polygon. axis 'x': poly is (z, y); 'y': (x, z); 'z': (x, y)."""
+        f = {'x': lambda a, b, t: (t, b, a), 'y': lambda a, b, t: (a, t, b), 'z': lambda a, b, t: (a, b, t)}[axis]
+        bm = bmesh.new()
+        A = [bm.verts.new(f(a, b, lo)) for a, b in poly]
+        B = [bm.verts.new(f(a, b, hi)) for a, b in poly]
+        n = len(poly)
+        bm.faces.new(A)
+        bm.faces.new(B[::-1])
+        for i in range(n):
+            bm.faces.new((A[i], B[i], B[(i + 1) % n], A[(i + 1) % n]))
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        if bevel:
+            bmesh.ops.bevel(bm, geom=bm.edges[:], offset=bevel, segments=2, profile=0.5, affect='EDGES')
+        return self.add(bm, material)
+
+    def lathe(self, prof, c, axis, material, seg=48):
+        """Revolve (radius, along-axis) points about an axis through c."""
+        bm = bmesh.new()
+        rings = [[bm.verts.new((r * math.cos(a), r * math.sin(a), h)) for a in (2 * math.pi * k / seg for k in range(seg))]
+                 if r > 1e-6 else [bm.verts.new((0, 0, h))] for r, h in prof]
+        for A, B in zip(rings, rings[1:]):
+            for k in range(seg):
+                q = [A[k % len(A)], A[(k + 1) % len(A)], B[(k + 1) % len(B)], B[k % len(B)]]
+                q = list(dict.fromkeys(q))
+                if len(q) > 2:
+                    bm.faces.new(q)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        d = Vector({'x': (1, 0, 0), 'y': (0, 1, 0), 'z': (0, 0, 1)}[axis])
+        return self.add(bm, material, Matrix.Translation(c) @ d.to_track_quat('Z', 'Y').to_matrix().to_4x4())
+
+    def bolts(self, pts, axis, material='mat_steel_cast', r=0.011, h=0.01):
+        for p in pts:
+            self.cyl(p, r, h, axis, material, seg=6)
+        return self
+
+    def louvre(self, c, w, h, n, axis, material, depth=0.012):
+        """Horizontal slats on a face whose outward normal is axis ('x', '-x', 'z', '-z')."""
+        s = -1 if axis[0] == '-' else 1
+        for i in range(n):
+            y = c[1] - h / 2 + h * (i + .5) / n
+            size = (depth, h / n * .55, w) if axis[-1] == 'x' else (w, h / n * .55, depth)
+            ang = Matrix.Rotation(-0.5 * s, 3, 'Z') if axis[-1] == 'x' else Matrix.Rotation(0.5 * s, 3, 'X')
+            self.box((c[0], y, c[2]), size, material, rot=ang)
+        return self
+
+    def obj(self, name, parent=None, loc=(0, 0, 0), smooth=35):
+        me = bpy.data.meshes.new(name)
+        self.bm.to_mesh(me)
+        self.bm.free()
+        for m in self.mats:
+            me.materials.append(mat(m))
+        o = bpy.data.objects.new(name, me)
+        bpy.context.scene.collection.objects.link(o)
+        o.location = loc
+        if parent:
+            o.parent = parent
+        finish_mesh(me, smooth)
+        return o
+
+
+def finish_mesh(me, smooth=35):
+    """Angle-based smoothing and box-projected UVs (1 UV unit = 1 m, u along z on sides)."""
+    me.shade_smooth()
+    me.set_sharp_from_angle(angle=math.radians(smooth))
+    uv = me.uv_layers.get('UVMap') or me.uv_layers.new(name='UVMap')
+    for p in me.polygons:
+        n = p.normal
+        a = max(range(3), key=lambda i: abs(n[i]))
+        for li in p.loop_indices:
+            v = me.vertices[me.loops[li].vertex_index].co
+            uv.data[li].uv = (v.z, v.y) if a == 0 else ((v.x, v.z) if a == 1 else (v.x, v.y))
+
+
+def tris(objs=None):
+    n = 0
+    for o in objs or bpy.data.objects:
+        if o.type == 'MESH':
+            o.data.calc_loop_triangles()
+            n += len(o.data.loop_triangles)
+    return n
+
+
+def export_glb(root, path):
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in [root, *root.children_recursive]:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = root
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_yup=False,
+                              export_apply=True, export_animations=False, export_extras=True)
+
+
+def preview(path, eye, target, fov=30, size=(960, 600), samples=24, threads=2, sun=(0.5, 0.9, 0.6), ground=None):
+    """Neutral-light Cycles render. eye and target are in contract axes (y up)."""
+    sc = bpy.context.scene
+    cam = bpy.data.objects.get('_cam') or bpy.data.objects.new('_cam', bpy.data.cameras.new('_cam'))
+    if cam.name not in sc.collection.objects:
+        sc.collection.objects.link(cam)
+    e, t = Vector(eye), Vector(target)
+    f = (t - e).normalized()
+    r = f.cross(Vector((0, 1, 0))).normalized()
+    u = r.cross(f)
+    cam.matrix_world = Matrix(((r.x, u.x, -f.x, e.x), (r.y, u.y, -f.y, e.y), (r.z, u.z, -f.z, e.z), (0, 0, 0, 1)))
+    cam.data.angle = math.radians(fov)
+    cam.data.clip_start = 0.02
+    sc.camera = cam
+    if '_sun' not in bpy.data.objects:
+        s = bpy.data.objects.new('_sun', bpy.data.lights.new('_sun', 'SUN'))
+        s.data.energy = 3.0
+        s.data.angle = 0.15
+        s.rotation_mode = 'QUATERNION'
+        s.rotation_quaternion = Vector(sun).to_track_quat('Z', 'Y')
+        sc.collection.objects.link(s)
+        w = bpy.data.worlds.new('_w')
+        w.use_nodes = True
+        nt = w.node_tree
+        g = nt.nodes.new('ShaderNodeTexGradient')
+        c = nt.nodes.new('ShaderNodeTexCoord')
+        mp = nt.nodes.new('ShaderNodeMapping')
+        rp = nt.nodes.new('ShaderNodeValToRGB')
+        mp.inputs['Rotation'].default_value = (0, 0, -math.pi / 2)
+        mp.inputs['Location'].default_value = (0.5, 0, 0)
+        mp.inputs['Scale'].default_value = (0.5, 0.5, 0.5)
+        rp.color_ramp.elements[0].color = (0.16, 0.15, 0.14, 1)
+        rp.color_ramp.elements[0].position = 0.46
+        rp.color_ramp.elements[1].color = (0.75, 0.80, 0.88, 1)
+        rp.color_ramp.elements[1].position = 0.56
+        nt.links.new(c.outputs['Generated'], mp.inputs['Vector'])
+        nt.links.new(mp.outputs[0], g.inputs[0])
+        nt.links.new(g.outputs[0], rp.inputs[0])
+        nt.links.new(rp.outputs[0], nt.nodes['Background'].inputs[0])
+        sc.world = w
+    sc.render.engine = 'CYCLES'
+    sc.cycles.samples = samples
+    sc.cycles.use_denoising = True
+    sc.render.threads_mode = 'FIXED'
+    sc.render.threads = threads
+    sc.render.resolution_x, sc.render.resolution_y = size
+    sc.render.resolution_percentage = 100
+    sc.view_settings.view_transform = 'AgX'
+    sc.render.filepath = path
+    bpy.ops.render.render(write_still=True)
