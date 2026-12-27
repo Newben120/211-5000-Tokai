@@ -17,11 +17,15 @@
 ├─ body                     車体 (固定)
 │  ├─ door_<L|R><1-3>_<a|b> 乗降扉 (ローカルZ方向に移動)
 │  ├─ display_side_<L|R>    側面表示器
-│  └─ display_front_*       前面表示 (先頭車のみ)
+│  ├─ display_front_<front|rear>        前面表示 (先頭車のみ、front = 中津川方の先頭)
+│  ├─ headlight_<front|rear>_<L|R>      前照灯レンズ
+│  └─ taillight_<front|rear>_<L|R>      尾灯レンズ
 ├─ bogie_<1|2>              旋回軸 = 台車中心、ローカルY回転
 │  └─ axle_<1|2>            車輪回転軸、ローカルX回転
 ├─ coupler_<front|rear>     連結器中心、ローカルY回転
-├─ pantograph               昇降リンク (クモハのみ)
+├─ roof                     屋根上機器
+├─ underfloor               床下機器 (子ノードに名称・型式・根拠・確度)
+├─ pantograph               昇降リンク (クモハのみ、寸法は extras)
 └─ interior_provisional     Phase 2 で置換する暫定内部
 ```
 
@@ -39,4 +43,6 @@
 ## アセット
 - 編集用マスター: Blender 生成スクリプトと .blend。配信用: `assets/web/*.glb`。
 - 材質名は `mat_<素材>_<用途>`。マップ固有の地面・照明を車両GLBに含めない。
+- 扉の番号は中津川方から 1, 2, 3。a = 中津川方の戸、b = 名古屋方の戸。a は +Z、b は -Z へ最大 0.62 m 動く。
+- 表示面 (`display_*`) は UV 0〜1 の四辺形。見る側から左下が (0,0)。画像はビューア側で描く。
 - 衝突形状は `collider_*`、LOD は `lod<n>` とする。

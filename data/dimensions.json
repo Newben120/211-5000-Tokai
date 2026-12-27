@@ -162,8 +162,8 @@
   ],
   "windowOuterTopY": 3.4,
   "windowX": [
-   0.44,
-   1.36
+   0.45,
+   1.37
   ],
   "orange": [
    1.58,
@@ -176,7 +176,7 @@
   "maskBottomY": 1.007,
   "maskDepth": 0.17,
   "lampCase": {
-   "xCentre": 0.88,
+   "xCentre": 1.005,
    "yCentre": 1.735,
    "size": [
     0.6,
@@ -191,18 +191,28 @@
    ]
   },
   "gangway": {
-   "width": 0.94,
+   "width": 0.92,
    "yBottom": 1.11,
    "yTop": 3.17
   },
   "stepBar": {
-   "xCentre": 0.8,
+   "xCentre": 0.83,
    "y": 1.2,
-   "width": 0.5
+   "width": 0.55
   },
   "skirt": {
-   "bottomY": 0.17,
-   "width": 2.55
+   "topY": 0.99,
+   "mainBottomY": 0.43,
+   "bottomY": 0.16,
+   "halfWidth": 1.27,
+   "cutoutHalf": 0.65,
+   "cutoutY": 0.6,
+   "notchHalf": 0.29,
+   "notchY": 0.3,
+   "socketHoleSide": {
+    "kumoha": "+x",
+    "kuha": "-x"
+   }
   }
  },
  "roof": {
