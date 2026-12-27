@@ -32,6 +32,7 @@ MATS = {
     'mat_mesh_dark':       ((0.03, 0.03, 0.032), 0.4, 0.7, {}),
     'mat_glass_window':    ((0.55, 0.60, 0.58), 0.0, 0.03, {'alpha': 0.28}),
     'mat_glass_lamp':      ((0.92, 0.93, 0.92), 0.0, 0.04, {'alpha': 0.22}),
+    'mat_seam':            ((0.10, 0.10, 0.10), 0.6, 0.6, {}),
     'mat_glass_frit':      ((0.012, 0.013, 0.014), 0.0, 0.05, {'coat': 1.0}),
     'mat_lens_head':       ((0.90, 0.90, 0.88), 0.0, 0.08, {'alpha': 0.35}),
     'mat_lens_tail':       ((0.42, 0.43, 0.42), 0.0, 0.06, {'alpha': 0.75}),
@@ -42,6 +43,35 @@ MATS = {
     'mat_interior_seat':   ((0.20, 0.05, 0.05), 0.0, 0.9, {}),
     'mat_interior_floor':  ((0.16, 0.12, 0.10), 0.0, 0.8, {}),
 }
+
+
+# material: (normal strength, texture scale); the tile covers 0.5 m at scale 2
+GRAIN = {'mat_stainless_body': (0.35, 2.0), 'mat_stainless_door': (0.22, 2.0), 'mat_stainless_dull': (0.4, 2.0)}
+TEX = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'assets', 'textures')
+
+
+def grain(m, bsdf, strength, scale):
+    """Rolled-steel grain running along the car: roughness (G) with metallic (B), and normals."""
+    nt = m.node_tree
+    uv, mp = nt.nodes.new('ShaderNodeUVMap'), nt.nodes.new('ShaderNodeMapping')
+    uv.uv_map = 'UVMap'
+    mp.inputs['Scale'].default_value = (scale, scale, 1)
+    nt.links.new(uv.outputs[0], mp.inputs[0])
+
+    def img(f):
+        t = nt.nodes.new('ShaderNodeTexImage')
+        t.image = bpy.data.images.load(os.path.join(TEX, f), check_existing=True)
+        t.image.colorspace_settings.name = 'Non-Color'
+        nt.links.new(mp.outputs[0], t.inputs[0])
+        return t
+    sep = nt.nodes.new('ShaderNodeSeparateColor')
+    nt.links.new(img('steel_orm.png').outputs[0], sep.inputs[0])
+    nt.links.new(sep.outputs[1], bsdf.inputs['Roughness'])
+    nt.links.new(sep.outputs[2], bsdf.inputs['Metallic'])
+    nm = nt.nodes.new('ShaderNodeNormalMap')
+    nm.inputs['Strength'].default_value = strength
+    nt.links.new(img('steel_normal.png').outputs[0], nm.inputs['Color'])
+    nt.links.new(nm.outputs[0], bsdf.inputs['Normal'])
 
 
 def mat(name):
@@ -58,6 +88,8 @@ def mat(name):
     if 'coat' in ex:
         b.inputs['Coat Weight'].default_value = ex['coat']
         b.inputs['Coat Roughness'].default_value = 0.15
+    if name in GRAIN:
+        grain(m, b, *GRAIN[name])
     if 'alpha' in ex:
         b.inputs['Alpha'].default_value = ex['alpha']
         m.surface_render_method = 'BLENDED'

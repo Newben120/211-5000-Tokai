@@ -355,9 +355,24 @@ def strip(b, side, y, z0, z1, h, d, material):
     b.prism(poly, 'z', z0, z1, material)
 
 
+def dense(P, Q, step=.08):
+    """Add matching points on the long edges of two outlines so they can follow the tumblehome."""
+    A, B, n = [], [], len(P)
+    for i in range(n):
+        a, b, c, d = P[i], P[(i + 1) % n], Q[i], Q[(i + 1) % n]
+        k = max(1, int(abs(b[1] - a[1]) / step))
+        for j in range(k):
+            t = j / k
+            A.append((a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t))
+            B.append((c[0] + (d[0] - c[0]) * t, c[1] + (d[1] - c[1]) * t))
+    return A, B
+
+
 def ring_frame(b, side, cz, cy, w, h, r, t, out, material, inner=0.0):
     """Raised frame around an opening on the side; t = face width, out = height above the skin."""
     A, B = rrect(cz, cy, w + 2 * t, h + 2 * t, r + t), rrect(cz, cy, w - 2 * inner, h - 2 * inner, max(r - inner, .005))
+    if cy - h / 2 < TUMBLE_Y:
+        A, B = dense(A, B)
     bm = bmesh.new()
 
     def v(p, off):
@@ -420,7 +435,13 @@ def build_sides(cx):
             tr.louvre((side * (HALF + .009), 2.80, z), .095, .18, 13, 'x' if side > 0 else '-x', 'mat_aluminium', .006)
         zc = 1.74
         ring_frame(tr, side, zc, 1.315, .105, .125, .015, .008, .003, 'mat_stainless_dull')
-        tr.box((side * (width(1.315) - .001), 1.315, zc), (.004, .118, .10), 'mat_stainless_body', .001)
+        tr.prism(leaf_section(1.256, 1.374, -.0025, .006, side), 'z', zc - .05, zc + .05, 'mat_stainless_body')
+        x = side * (width(1.35) + .0040)                      # latch mark on the hatch
+        tr.prism([(zc - .018, 1.350), (zc + .018, 1.350), (zc, 1.318)], 'x', *sorted((x - side * .004, x + side * .0006)), 'mat_paint_black')
+        for d in DOORS:                                       # outer sheet joints either side of each doorway
+            for q in (-1, 1):
+                tr.prism(leaf_section(Y0 + .004, 3.045, -.0007, .003, side), 'z', d + q * .712 - .0022, d + q * .712 + .0022, 'mat_seam')
+            tr.prism(leaf_section(Y0 + .003, yb - .024, -.003, .005, side), 'z', d - .705, d + .705, 'mat_stainless_body')
     for side, z in intakes(car):
         w, h = SIDE['speakerGrille']['width'], SIDE['speakerGrille']['height']
         ring_frame(tr, side, z, 3.165, w, h, .008, .015, .004, 'mat_stainless_dull')

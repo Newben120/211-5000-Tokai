@@ -97,8 +97,30 @@ def boxed(text, name, circle=False):
     save(im, name)
 
 
+def steel(n=512):
+    """Tileable grain: long streaks along u, faint mottling, no visible repeat marks."""
+    import numpy as np
+    rng = np.random.default_rng(211)
+
+    def noise(su, sv):
+        f = np.fft.fft2(rng.standard_normal((n, n)))
+        u, v = np.fft.fftfreq(n)[None, :], np.fft.fftfreq(n)[:, None]
+        a = np.fft.ifft2(f * np.exp(-2 * (math.pi ** 2) * ((u * su) ** 2 + (v * sv) ** 2))).real
+        return (a - a.mean()) / a.std()
+    streak, mottle = noise(60, .7) * .7 + noise(18, .5) * .3, noise(40, 26)
+    rough = np.clip(.35 + .022 * streak + .008 * mottle, .2, .6)
+    im = np.stack([np.ones((n, n)), rough, np.ones((n, n))], -1)
+    Image.fromarray((im * 255).round().astype('uint8')).save(os.path.join(OUT, 'steel_orm.png'), optimize=True)
+    h = streak * .32 + mottle * .10
+    dx, dy = np.roll(h, -1, 1) - np.roll(h, 1, 1), np.roll(h, -1, 0) - np.roll(h, 1, 0)
+    v = np.stack([-dx * .10, dy * .10, np.ones((n, n))], -1)
+    v /= np.linalg.norm(v, axis=-1, keepdims=True)
+    Image.fromarray(((v * .5 + .5) * 255).round().astype('uint8')).save(os.path.join(OUT, 'steel_normal.png'), optimize=True)
+
+
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
+    steel()
     side_number('クモハ', '211-5046', 'num_kumoha', True)
     side_number('モハ', '210-5046', 'num_moha')
     side_number('サハ', '211-5003', 'num_saha')
