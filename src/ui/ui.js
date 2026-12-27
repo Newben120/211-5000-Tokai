@@ -1,0 +1,345 @@
+import { LIGHTING } from '../viewer/lighting.js';
+import { CAB_VIEWS, PART_VIEWS, TARGET_VIEWS } from '../viewer/views.js';
+import { choice, group, h, icon, slider, uid } from './dom.js';
+
+const ENDS = [{ id: 'front', label: '中津川方' }, { id: 'rear', label: '名古屋方' }];
+const SIDES = [{ id: 'R', label: '海側' }, { id: 'L', label: '山側' }];
+const phone = window.matchMedia('(max-width: 720px)');
+const touch = window.matchMedia('(pointer: coarse)');
+const HELP = {
+  desk: {
+    orbit: 'ドラッグで回転、右ドラッグで移動、ホイールで拡大縮小。3D画面を選択中は矢印キーで回転、Shift+矢印で移動、+ と - で拡大縮小。',
+    fly: 'ドラッグで向きを変更。W A S D または矢印キーで移動、E と Q で上下、Shiftで速く。右下の移動ボタンも使えます。',
+  },
+  touch: {
+    orbit: '1本指で回転、2本指で移動と拡大縮小。',
+    fly: '画面をなぞると向きが変わります。移動ボタンは押している間だけ進みます。',
+  },
+};
+
+/**
+ * Controls for the viewer.
+ * @param {{viewer: import('../viewer/viewer.js').Viewer, formation: import('../vehicle/index.js').Formation, stage: HTMLElement,
+ *   placeholder: boolean}} options
+ */
+export function createUi({ viewer, formation, stage, placeholder }) {
+  const status = h('div', { class: 'toast', role: 'status', hidden: true });
+  let toastTimer = 0;
+  const toast = (text, ms = 2600) => {
+    status.textContent = text;
+    status.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { status.hidden = true; }, ms);
+  };
+
+  const has = formation.capabilities;
+  const tabs = [
+    { id: 'view', label: '視点', content: viewTab() },
+    { id: 'light', label: '照明', content: lightTab() },
+    has.displaySide || has.displayFront ? { id: 'display', label: '表示器', content: displayTab() } : null,
+    { id: 'device', label: '機器', content: deviceTab() },
+  ].filter((t) => t?.content);
+
+  // ---- 視点 ----
+
+  function viewTab() {
+    let car = null;
+    const show = (v) => () => viewer.applyView(v.id, car);
+    const row = ({ label, views }, act) => (views.length ? h('div', { class: 'field' }, h('span', { text: label }), h('div', { class: 'cells' },
+      views.map((v) => h('button', { type: 'button', text: v.label, 'aria-label': `${label} ${v.label}`, onclick: act(v) })))) : null);
+    const parts = h('div');
+    const partsGroup = group('選択車両の部分', parts);
+    const onlyBox = h('input', { type: 'checkbox', onchange: () => viewer.setVisibleCar(onlyBox.checked && car ? car.id : null) });
+    const only = h('label', { class: 'check' }, onlyBox, '選択車両だけを表示');
+
+    const refresh = () => {
+      partsGroup.hidden = !car;
+      only.hidden = !car;
+      if (!car) return;
+      const present = (v) => !v.needs || car.root.getObjectByName(v.needs);
+      parts.replaceChildren(...PART_VIEWS.map((p) => row({ label: p.label, views: p.views.filter(present) }, show)).filter(Boolean));
+    };
+    const cars = choice({
+      label: '車両の選択', list: true, value: 'all',
+      options: [
+        { id: 'all', label: '編成全体' },
+        ...formation.cars.map((c) => ({ id: c.id, label: c.def.number, note: `${c.def.index}号車` })),
+      ],
+      onchange: (id) => {
+        car = id === 'all' ? null : formation.car(id);
+        if (!car) onlyBox.checked = false;
+        viewer.setVisibleCar(onlyBox.checked ? car.id : null);
+        refresh();
+        viewer.applyView('oblique', car);
+      },
+    });
+    refresh();
+
+    const cabs = CAB_VIEWS.filter((v) => formation.cars.some((c) => c.def.cab === v.end));
+    const mode = choice({
+      label: 'カメラの動かし方', value: 'orbit',
+      options: [{ id: 'orbit', label: '周回' }, { id: 'fly', label: '自由移動' }],
+      onchange: (id) => {
+        viewer.setCameraMode(id);
+        showMode(id);
+        if (id === 'fly' && !phone.matches) viewer.canvas.focus({ preventScroll: true });
+      },
+    });
+    const help = h('p', { class: 'hint' });
+    const showMode = (id) => {
+      stage.dataset.camera = id;
+      help.textContent = HELP[touch.matches ? 'touch' : 'desk'][id];
+    };
+    viewer.onModeChange = (id) => {
+      mode.set(id);
+      showMode(id);
+    };
+    showMode('orbit');
+
+    return [
+      group('車両', cars.root, only),
+      group('視点', TARGET_VIEWS.map((v) => row(v, show))),
+      partsGroup,
+      cabs.length ? group('先頭部', cabs.map((c) => row(c, (v) => () => viewer.applyView(v.id, null)))) : null,
+      group('カメラ', mode.root, help),
+    ];
+  }
+
+  // ---- 照明 ----
+
+  function lightTab() {
+    const modes = choice({
+      label: '照明の種類', list: true, value: viewer.lightingId,
+      options: Object.entries(LIGHTING).map(([id, m]) => ({ id, label: m.label })),
+      onchange: (id) => viewer.setLighting(id),
+    });
+    return [group('照明', modes.root, h('p', { class: 'hint', text: '中立検証は色のない均一な照明です。塗色と形状の確認に使います。' }))];
+  }
+
+  // ---- 表示器 ----
+
+  function displayTab() {
+    const { displays } = formation;
+    const { data } = displays;
+    const animate = () => ({ animate: !viewer.reducedMotion });
+    const stop = h('button', {
+      type: 'button',
+      onclick: () => {
+        if (displays.halted) displays.resume();
+        else displays.halt();
+        changed();
+      },
+    });
+    let watch = 0;
+    const changed = () => {
+      viewer.invalidate();
+      stop.textContent = displays.halted ? '幕送りを再開' : '幕を途中で止める';
+      stop.disabled = !displays.pending;
+      clearTimeout(watch);
+      if (displays.pending && !displays.halted) watch = setTimeout(changed, 120);
+    };
+    const item = (d) => ({ id: d.id, label: d.ja });
+    const service = choice({
+      label: '種別', options: data.services.map(item), value: displays.service.id,
+      onchange: (id) => { formation.setServiceType(id, animate()); changed(); },
+    });
+    const destination = choice({
+      label: '行先', options: data.destinations.map(item), value: displays.destination.id,
+      onchange: (id) => { formation.setDestination(id, animate()); changed(); },
+    });
+    const front = choice({
+      label: '前面の表示', value: displays.frontMode,
+      options: [{ id: 'service', label: '種別' }, { id: 'destination', label: '行先' }],
+      onchange: (id) => { formation.setFrontMode(id, animate()); changed(); },
+    });
+    changed();
+    return [
+      group('種別', service.root),
+      group('行先', destination.root),
+      has.displayFront ? group('前面の表示', front.root) : null,
+      group('幕の動き', stop),
+      h('p', { class: 'hint', text: '収録しているのは写真で確認できた表示だけです。幕のコマ順とコマ数、側面での「普通」の表示方法は未確認です。' }),
+    ];
+  }
+
+  // ---- 機器 ----
+
+  function deviceTab() {
+    const lamps = ENDS.map((end) => {
+      const own = (kind) => formation.cars.some((c) => c.lamps[kind]?.end === end.id);
+      if (!own('head') && !own('tail')) return null;
+      const initial = end.id === 'front' ? 'head' : 'tail';
+      const set = (id) => {
+        formation.setHeadlights({ [end.id]: id === 'head' });
+        formation.setTaillights({ [end.id]: id === 'tail' });
+        viewer.invalidate();
+      };
+      set(initial);
+      const control = choice({
+        label: `${end.label}の灯火`, value: initial, onchange: set,
+        options: [{ id: 'off', label: '消灯' }, { id: 'head', label: '前照灯' }, { id: 'tail', label: '尾灯' }],
+      });
+      return h('div', { class: 'field' }, h('span', { text: end.label }), control.root);
+    }).filter(Boolean);
+    const percent = (n) => `${n}%`;
+    const doors = SIDES.filter((s) => has.doors[s.id]).map((s) => slider({
+      label: s.label, format: percent,
+      oninput: (n) => { formation.setDoors(s.id, n / 100); viewer.vehicleChanged(); },
+    }));
+    const groups = [
+      lamps.length ? group('灯火', lamps) : null,
+      doors.length ? group('扉の開き', doors) : null,
+      has.pantograph ? group('パンタグラフ', slider({
+        label: '上昇', format: percent,
+        oninput: (n) => { formation.setPantograph(n / 100); viewer.vehicleChanged(); },
+      })) : null,
+      has.wheels ? group('走行', slider({
+        label: '速度', max: 110, step: 5, format: (n) => `${n} km/h`, oninput: (n) => viewer.setSpeed(n / 3.6),
+      }), h('p', { class: 'hint', text: '車輪が回転し、線路が車両の下を流れます。車両とカメラは動きません。' })) : null,
+    ].filter(Boolean);
+    return groups.length ? groups : null;
+  }
+
+  // ---- Panel ----
+
+  const bodyId = uid('panel');
+  const panels = tabs.map((t) => h('div', { id: `tabpanel-${t.id}`, role: 'tabpanel', 'aria-labelledby': `tab-${t.id}`, tabindex: -1 }, t.content));
+  const tabButtons = tabs.map((t, i) => h('button', {
+    type: 'button', role: 'tab', id: `tab-${t.id}`, 'aria-controls': `tabpanel-${t.id}`, text: t.label,
+    onclick: () => { select(i); setOpen(true); },
+  }));
+  const body = h('div', { class: 'body', id: bodyId }, panels);
+  const select = (index) => {
+    tabButtons.forEach((b, i) => {
+      b.setAttribute('aria-selected', String(i === index));
+      b.tabIndex = i === index ? 0 : -1;
+      panels[i].hidden = i !== index;
+    });
+    body.scrollTop = 0;
+  };
+  const tablist = h('div', {
+    role: 'tablist', 'aria-label': '操作の種類',
+    onkeydown: (e) => {
+      const at = tabButtons.indexOf(document.activeElement);
+      const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: tabs.length - 1 }[e.key];
+      if (to === undefined || at < 0) return;
+      e.preventDefault();
+      const i = (to + tabs.length) % tabs.length;
+      select(i);
+      tabButtons[i].focus();
+    },
+  }, tabButtons);
+  const fold = h('button', { type: 'button', class: 'fold', 'aria-controls': bodyId, onclick: () => setOpen(panel.dataset.open !== 'true') }, icon('chevron'));
+  const panel = h('section', { class: 'panel', 'aria-label': '操作パネル' }, h('div', { class: 'tabs' }, tablist, fold), body);
+  const setOpen = (open) => {
+    panel.dataset.open = String(open);
+    body.hidden = !open;
+    fold.setAttribute('aria-expanded', String(open));
+    fold.setAttribute('aria-label', open ? '操作パネルをたたむ' : '操作パネルを開く');
+    fold.title = open ? 'たたむ' : '開く';
+  };
+
+  // ---- Header ----
+
+  const capture = h('button', {
+    type: 'button', 'aria-label': '画像を保存 (PNG)', title: '画像を保存 (PNG)',
+    onclick: async () => {
+      capture.disabled = true;
+      try {
+        const blob = await viewer.screenshot({ label: placeholder ? '仮モデル' : undefined });
+        const url = URL.createObjectURL(blob);
+        const name = `k20_${new Date().toLocaleString('sv-SE').replace(/[-:]/g, '').replace(' ', '-')}.png`;
+        h('a', { href: url, download: name }).click();
+        setTimeout(() => URL.revokeObjectURL(url), 10000);
+        toast(`${name} を保存しました`);
+      } catch (error) {
+        console.warn(error);
+        toast('画像を保存できませんでした。ウィンドウを小さくしてから、もう一度試してください。', 6000);
+      } finally {
+        capture.disabled = false;
+      }
+    },
+  }, icon('camera'));
+  const hide = h('button', {
+    type: 'button', 'aria-label': '操作パネルをすべて隠す (H)', title: 'すべて隠す (H)', onclick: () => setHidden(true),
+  }, icon('hide'));
+  const header = h('header', {},
+    h('div', { class: 'title' }, h('h1', { text: '211系5000番台 K20編成' }), h('p', { text: '非公式の再現モデル' })),
+    capture, hide);
+  const banner = placeholder ? h('p', { class: 'banner', text: '仮モデルを表示中。形と色は実車と異なります。' }) : null;
+
+  // ---- Movement buttons for touch ----
+
+  const pad = h('div', { class: 'pad', role: 'group', 'aria-label': 'カメラの移動' }, [
+    ['forward', '前'], ['back', '後'], ['left', '左'], ['right', '右'], ['up', '上'], ['down', '下'],
+  ].map(([dir, label]) => {
+    const release = () => viewer.fly.press(dir, false, `pad-${dir}`);
+    return h('button', {
+      type: 'button', class: dir, text: label, 'aria-label': `${label}へ移動 (押している間)`,
+      onpointerdown: (e) => { e.currentTarget.setPointerCapture(e.pointerId); viewer.fly.press(dir, true, `pad-${dir}`); },
+      onpointerup: release, onpointercancel: release, onlostpointercapture: release, onblur: release,
+      oncontextmenu: (e) => e.preventDefault(),
+      onkeydown: (e) => { if (e.key === ' ' || e.key === 'Enter') viewer.fly.press(dir, true, `pad-${dir}`); },
+      onkeyup: release,
+    });
+  }));
+
+  const root = h('div', { class: 'ui' }, h('div', { class: 'dock' }, header, banner, panel), pad);
+  stage.append(root, status);
+  select(0);
+  setOpen(!phone.matches);
+
+  // ---- Free canvas area ----
+
+  const measure = () => {
+    if (root.hidden) return viewer.setInsets({ left: 0, right: 0, top: 0, bottom: 0 });
+    const p = panel.getBoundingClientRect();
+    const t = (banner ?? header).getBoundingClientRect();
+    if (phone.matches) return viewer.setInsets({ left: 0, right: 0, top: t.bottom, bottom: Math.max(innerHeight - p.top, 0) });
+    return viewer.setInsets({ left: panel.dataset.open === 'true' ? p.right : 0, right: 0, top: 0, bottom: 0 });
+  };
+  const observer = new ResizeObserver(measure);
+  [panel, header].forEach((e) => observer.observe(e));
+  phone.addEventListener('change', measure);
+
+  // ---- Hide and keyboard ----
+
+  const setHidden = (hidden) => {
+    root.hidden = hidden;
+    measure();
+    if (hidden) {
+      viewer.canvas.focus({ preventScroll: true });
+      toast('Hキーまたは画面のタップで操作パネルを戻します');
+    } else status.hidden = true;
+  };
+  let down = null;
+  viewer.canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, t: e.timeStamp }; });
+  viewer.canvas.addEventListener('pointerup', (e) => {
+    const tap = down && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 6 && e.timeStamp - down.t < 400;
+    if (tap && root.hidden) setHidden(false);
+    down = null;
+  });
+  window.addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+    if (e.code === 'KeyH' || (e.key === 'Escape' && root.hidden)) {
+      e.preventDefault();
+      setHidden(!root.hidden);
+    }
+  });
+  const TURN = 0.09;
+  viewer.canvas.addEventListener('keydown', (e) => {
+    if (viewer.mode !== 'orbit' || e.ctrlKey || e.metaKey || e.altKey) return;
+    const move = {
+      ArrowLeft: e.shiftKey ? { panX: -0.05 } : { azimuth: -TURN },
+      ArrowRight: e.shiftKey ? { panX: 0.05 } : { azimuth: TURN },
+      ArrowUp: e.shiftKey ? { panY: 0.05 } : { polar: -TURN },
+      ArrowDown: e.shiftKey ? { panY: -0.05 } : { polar: TURN },
+      '+': { zoom: 0.88 }, '=': { zoom: 0.88 }, ';': { zoom: 0.88 }, '-': { zoom: 1.14 },
+    }[e.key];
+    if (!move) return;
+    e.preventDefault();
+    viewer.nudge(move);
+  });
+
+  return { root, toast, setHidden };
+}

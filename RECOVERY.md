@@ -4,3 +4,12 @@
 3. `STATUS.json` の `next` から再開する。
 
 GitHub Pages はリポジトリ側で有効 (`has_pages: true`) だが、公開元の設定は未確認。2026-12-27 時点で https://newben120.github.io/211-5000-Tokai/ は 404。
+
+## 中断時点の状態 (2026-12-27)
+- 利用者の指示で中断。次の作業は `STATUS.json` の `next`、残る不一致は `KNOWN_ISSUES.md`。
+- ビューアの起動: `npm install` の後 `npm run dev`。モデル (`assets/web/*.glb`) は保存済みなので Blender は不要。
+- モデルの再生成: `python blender/textures.py`、続けて `python blender/build.py` (1両だけなら車両IDを付ける)。
+- 検証画像: `python blender/render.py <視点名>`。視点名は同ファイルの `PRESETS`。
+- 空のリポジトリへ最初に push したため、GitHub の既定ブランチは `main` ではなく作業ブランチになっている。
+- サイトは未公開。公開は GitHub Actions の `site.yml` を `deploy: true` で手動実行する。利用者の承認を得てから行う。
+- Phase 2 (内装) は未着手。`interior_provisional` を置き換える。

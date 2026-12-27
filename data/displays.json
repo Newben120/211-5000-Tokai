@@ -1,0 +1,75 @@
+{
+  "schema": "k20-displays/1",
+  "note": "写真で確認できた種別・行先だけを収録する。status: confirmed = 実車写真で確認 / inferred = 他の表示からの推定 / unconfirmed = 未確認の仮の値。ref は REFERENCES.md の資料ID。",
+  "unconfirmed": {
+    "frameOrder": "幕のコマの並び順は未確認。roll.*.frames の順序は仮のもの。",
+    "frameCount": "幕の総コマ数は未確認。収録数は実車のコマ数ではない。",
+    "rollSpeed": "幕の巻取り速度は未確認。",
+    "ledInterval": "LED式の日本語・英語の切替間隔は未確認。",
+    "localSide": "側面での「普通」の表示方法は未確認。"
+  },
+  "default": { "service": "rapid", "destination": "tajimi", "frontMode": "service" },
+  "services": [
+    {
+      "id": "rapid",
+      "ja": "快速",
+      "latin": "Rapid",
+      "oblique": true,
+      "front": { "background": "#1f6fbb", "text": "#eef0ec", "status": "confirmed", "ref": "M3 (K20 本人)" },
+      "side": { "background": "#1a549b", "text": "#e9ece6", "status": "confirmed", "ref": "M2" },
+      "led": { "frame": true, "color": "red", "destinationColor": "orange", "status": "confirmed", "ref": "I1, M2" }
+    },
+    {
+      "id": "local",
+      "ja": "普通",
+      "latin": null,
+      "oblique": false,
+      "front": { "background": "#dfe4e2", "text": "#2c3c66", "status": "confirmed", "ref": "M1 (K1)" },
+      "side": { "background": "#dfe4e2", "text": "#2c3c66", "status": "inferred", "ref": "前面の「普通」と同じ配色と仮定" },
+      "led": { "frame": false, "color": null, "destinationColor": "red", "status": "inferred", "ref": "M4, M5 (3文字だけを等間隔に表示。文字は判読できない)" }
+    }
+  ],
+  "destinations": [
+    { "id": "tajimi", "ja": "多治見", "latin": "Tajimi", "status": "confirmed", "ref": "M2 (幕式2種・LED式)" },
+    { "id": "nagoya", "ja": "名古屋", "latin": "Nagoya", "status": "confirmed", "ref": "I1 (側面), M3 (前面)" },
+    { "id": "kozoji", "ja": "高蔵寺", "latin": null, "latinStatus": "unconfirmed", "status": "confirmed", "ref": "I1 (K20 本人の前面)。ローマ字は判読できないため収録しない" }
+  ],
+  "colors": { "cream": "#e8e8cf", "ink": "#222b49", "frontGround": "#dde3da", "frontInk": "#2a3a62" },
+  "roll": {
+    "framesPerSecond": 1.4,
+    "side": {
+      "orderConfirmed": false,
+      "countConfirmed": false,
+      "frames": [
+        ["rapid", "tajimi"], ["rapid", "nagoya"], ["rapid", "kozoji"],
+        ["local", "tajimi"], ["local", "nagoya"], ["local", "kozoji"]
+      ]
+    },
+    "front": {
+      "orderConfirmed": false,
+      "countConfirmed": false,
+      "frames": ["rapid", "local", "tajimi", "nagoya", "kozoji"]
+    }
+  },
+  "types": {
+    "roll-narrow": {
+      "kind": "roll", "label": "細長い幕式", "size": [0.72, 0.155], "ref": "M2",
+      "layout": { "split": 0.41, "serviceX": [0.165, 0.325], "serviceY": 0.55, "serviceSize": 0.5, "destinationX": [0.51, 0.685, 0.86], "destinationY": 0.42, "destinationSize": 0.54, "latinY": 0.83, "latinSize": 0.2 }
+    },
+    "roll-large": {
+      "kind": "roll", "label": "大型幕式", "size": [0.8, 0.225], "ref": "M2",
+      "layout": { "split": 0.385, "serviceX": [0.135, 0.29], "serviceY": 0.54, "serviceSize": 0.45, "destinationX": [0.485, 0.675, 0.865], "destinationY": 0.42, "destinationSize": 0.5, "latinY": 0.84, "latinSize": 0.17 }
+    },
+    "led-3color": {
+      "kind": "led", "label": "3色LED式", "size": [0.72, 0.155], "ref": "I1, M2",
+      "matrix": { "columns": 112, "rows": 16, "status": "measured", "ref": "I1 の写真で素子の間隔を実測" },
+      "area": [0.915, 0.78],
+      "intervalSeconds": 3.5,
+      "palette": { "red": "#ff2a2e", "green": "#46d84c", "orange": "#ff7a1e", "unlit": "#2b2d30", "panel": "#0e0f11" }
+    },
+    "front": {
+      "kind": "roll", "label": "前面幕", "size": [0.62, 0.265], "ref": "M3",
+      "layout": { "serviceX": [0.275, 0.715], "serviceY": 0.5, "serviceSize": 0.56, "destinationX": [0.2, 0.505, 0.81], "destinationY": 0.38, "destinationSize": 0.53, "latinY": 0.82, "latinSize": 0.2 }
+    }
+  }
+}

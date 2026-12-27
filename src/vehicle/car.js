@@ -1,0 +1,188 @@
+import { Box3, Color, MathUtils, Object3D, SpotLight, Vector3 } from 'three';
+import { readPantograph } from './pantograph.js';
+
+const DOOR = /^door_([LR])(\d)_([ab])$/;
+const LAMP = /^(head|tail)light_(front|rear)_([LR])/;
+const DOOR_TRAVEL = 0.62;
+
+// Emissive colours of a lit lens. The head lamps are incandescent sealed beams, the tail lamps red behind a clear lens.
+const LAMPS = {
+  head: { color: new Color(1, 0.82, 0.52), strength: 3.2 },
+  tail: { color: new Color(1, 0.035, 0.02), strength: 1.5 },
+};
+
+const children = (node, pattern) => node.children.filter((c) => pattern.test(c.name));
+
+/** One car: binds the nodes named in CONTRACT.md and moves them. Missing nodes switch the matching capability off. */
+export class Car {
+  /**
+   * @param {object} def entry of formation.json
+   * @param {import('three').Object3D} scene glTF scene that contains the node <carId>
+   */
+  constructor(def, scene, { dimensions, lampLights = true } = {}) {
+    this.def = def;
+    this.id = def.id;
+    this.root = scene.getObjectByName(def.id) ?? scene;
+    this.root.removeFromParent();
+    this.materials = new Set();
+    this.doors = [];
+    this.axles = [];
+    this.lamps = { head: null, tail: null };
+    this.displays = { side: [], front: [] };
+
+    this.root.updateMatrixWorld(true);
+    this.root.traverse((o) => this.#bind(o));
+
+    this.bogies = [1, 2].map((i) => this.root.getObjectByName(`bogie_${i}`) ?? null);
+    const radius = (dimensions?.values?.wheelDiameter?.value ?? 0.86) / 2;
+    for (const bogie of this.bogies) {
+      // Both bogies hold axle_1 and axle_2; loaders may add a suffix to the second pair.
+      for (const node of bogie ? children(bogie, /^axle_/) : []) {
+        this.axles.push({ node, radius: node.userData.wheelRadius ?? radius });
+      }
+    }
+    this.couplers = {
+      front: this.root.getObjectByName('coupler_front') ?? null,
+      rear: this.root.getObjectByName('coupler_rear') ?? null,
+    };
+    this.pantograph = readPantograph(this.root.getObjectByName('pantograph'));
+    if (lampLights && this.lamps.head) this.#addBeam();
+
+    this.capabilities = {
+      doors: { L: this.doors.some((d) => d.side === 'L'), R: this.doors.some((d) => d.side === 'R') },
+      headlights: Boolean(this.lamps.head),
+      taillights: Boolean(this.lamps.tail),
+      pantograph: Boolean(this.pantograph),
+      wheels: this.axles.length > 0,
+      displaySide: this.displays.side.length > 0,
+      displayFront: this.displays.front.length > 0,
+    };
+  }
+
+  #bind(o) {
+    if (o.isMesh) {
+      for (const m of [o.material].flat()) {
+        this.materials.add(m);
+        // Alpha-blended lettering and glass must not hide what is drawn after them.
+        if (m.transparent) m.depthWrite = false;
+      }
+      o.castShadow = !o.material.transparent;
+      o.receiveShadow = true;
+    }
+    const door = DOOR.exec(o.name);
+    if (door) {
+      this.doors.push({ node: o, side: door[1], closed: o.position.z, direction: door[3] === 'a' ? 1 : -1 });
+    }
+    const lamp = LAMP.exec(o.name);
+    if (lamp && !LAMP.test(o.parent?.name ?? '')) this.#bindLamp(o, lamp[1], lamp[2]);
+    if (/^display_side_[LR]$/.test(o.name)) this.displays.side.push(...this.#meshes(o));
+    if (/^display_front_(front|rear)$/.test(o.name)) this.displays.front.push(...this.#meshes(o));
+  }
+
+  #meshes(o) {
+    const list = [];
+    o.traverse((c) => c.isMesh && list.push(c));
+    return list;
+  }
+
+  #bindLamp(node, kind, end) {
+    const group = (this.lamps[kind] ??= { end, on: false, nodes: [], materials: new Map() });
+    group.nodes.push(node);
+    for (const mesh of this.#meshes(node)) {
+      const source = mesh.material;
+      if (!group.materials.has(source)) {
+        const own = source.clone();
+        own.emissive.copy(LAMPS[kind].color);
+        own.emissiveIntensity = 0;
+        own.userData.opacityOff = own.opacity;
+        group.materials.set(source, own);
+        this.materials.add(own);
+      }
+      mesh.material = group.materials.get(source);
+      mesh.castShadow = false;
+    }
+  }
+
+  #addBeam() {
+    const { nodes, end } = this.lamps.head;
+    const at = new Vector3();
+    for (const n of nodes) at.add(this.root.worldToLocal(n.getWorldPosition(new Vector3())));
+    at.divideScalar(nodes.length);
+    const dir = end === 'front' ? 1 : -1;
+    const beam = new SpotLight(0xffdfae, 0, 90, 0.34, 0.9, 1.6);
+    beam.name = 'headlight_beam';
+    beam.position.set(at.x, at.y, at.z + 0.15 * dir);
+    beam.target = new Object3D();
+    beam.target.position.set(at.x, -0.6, at.z + 32 * dir);
+    this.root.add(beam, beam.target);
+    this.beam = beam;
+    this.beamPower = 60;
+  }
+
+  /** @param {'L' | 'R'} side @param {number} open 0..1 */
+  setDoors(side, open) {
+    const t = MathUtils.clamp(open, 0, 1) * DOOR_TRAVEL;
+    for (const d of this.doors) if (d.side === side) d.node.position.z = d.closed + d.direction * t;
+  }
+
+  /** @param {number} raise 0 = folded, 1 = raised */
+  setPantograph(raise) {
+    this.pantograph?.(raise);
+  }
+
+  /** @param {'head' | 'tail'} kind */
+  setLamp(kind, on) {
+    const lamp = this.lamps[kind];
+    if (!lamp) return;
+    lamp.on = Boolean(on);
+    for (const m of lamp.materials.values()) {
+      m.emissiveIntensity = lamp.on ? LAMPS[kind].strength : 0;
+      m.opacity = lamp.on ? 1 : m.userData.opacityOff;
+    }
+    if (kind === 'head' && this.beam) this.beam.intensity = lamp.on ? this.beamPower : 0;
+  }
+
+  /** Strength of the light cast by the head lamps, matched by the caller to its exposure. */
+  setBeamPower(candela) {
+    this.beamPower = candela;
+    if (this.beam && this.lamps.head.on) this.beam.intensity = candela;
+  }
+
+  /** Roll the wheels by a distance in metres; positive runs toward +z. */
+  roll(distance) {
+    for (const a of this.axles) a.node.rotation.x = (a.node.rotation.x + distance / a.radius) % (Math.PI * 2);
+  }
+
+  /** Bogie angle about the vertical axis, for curved track. @param {1 | 2} index */
+  setBogieYaw(index, radians) {
+    const b = this.bogies[index - 1];
+    if (b) b.rotation.y = radians;
+  }
+
+  /** @param {'front' | 'rear'} end */
+  setCouplerYaw(end, radians) {
+    const c = this.couplers[end];
+    if (c) c.rotation.y = radians;
+  }
+
+  /** Bounds in world space, of the car or of one named node. */
+  bounds(name) {
+    const node = name ? this.root.getObjectByName(name) : this.root;
+    if (!node) return null;
+    this.root.updateWorldMatrix(true, true);
+    const box = new Box3().setFromObject(node);
+    return box.isEmpty() ? null : box;
+  }
+
+  dispose() {
+    this.root.removeFromParent();
+    this.root.traverse((o) => {
+      o.geometry?.dispose();
+      if (o.isLight) o.dispose();
+    });
+    for (const m of this.materials) {
+      for (const v of Object.values(m)) if (v?.isTexture) v.dispose();
+      m.dispose();
+    }
+  }
+}

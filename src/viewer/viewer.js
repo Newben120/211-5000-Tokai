@@ -1,0 +1,412 @@
+import {
+  Box3, Fog, MathUtils, NeutralToneMapping, PCFShadowMap, PerspectiveCamera, Scene, Spherical, Vector3, WebGLRenderer,
+} from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { FlyControls } from './fly.js';
+import { Halos } from './halos.js';
+import { Lighting, LIGHTING } from './lighting.js';
+import { Shading } from './shading.js';
+import { Track } from './track.js';
+import { resolveView } from './views.js';
+
+const FOV = 28;
+const BED_Y = -0.2; // below this the camera is under the track bed and the bed is hidden
+
+/** Scene, camera and on-demand rendering around a Formation. */
+export class Viewer {
+  /** @param {{canvas: HTMLCanvasElement, compact: boolean, reducedMotion: boolean}} options compact = phone-sized device */
+  constructor({ canvas, compact, reducedMotion }) {
+    this.canvas = canvas;
+    this.reducedMotion = reducedMotion;
+    this.maxPixelRatio = compact ? 1.5 : 2;
+    this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    this.renderer.toneMapping = NeutralToneMapping;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = PCFShadowMap;
+    this.renderer.shadowMap.autoUpdate = false;
+
+    this.scene = new Scene();
+    this.scene.fog = new Fog(0x000000, 100, 290);
+    this.camera = new PerspectiveCamera(FOV, 1, 0.1, 500);
+    this.camera.position.set(-40, 14, 70);
+
+    this.lighting = new Lighting(this.renderer, this.scene, { shadowSize: compact ? 2048 : 4096 });
+    this.shading = new Shading(this.renderer);
+    this.track = new Track({ textureSize: compact ? 512 : 1024, stones: compact ? 1100 : 2600, prepareMaterial: (m) => this.shading.applyToGround(m) });
+    this.halos = new Halos();
+    this.scene.add(this.track.group, this.halos.group);
+
+    this.orbit = new OrbitControls(this.camera, canvas);
+    Object.assign(this.orbit, {
+      enableDamping: !reducedMotion, dampingFactor: 0.12, minDistance: 0.25, maxDistance: 230, maxPolarAngle: Math.PI - 0.01,
+      minPolarAngle: 0.001, zoomToCursor: false, zoomSpeed: 1.1, rotateSpeed: 0.75,
+    });
+    this.orbit.addEventListener('change', () => this.invalidate());
+    this.orbit.addEventListener('start', () => this.#takeOver());
+    this.fly = new FlyControls(this.camera, canvas, () => this.invalidate());
+    this.mode = 'orbit';
+
+    this.formation = null;
+    this.speed = 0;
+    this.insets = { left: 0, right: 0, top: 0, bottom: 0 };
+    this.flight = null; // camera move in progress
+    this.preset = null; // last preset view, kept while the visitor has not moved the camera
+    this.frame = 0;
+    this.timer = 0;
+    this.last = 0;
+    this.scale = 1;
+    this.slow = 0;
+    this.box = new Box3();
+
+    this.setLighting('neutral');
+    this.resizeObserver = new ResizeObserver(() => {
+      this.#refit();
+      this.resize();
+    });
+    this.resizeObserver.observe(canvas.parentElement);
+    this.resize();
+  }
+
+  // ---- Contents ----
+
+  setFormation(formation) {
+    this.formation = formation;
+    this.scene.add(formation.group);
+    for (const car of formation.cars) for (const m of car.materials) this.shading.applyToVehicle(m);
+    formation.setEmission(LIGHTING[this.lightingId].emission);
+    this.halos.setFormation(formation);
+    this.setVisibleCar(null);
+  }
+
+  /** Show only one car, or all with null. */
+  setVisibleCar(id) {
+    for (const car of this.formation.cars) car.root.visible = id === null || car.id === id;
+    this.vehicleChanged({ contact: true });
+  }
+
+  /** Call after doors, pantograph or lamps were changed. */
+  vehicleChanged({ contact = false } = {}) {
+    if (contact) {
+      this.scene.updateMatrixWorld();
+      this.shading.update(this.scene, [this.track.group, this.lighting.group, this.halos.group]);
+      this.box.makeEmpty();
+      for (const car of this.formation.cars) if (car.root.visible) this.box.union(car.bounds() ?? new Box3());
+    }
+    this.renderer.shadowMap.needsUpdate = true;
+    this.invalidate();
+  }
+
+  setLighting(id) {
+    this.lightingId = id;
+    this.lighting.set(id);
+    this.formation?.setEmission(LIGHTING[id].emission);
+    this.halos.strength = LIGHTING[id].emission.halo;
+    this.invalidate();
+  }
+
+  /** @param {number} speed m/s */
+  setSpeed(speed) {
+    this.speed = speed;
+    this.invalidate();
+  }
+
+  // ---- Camera ----
+
+  /** Part of the canvas covered by controls, in CSS pixels. Views are centred in the rest. */
+  setInsets(insets) {
+    if (Object.keys(insets).every((k) => Math.abs(insets[k] - this.insets[k]) < 1)) return;
+    Object.assign(this.insets, insets);
+    this.#updateProjection();
+    this.#refit();
+    this.invalidate();
+  }
+
+  /** The visitor moved the camera: stop any automatic framing. */
+  #takeOver() {
+    this.flight = null;
+    this.preset = null;
+  }
+
+  /** Frame the current preset again after the free area changed. */
+  #refit() {
+    if (this.preset) this.applyView(this.preset.id, this.preset.car, { animate: Boolean(this.flight) });
+  }
+
+  setCameraMode(mode) {
+    if (mode === this.mode) return;
+    this.mode = mode;
+    this.#takeOver();
+    if (mode === 'orbit') {
+      // Continue around the point the camera is looking at.
+      const ahead = this.camera.getWorldDirection(new Vector3());
+      const distance = MathUtils.clamp(this.orbit.target.distanceTo(this.camera.position), 1.5, 40);
+      this.orbit.target.copy(this.camera.position).addScaledVector(ahead, distance);
+    }
+    this.orbit.enabled = mode === 'orbit';
+    this.fly.setEnabled(mode === 'fly');
+    if (mode === 'orbit') this.orbit.update();
+    this.invalidate();
+  }
+
+  #free() {
+    const { clientWidth: w, clientHeight: h } = this.canvas;
+    const i = this.insets;
+    return { w: Math.max(w - i.left - i.right, 80), h: Math.max(h - i.top - i.bottom, 80) };
+  }
+
+  /** @returns {boolean} false when the model has no such part */
+  applyView(id, car, { animate = true } = {}) {
+    const free = this.#free();
+    const view = this.formation && resolveView(id, this.formation, car, { portrait: free.w < free.h });
+    if (!view) return false;
+    if (this.mode === 'fly') this.#leaveFlyForView();
+    this.preset = { id, car };
+    const target = view.box.getCenter(new Vector3());
+    const right = new Vector3(0, 1, 0).cross(view.dir).normalize();
+    const up = new Vector3().crossVectors(view.dir, right);
+    const tanV = Math.tan(MathUtils.degToRad(FOV / 2)) * (free.h / this.canvas.clientHeight);
+    const tanH = tanV * (free.w / free.h);
+    const corners = Array.from({ length: 8 }, (_, i) => new Vector3(
+      i & 1 ? view.box.max.x : view.box.min.x,
+      i & 2 ? view.box.max.y : view.box.min.y,
+      i & 4 ? view.box.max.z : view.box.min.z,
+    ));
+    let distance = 0;
+    // A long train seen at an angle is not symmetric on screen: move the target until its outline is centred.
+    for (let pass = 0; pass < 6; pass++) {
+      const local = corners.map((c) => {
+        const p = c.clone().sub(target);
+        return { x: p.dot(right), y: p.dot(up), z: p.dot(view.dir) };
+      });
+      distance = Math.max(...local.map((p) => Math.max(Math.abs(p.x) / tanH, Math.abs(p.y) / tanV) + p.z));
+      const xs = local.map((p) => p.x / (distance - p.z));
+      const ys = local.map((p) => p.y / (distance - p.z));
+      target.addScaledVector(right, ((Math.max(...xs) + Math.min(...xs)) / 2) * distance);
+      target.addScaledVector(up, ((Math.max(...ys) + Math.min(...ys)) / 2) * distance);
+    }
+    distance = MathUtils.clamp(distance * (view.pad ?? 1.08), 0.4, 220);
+    const position = target.clone().addScaledVector(view.dir, distance);
+    this.#moveTo(position, this.#pivot(view, position, distance), animate && !this.reducedMotion);
+    return true;
+  }
+
+  /** Point on the line of sight to orbit around: where it passes the axis of the train, within the framed region. */
+  #pivot({ box, dir }, position, distance) {
+    const centre = box.getCenter(new Vector3());
+    const across = dir.x * dir.x + dir.y * dir.y;
+    let reach = across > 0.002 ? ((position.x - centre.x) * dir.x + (position.y - centre.y) * dir.y) / across : distance;
+    if (Math.abs(dir.z) > 0.05) {
+      const ends = [(position.z - box.min.z) / dir.z, (position.z - box.max.z) / dir.z];
+      reach = MathUtils.clamp(reach, Math.max(Math.min(...ends), 0.3), Math.max(...ends));
+    }
+    return position.clone().addScaledVector(dir, -Math.max(reach, 0.3));
+  }
+
+  #leaveFlyForView() {
+    this.setCameraMode('orbit');
+    this.onModeChange?.('orbit');
+  }
+
+  #moveTo(position, target, animate) {
+    const to = new Spherical().setFromVector3(position.clone().sub(target));
+    if (!animate) {
+      this.flight = null;
+      this.orbit.target.copy(target);
+      this.camera.position.copy(position);
+      this.#settle();
+      return;
+    }
+    const from = new Spherical().setFromVector3(this.camera.position.clone().sub(this.orbit.target));
+    // Turn the short way round.
+    to.theta = from.theta + MathUtils.euclideanModulo(to.theta - from.theta + Math.PI, Math.PI * 2) - Math.PI;
+    this.flight = { t: 0, from, to, fromTarget: this.orbit.target.clone(), toTarget: target.clone() };
+    this.invalidate();
+  }
+
+  #stepFlight(dt) {
+    const f = this.flight;
+    f.t = Math.min(f.t + dt / 0.75, 1);
+    const k = f.t * f.t * (3 - 2 * f.t);
+    const s = new Spherical(
+      Math.exp(MathUtils.lerp(Math.log(f.from.radius), Math.log(f.to.radius), k)),
+      MathUtils.lerp(f.from.phi, f.to.phi, k),
+      MathUtils.lerp(f.from.theta, f.to.theta, k),
+    );
+    this.orbit.target.lerpVectors(f.fromTarget, f.toTarget, k);
+    this.camera.position.setFromSpherical(s).add(this.orbit.target);
+    if (f.t >= 1) this.flight = null;
+    this.#settle();
+  }
+
+  /** Apply a camera position without leftover damping. */
+  #settle() {
+    const damping = this.orbit.enableDamping;
+    this.orbit.enableDamping = false;
+    this.orbit.update();
+    this.orbit.enableDamping = damping;
+    this.invalidate();
+  }
+
+  /** Keyboard control in orbit mode. Angles in radians, zoom as a distance factor, pan in fractions of the distance. */
+  nudge({ azimuth = 0, polar = 0, zoom = 1, panX = 0, panY = 0 }) {
+    if (this.mode !== 'orbit') return;
+    this.#takeOver();
+    const { target } = this.orbit;
+    const s = new Spherical().setFromVector3(this.camera.position.clone().sub(target));
+    s.theta += azimuth;
+    s.phi = MathUtils.clamp(s.phi + polar, 0.002, Math.PI - 0.012);
+    s.radius = MathUtils.clamp(s.radius * zoom, this.orbit.minDistance, this.orbit.maxDistance);
+    if (panX || panY) {
+      const e = this.camera.matrixWorld.elements;
+      target.add(new Vector3(e[0], e[1], e[2]).multiplyScalar(panX * s.radius)).add(new Vector3(e[4], e[5], e[6]).multiplyScalar(panY * s.radius));
+    }
+    this.camera.position.setFromSpherical(s).add(target);
+    this.#settle();
+  }
+
+  // ---- Rendering ----
+
+  resize() {
+    const { clientWidth: w, clientHeight: h } = this.canvas.parentElement;
+    if (!w || !h) return;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.maxPixelRatio) * this.scale);
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / h;
+    this.#updateProjection();
+    // A resized canvas is blank until the next frame, so draw at once.
+    this.#render();
+  }
+
+  #updateProjection() {
+    const { clientWidth: w, clientHeight: h } = this.canvas.parentElement;
+    const { left, right, top, bottom } = this.insets;
+    if (!w || !h) return;
+    this.camera.setViewOffset(w, h, (right - left) / 2, (bottom - top) / 2, w, h);
+  }
+
+  /** Draw one frame soon. */
+  invalidate() {
+    this.dirty = true;
+    if (!this.frame) this.frame = requestAnimationFrame((t) => this.#tick(t));
+  }
+
+  #tick(now) {
+    this.frame = 0;
+    clearTimeout(this.timer);
+    const dt = this.last ? Math.max((now - this.last) / 1000, 0) : 0;
+    this.last = now;
+    const step = Math.min(dt, 0.1);
+    let active = false;
+    if (this.flight) {
+      this.#stepFlight(step);
+      active = true;
+    } else if (this.mode === 'orbit' && this.orbit.enableDamping) this.orbit.update();
+    active = this.fly.update(step) || active;
+
+    let nextIn = Infinity;
+    if (this.formation) {
+      // The signs keep real time; the wheels follow the shortened step, like the track, when frames are far apart.
+      const r = this.formation.update(dt, { speed: dt > 0 ? this.speed * (step / dt) : 0 });
+      if (this.speed) {
+        if (!this.reducedMotion) this.track.scroll(this.speed * step);
+        active = true;
+      }
+      active ||= r.active;
+      this.dirty ||= r.changed;
+      nextIn = r.nextIn;
+    }
+    this.#adapt(dt, active || this.dirty);
+    if (this.dirty || active) this.#render();
+    if (active && !this.frame) this.frame = requestAnimationFrame((t) => this.#tick(t));
+    else if (!this.frame && nextIn < Infinity) this.timer = setTimeout(() => { this.frame ||= requestAnimationFrame((t) => this.#tick(t)); }, nextIn * 1000 + 20);
+  }
+
+  /** Lower the resolution while a slow device is moving, and restore it for the still image. */
+  #adapt(dt, moving) {
+    clearTimeout(this.sharpen);
+    if (moving && dt > 0 && dt < 0.5) {
+      this.slow = dt > 0.045 ? this.slow + 1 : 0;
+      if (this.slow > 5 && this.scale > 0.5) {
+        this.slow = 0;
+        this.#setScale(this.scale > 0.8 ? 0.7 : 0.5);
+      }
+    }
+    if (this.scale < 1) this.sharpen = setTimeout(() => this.#setScale(1), 600);
+  }
+
+  #setScale(scale) {
+    if (this.scale === scale) return;
+    this.scale = scale;
+    this.resize();
+  }
+
+  #render() {
+    this.dirty = false;
+    const { camera, lighting, track } = this;
+    if (this.mode === 'orbit') camera.lookAt(this.orbit.target);
+    camera.updateMatrixWorld();
+    const p = camera.position;
+    // Near plane from the distance to the nearest surface, so depth precision follows the viewing distance.
+    const gap = this.box.isEmpty() ? 10 : this.box.distanceToPoint(p);
+    camera.near = MathUtils.clamp(Math.min(gap, Math.abs(p.y)) * 0.4, 0.02, 4);
+    camera.far = 420 + camera.near;
+    camera.updateProjectionMatrix();
+    // From below the track there is nothing to shade the floor, and the ground's light is brought up for inspection.
+    const below = p.y < BED_Y;
+    track.group.visible = !below;
+    this.shading.uniforms.underStrength.value = below ? 0 : lighting.mode.under;
+    this.scene.environmentIntensity = lighting.mode.env * (below ? 1.7 : 1);
+    lighting.sky.position.copy(p);
+    this.halos.update(camera);
+    const reach = this.mode === 'orbit' ? p.distanceTo(this.orbit.target) : gap;
+    const focus = this.mode === 'orbit' ? this.orbit.target.z : p.z;
+    if (reach < 22) lighting.setFocus(MathUtils.clamp(focus, -40, 40), 13);
+    else lighting.setFocus(0, 42);
+    track.setDetail(reach < 22 ? focus : null);
+    this.renderer.render(this.scene, camera);
+  }
+
+  /** The current view as PNG, without the offset that makes room for the controls. */
+  async screenshot({ label } = {}) {
+    const insets = { ...this.insets };
+    const { scale } = this;
+    this.insets = { left: 0, right: 0, top: 0, bottom: 0 };
+    this.scale = 1;
+    this.resize();
+    const out = document.createElement('canvas');
+    out.width = this.canvas.width;
+    out.height = this.canvas.height;
+    const ctx = out.getContext('2d');
+    ctx.drawImage(this.canvas, 0, 0);
+    this.insets = insets;
+    this.scale = scale;
+    this.resize();
+    if (label) {
+      const size = Math.max(Math.round(out.width / 60), 16);
+      ctx.font = `600 ${size}px sans-serif`;
+      ctx.textBaseline = 'top';
+      ctx.fillStyle = '#111';
+      ctx.fillRect(0, 0, ctx.measureText(label).width + size * 1.4, size * 2);
+      ctx.fillStyle = '#fff';
+      ctx.fillText(label, size * 0.7, size * 0.5);
+    }
+    return new Promise((resolve, reject) => {
+      out.toBlob((b) => (b ? resolve(b) : reject(new Error('toBlob returned null'))), 'image/png');
+    });
+  }
+
+  dispose() {
+    cancelAnimationFrame(this.frame);
+    clearTimeout(this.timer);
+    clearTimeout(this.sharpen);
+    this.resizeObserver.disconnect();
+    this.orbit.dispose();
+    this.fly.dispose();
+    this.formation?.dispose();
+    this.halos.dispose();
+    this.track.dispose();
+    this.shading.dispose();
+    this.lighting.dispose();
+    this.renderer.dispose();
+  }
+}

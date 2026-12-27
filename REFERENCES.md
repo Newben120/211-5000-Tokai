@@ -28,6 +28,7 @@
 | M5 | https://www.mc.ccnw.ne.jp/series211/211-5000/313-211-5000-LED.JPG | クハ210 真横 (トイレなし車) | クハの側面割付、床下の輪郭 |
 | M6 | https://www.mc.ccnw.ne.jp/series211/211-5000/ATS-PT/5000-PT.html | クモハ・クハ | ATS-PT 箱 (両先頭車とも海側)、車上子、速度発電機、裾部配管、◆マーク |
 | I1 | https://www.isc.chubu.ac.jp/tekken/report/study/study1.html | K20 ほか各編成、機器 | C-DT56 / C-TR241 側面、CP、C-SC25、K20 前面 |
+| U1 | 利用者提供の写真 (2026-12-27) | 乗務員扉脇の ST・PT 表記 | 表記の字形と位置。リポジトリには含めない |
 | H1 | https://207hd.com/post-19523/ | 最終編成表 | K20 = 5046 / 5046 / 5003 / 5315、K5 のサハ = 5018 |
 
 raillab.jp はサイト側が 403 を返すため未読。
@@ -41,4 +42,4 @@ raillab.jp はサイト側が 403 を返すため未読。
 最終期 (2018年度の改造完了後〜2023年7月)。M3 により、転落防止幌 (2000年〜)、乗務員取っ手2段化 (2001年〜)、C-PS27A (2006年〜)、ATS-PT (〜2011年)、前面カメラ (2015年〜)、無色尾灯レンズ (〜2018年度)、◆マーク (2018年頃〜) を反映する。
 
 ## 未読 (本環境のネットワーク設定で到達不可)
-jrrollingstock.travel.coocan.jp / www.gm-store.co.jp / itreni.net
+railfile.jp / jrrollingstock.travel.coocan.jp / www.gm-store.co.jp / itreni.net

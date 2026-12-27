@@ -105,7 +105,7 @@
    "radius": 0.08
   },
   "crewDoor": {
-   "offsetFromDoor": 2.36,
+   "offsetFromDoor": 2.39,
    "width": 0.68
   },
   "bodyBottom": 1.03,
@@ -151,13 +151,42 @@
   "speakerGrille": {
    "width": 0.33,
    "height": 0.15
+  },
+  "lettering": {
+   "ref": "M3, M4, M6, U1",
+   "digitHeight": 0.0906,
+   "numberCentreFromMidDoor": 2.47,
+   "numberCentreY": 1.312,
+   "numberFromMidDoorMidCar": 1.99,
+   "depotCentreFromEnd": 0.353,
+   "depotCentreFromCrewDoorFrame": 0.215,
+   "depotY": 1.289,
+   "jrMarkFromEnd": 0.73,
+   "atsMark": {
+    "centreFromMaskEdge": 0.2015,
+    "y": 1.63,
+    "height": 0.081
+   },
+   "cornerMark": {
+    "centreFromMaskEdge": 0.154,
+    "y": 1.12,
+    "height": 0.078
+   }
+  },
+  "hatch": {
+   "ref": "M3, M6",
+   "fromMidDoor": {
+    "midCarAndCabAtRight": 1.74,
+    "cabAtLeft": 1.43
+   },
+   "beadGapHalf": 0.135
   }
  },
  "front": {
   "ref": "M3 (クハ210-5315 本人), M1",
   "confidence": "measured",
   "windowY": [
-   2.01,
+   1.985,
    3.55
   ],
   "windowOuterTopY": 3.4,
@@ -166,18 +195,18 @@
    1.37
   ],
   "orange": [
-   1.58,
-   1.887
+   1.535,
+   1.842
   ],
   "green": [
-   1.423,
-   1.58
+   1.385,
+   1.535
   ],
   "maskBottomY": 1.007,
-  "maskDepth": 0.17,
+  "maskDepth": 0.225,
   "lampCase": {
    "xCentre": 1.005,
-   "yCentre": 1.735,
+   "yCentre": 1.69,
    "size": [
     0.6,
     0.267
@@ -197,7 +226,7 @@
   },
   "stepBar": {
    "xCentre": 0.83,
-   "y": 1.2,
+   "y": 1.165,
    "width": 0.55
   },
   "skirt": {
@@ -213,7 +242,18 @@
     "kumoha": "+x",
     "kuha": "-x"
    }
-  }
+  },
+  "numberPlate": {
+   "ref": "M3 (クハ210-5315 本人)",
+   "xCentre": -0.924,
+   "yCentre": 3.215,
+   "size": [
+    0.421,
+    0.164
+   ],
+   "behindGlass": 0.026
+  },
+  "bandNote": "帯の高さは側面のビードとの位置関係 (M6) に合わせた"
  },
  "roof": {
   "ref": "M4, M5",

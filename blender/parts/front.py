@@ -8,7 +8,7 @@ import bpy, bmesh
 from mathutils import Vector, Matrix
 from core import Build, node, mat
 import body
-from body import zface, rrect, rpoly, width, front_window, FRONT, SIDE, HALF, CAB_Z, MID_Z, REAR_Z, CREW_Z, ROOT
+from body import zface, rrect, rpoly, width, front_window, FRONT, SIDE, HALF, CAB_Z, MID_Z, REAR_Z, CREW_Z, MASK_Z, ROOT
 
 TEX = os.path.join(ROOT, 'assets', 'textures')
 
@@ -58,15 +58,36 @@ def on(poly, off):
     return [(x, y, zface(x, y) + off) for x, y in poly]
 
 
+def above(poly, y0):
+    """Part of a polygon at or above y0."""
+    out = []
+    for a, b in zip(poly, poly[1:] + poly[:1]):
+        if a[1] >= y0:
+            out.append(a)
+        if (a[1] >= y0) != (b[1] >= y0):
+            t = (y0 - a[1]) / (b[1] - a[1])
+            out.append((a[0] + (b[0] - a[0]) * t, y0))
+    return out
+
+
+PANEL = -.012 - FRONT['numberPlate']['behindGlass'] - .008     # offset of the panel from the front skin
+
+
 def build_windows(cx):
     g, t = Build(), Build()
     for s in (1, -1):
         dark = (2.47, 3.07) if s > 0 else (2.12, 3.07)         # driver's side has the deeper lower panel
 
         def cls(c, d=dark):
-            return 'mat_glass_window' if d[0] < c.y < d[1] else 'mat_glass_frit'
-        for m, bm in sheet(front_window(s, .004), -.012, classify=cls, mats=('mat_glass_window', 'mat_glass_frit'), ys=dark).items():
+            return 'mat_glass_frit' if c.y < d[0] else 'mat_glass_window' if c.y < d[1] else 'mat_glass_clear'
+        for m, bm in sheet(front_window(s, .004), -.012, classify=cls, mats=('mat_glass_window', 'mat_glass_frit', 'mat_glass_clear'), ys=dark).items():
             g.add(bm, m)
+        # grey panel behind the upper part of the glass; it carries the number plate (M3)
+        P = above(front_window(s, -.001), dark[1])
+        for m, bm in sheet(P, PANEL, mats=('mat_paint_cab_panel',)).items():
+            t.add(bm, m)
+        X = [q[0] for q in P if abs(q[1] - dark[1]) < 1e-6]
+        t.box(((min(X) + max(X)) / 2, dark[1] + .006, zface(s * .9, dark[1]) + PANEL - .05), (max(X) - min(X), .012, .10), 'mat_paint_cab_panel')
         a, c = front_window(s, .012), front_window(s, -.014)
         loop_strip(t, [on(a, .001), on(a, .004), on(c, .003), on(c, -.02)], 'mat_rubber')
     # destination sign glass and frame; the sign surface itself is a separate display node
@@ -76,15 +97,15 @@ def build_windows(cx):
         g.add(bm, m)
     loop_strip(t, [on(rrect(0, yc, w + .02, h + .02, .06), .001), on(rrect(0, yc, w + .016, h + .016, .058), .004), on(rrect(0, yc, w - .016, h - .016, .045), .003), on(rrect(0, yc, w - .016, h - .016, .045), -.05)], 'mat_rubber')
     # wipers: arm, blade and pivot (M3)
-    for px, py, ex, ey, bl in ((.80, 2.13, .52, 2.62, .56), (-.82, 2.10, -.54, 2.44, .50)):
+    for px, py, ex, ey, bl in ((.875, 2.33, .575, 2.68, .42), (-.90, 2.05, -.545, 2.36, .42)):
         z = lambda x, y, o: zface(x, y) + o
         t.cyl((px, py, z(px, py, .012)), .02, .035, 'z', 'mat_paint_black', 20, bevel=.004)
         for k in (-.009, .009):
             t.rod((px + k, py, z(px, py, .032)), (ex + k, ey, z(ex, ey, .022)), .0042, 'mat_paint_black', 8)
-        d = Vector((ex - px, ey - py)).normalized()
-        a, c = (ex - d.x * bl * .45, ey - d.y * bl * .45), (ex + d.x * bl * .55, ey + d.y * bl * .55)
+        a, c = (ex, ey - bl * .5), (ex, ey + bl * .5)           # blades park upright beside the gangway
         t.rod((*a, z(*a, .010)), (*c, z(*c, .010)), .007, 'mat_rubber', 8)
-    t.tube([(.62, 2.30, zface(.62, 2.3) + .004), (.62, 2.30, zface(.62, 2.3) + .03), (1.18, 2.285, zface(1.18, 2.285) + .03), (1.18, 2.285, zface(1.18, 2.285) + .004)], .008, 'mat_paint_black', 10, .015)
+    for xa, xb, y in ((.61, 1.19, 2.25), (-.64, -1.20, 2.045)):   # grab bars below the glass
+        t.tube([(xa, y, zface(xa, y) - .004), (xa, y, zface(xa, y) + .03), (xb, y, zface(xb, y) + .03), (xb, y, zface(xb, y) - .004)], .008, 'mat_paint_black', 10, .015)
     cx.out(g, 'front_glass')
     cx.out(t, 'front_trim')
 
@@ -320,13 +341,18 @@ def tex_mat(name):
     p = nt.nodes['Principled BSDF']
     p.inputs['Roughness'].default_value = .45
     nt.links.new(t.outputs['Color'], p.inputs['Base Color'])
-    nt.links.new(t.outputs['Alpha'], p.inputs['Alpha'])
-    m.surface_render_method = 'BLENDED'
+    if t.image.channels == 4 and not name.startswith('front_'):   # the number plate is opaque
+        nt.links.new(t.outputs['Alpha'], p.inputs['Alpha'])
+        m.surface_render_method = 'BLENDED'
     return m
 
 
 def decals(cx):
-    """Lettering patches sampled over the skin so they follow its curvature."""
+    """Lettering patches sampled over the skin so they follow its curvature.
+
+    `left` below means the left end of a side as seen by someone standing beside the car.
+    """
+    L, cab = SIDE['lettering'], bool(cx.car['cab'])
     items, num = [], {'kumoha': 'num_kumoha', 'moha': 'num_moha', 'saha': 'num_saha', 'kuha': 'num_kuha'}[cx.car['id'].split('2')[0]]
 
     def aspect(n):
@@ -343,19 +369,26 @@ def decals(cx):
     def frontal(n, x, y, h, off=-.0085):
         w = h * aspect(n)
         items.append((n, lambda u, v: Vector((x + (u - .5) * w, y + (v - .5) * h, zface(x + (u - .5) * w, y + (v - .5) * h) + off))))
+    hn, hd = 300 / 256 * L['digitHeight'], 350 * .065 / 310
     for s in (1, -1):
-        side(num, s, 1.74 - s * .14 if s < 0 else 1.74 - .14, 1.315, .135, 'l')
-        side('jr_orange', s, REAR_Z + .75, 1.315, .135)
-        if cx.car['cab']:
-            side('depot_kai', s, 7.86, 1.325, .105)
-            side('depot_shin', s, 7.86 + (-s) * .14, 1.312, .068)
-            side('mark_st', s, 9.40, 1.93, .10)
-            side('mark_1' if s > 0 else 'mark_2', s, 9.47, 1.10, .09)
-    if cx.car['cab']:
-        n = cx.car['number'][-4:]
-        frontal('front_' + n, -.95, 3.225, .155)
+        r, y = -s, L['numberCentreY'] + (128 + 22 - 150) / 256 * L['digitHeight']
+        if cab:
+            side(num, s, L['numberCentreFromMidDoor'], y, hn)
+        else:
+            side(num, s, r * L['numberFromMidDoorMidCar'], y, hn, 'l')
+        # depot letters stand at the left end; the crew door moves them inward when the cab is on the left
+        left = REAR_Z if s < 0 else (CREW_Z - .345 if cab else MID_Z)
+        side('depot', s, left + r * ((L['depotCentreFromCrewDoorFrame'] if cab and s > 0 else L['depotCentreFromEnd']) - .039), L['depotY'], hd, 'l')
+        side('jr_orange', s, REAR_Z + L['jrMarkFromEnd'] if cab or s < 0 else MID_Z - L['jrMarkFromEnd'], 1.322, .100)
+        if cab:
+            a, c = L['atsMark'], L['cornerMark']
+            side('mark_atspt', s, MASK_Z - a['centreFromMaskEdge'], a['y'], a['height'])
+            side('mark_1' if s < 0 else 'mark_2', s, MASK_Z - c['centreFromMaskEdge'], c['y'], c['height'])
+    if cab:
+        P = FRONT['numberPlate']
+        frontal('front_' + cx.car['number'][-4:], P['xCentre'], P['yCentre'], P['size'][1], -.012 - P['behindGlass'])
         frontal('jr_white', .87, 3.29, .235)
-        frontal('set_k20', -1.17, 2.27, .092)
+        frontal('set_k20', -1.145, 2.27, .092)
     for i, (n, f) in enumerate(items):
         bm = bmesh.new()
         N, M = 10, 4

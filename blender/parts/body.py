@@ -175,8 +175,8 @@ def intakes(car):
 
 
 FRONT_WIN = {      # viewer-independent: +x is the driver's side when the cab is at +z
-    1: [(0.45, 2.01), (1.345, 2.01), (1.37, 2.7), (1.36, 3.375), (0.45, 3.55)],
-    -1: [(-0.45, 3.55), (-1.36, 3.375), (-1.37, 2.7), (-1.345, 2.01), (-0.45, 2.01)],
+    1: [(0.45, 1.985), (1.345, 1.985), (1.37, 2.7), (1.36, 3.375), (0.45, 3.55)],
+    -1: [(-0.45, 3.55), (-1.36, 3.375), (-1.37, 2.7), (-1.345, 1.985), (-0.45, 1.985)],
 }
 FW_R = [0.07, 0.07, 0.5, 0.17, 0.05]
 
@@ -393,6 +393,13 @@ def pane(b, side, cz, cy, w, h, r, off, t, material):
     b.prism(rrect(cz, cy, w, h, r), 'x', *sorted((side * x, side * (x - t))), material)
 
 
+def hatch_z(car, side):
+    """Door-cock hatch, always beside the middle door; its distance differs by side (M3, M6)."""
+    if car['cab']:
+        return 1.43 if side > 0 else 1.74
+    return -side * 1.74
+
+
 def build_sides(cx):
     car, cab = cx.car, bool(cx.car['cab'])
     fr, gl, tr = Build(), Build(), Build()
@@ -413,9 +420,12 @@ def build_sides(cx):
             z = c
         if z < end:
             spans.append((z, end - .05))
+        zc = hatch_z(car, side)
         for a, c in spans:
-            for y in SIDE['beads']:
-                strip(tr, side, y, a + .03, c - .03, .016, .0055, 'mat_stainless_body')
+            for y in SIDE['beads']:                          # the two lower beads stop either side of the hatch (M3, M6)
+                cutout = y < 1.5 and a < zc < c
+                for p, q in ([(a + .03, zc - .135), (zc + .135, c - .03)] if cutout else [(a + .03, c - .03)]):
+                    strip(tr, side, y, p, q, .016, .0055, 'mat_stainless_body')
             strip(tr, side, SIDE['bandLower']['orange'][1] + .012, a, c, .010, .003, 'mat_stainless_body')
             strip(tr, side, 1.165, a, c, .006, .0015, 'mat_stainless_dull')
         # door surrounds, sill and rain strip
@@ -433,7 +443,6 @@ def build_sides(cx):
         for z in (-4.74, 4.74):                              # external speakers in the window piers (W1)
             tr.box((side * (HALF + .003), 2.80, z), (.01, .20, .115), 'mat_stainless_dull', .003)
             tr.louvre((side * (HALF + .009), 2.80, z), .095, .18, 13, 'x' if side > 0 else '-x', 'mat_aluminium', .006)
-        zc = 1.74
         ring_frame(tr, side, zc, 1.315, .105, .125, .015, .008, .003, 'mat_stainless_dull')
         tr.prism(leaf_section(1.256, 1.374, -.0025, .006, side), 'z', zc - .05, zc + .05, 'mat_stainless_body')
         x = side * (width(1.35) + .0040)                      # latch mark on the hatch
@@ -521,7 +530,8 @@ def build_crew_doors(cx):
         xo = HALF - .050
         gl.prism(rrect(z + .01, 2.45, .37, .85, .045), 'x', *sorted((side * (xo - .012), side * (xo - .017))), 'mat_glass_window')
         bm = bmesh.new()
-        A, B = rrect(z + .01, 2.45, .39, .87, .055), rrect(z + .01, 2.45, .35, .83, .04)
+        ring_frame(b, side, z + .01, 2.45, .362, .842, .045, .020, -.046, 'mat_stainless_body')
+        A, B = rrect(z + .01, 2.45, .362, .842, .046), rrect(z + .01, 2.45, .342, .822, .036)
         ra, rb = ([bm.verts.new((side * (xo + o_), p[1], p[0])) for p in P] for P, o_ in ((A, .002), (B, .002)))
         rc, rd = [bm.verts.new((side * (xo - .014), p[1], p[0])) for p in B], [bm.verts.new((side * (xo - .003), p[1], p[0])) for p in A]
         n = len(A)
@@ -532,16 +542,16 @@ def build_crew_doors(cx):
         b.add(bm, 'mat_rubber')
         for y in (1.92, 1.62):                                # two-stage handles (M3: since 2001)
             xx = width(y) - .050
-            pts = [(z - .27, y - .085)] + [(z - .27 + .12 * math.sin(math.pi * k / 12), y - .085 * math.cos(math.pi * k / 12)) for k in range(13)]
+            pts = [(z - .222, y - .085)] + [(z - .222 + .12 * math.sin(math.pi * k / 12), y - .085 * math.cos(math.pi * k / 12)) for k in range(13)]
             b.prism(pts[1:], 'x', *sorted((side * (xx - .006), side * (xx + .003))), 'mat_stainless_dull')
-            b.prism([(z - .255 + (a - z + .27) * .8, y + (c - y) * .78) for a, c in pts[1:]], 'x', *sorted((side * xx, side * (xx + .004))), 'mat_mesh_dark')
-            b.box((side * (xx + .008), y, z - .20), (.014, .022, .11), 'mat_stainless_body', .004)
-        for q in (-1, 1):                                     # grab rails either side of the door
-            X = side * (HALF + .035)
-            zz = z + q * .352
-            b.tube([(side * (HALF - .01), 2.62, zz), (X, 2.62, zz), (side * (width(1.32) + .035), 1.32, zz), (side * (width(1.32) - .01), 1.32, zz)], .0125, 'mat_stainless_body', 12, .03)
-            for y in (2.62, 1.32):
-                b.box((side * (width(y) + .003), y, zz), (.008, .06, .05), 'mat_stainless_dull', .003)
+            b.prism([(z - .207 + (a - z + .222) * .8, y + (c - y) * .78) for a, c in pts[1:]], 'x', *sorted((side * xx, side * (xx + .004))), 'mat_mesh_dark')
+            b.box((side * (xx + .008), y, z - .152), (.014, .022, .11), 'mat_stainless_body', .004)
+        for q in (-1, 1):                                     # jambs, and grab rails standing inside the frame (M6)
+            b.prism(leaf_section(1.145, 2.995, .040, .02, side), 'z', *sorted((z + q * .228, z + q * .302)), 'mat_stainless_dull')
+            zz, X = z + q * .262, lambda y: side * (width(y) - .004)
+            b.tube([(X(2.44) - side * .036, 2.44, zz), (X(2.44), 2.44, zz), (X(1.9), 1.9, zz), (X(1.26), 1.26, zz), (X(1.26) - side * .036, 1.26, zz)], .0165, 'mat_stainless_body', 12, .02)
+            for y in (2.44, 1.26):
+                b.box((X(y) - side * .034, y, zz), (.008, .055, .045), 'mat_stainless_body', .003)
         b.box((side * (width(1.12) + .008), 1.125, z), (.05, .02, .62), 'mat_stainless_body', .004)
     cx.out(b, 'crew_doors')
     cx.out(gl, 'crew_door_glass')

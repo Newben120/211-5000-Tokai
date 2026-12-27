@@ -1,10 +1,12 @@
 """Draws the vehicle lettering used as decals. Run with any Python that has Pillow.
 
-Numerals are drawn as strokes in the style of the lettering seen on the cars; no font of the
-railway is embedded. Katakana and kanji use the IPA Gothic font.
+Car numbers and markings come from the outlines in lettering.py. IPA Gothic is used only for the
+placeholder destination signs of the offline renders.
 """
-import math, os
-from PIL import Image, ImageDraw, ImageFont, ImageFilter
+import math, os, sys
+from PIL import Image, ImageDraw, ImageFont
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import lettering
 
 OUT = os.path.join(os.path.dirname(__file__), '..', 'assets', 'textures')
 IPA = '/usr/share/fonts/opentype/ipafont-gothic/ipag.ttf'
@@ -14,58 +16,27 @@ def arc(cx, cy, rx, ry, a0, a1, n=24):
     return [(cx + rx * math.cos(math.radians(a0 + (a1 - a0) * i / n)), cy + ry * math.sin(math.radians(a0 + (a1 - a0) * i / n))) for i in range(n + 1)]
 
 
-# unit cell: x 0..0.6, y 0 (top)..1 (bottom)
-DIGIT = {
-    '0': [arc(.3, .28, .25, .23, 180, 360) + arc(.3, .72, .25, .23, 0, 180) + [(.05, .28)]],
-    '1': [[(.16, .2), (.34, .05), (.34, .95)]],
-    '2': [arc(.3, .3, .24, .25, 190, 385) + [(.06, .95), (.56, .95)]],
-    '3': [arc(.28, .28, .22, .23, 200, 450), arc(.28, .72, .25, .23, 270, 520)],
-    '4': [[(.44, .95), (.44, .05), (.04, .70), (.58, .70)]],
-    '5': [[(.52, .05), (.12, .05), (.09, .46)] + arc(.29, .66, .25, .29, 225, 500)],
-    '6': [[(.44, .05), (.10, .55)] + arc(.3, .70, .25, .25, 190, 550)],
-    '-': [[(.08, .55), (.42, .55)]],
-    'K': [[(.08, .05), (.08, .95)], [(.52, .05), (.08, .60)], [(.24, .42), (.54, .95)]],
-}
-
-
-def digits(d, text, x, y, h, w, col, sx=1.0):
-    adv = .74 * h * sx
-    for ch in text:
-        for path in DIGIT[ch]:
-            P = [(x + a * h * sx, y + b * h) for a, b in path]
-            d.line(P, fill=col, width=w, joint='curve')
-            for q in (P[0], P[-1]):
-                d.ellipse((q[0] - w / 2, q[1] - w / 2, q[0] + w / 2, q[1] + w / 2), fill=col)
-        adv_c = {'1': .56, '-': .52}.get(ch, .74)
-        x += adv_c * h * sx
-    return x
-
-
 def save(im, name):
     im = im.resize((im.width // 2, im.height // 2), Image.LANCZOS)
     im.save(os.path.join(OUT, name + '.png'), optimize=True)
 
 
-def side_number(kana, num, name, diamond=False):
-    H = 200
-    im = Image.new('RGBA', (2200, 280), (20, 20, 22, 0))
-    d = ImageDraw.Draw(im)
-    c = (20, 20, 22, 255)
-    x = 20
-    if diamond:
-        d.polygon([(x + 28, 112), (x + 56, 140), (x + 28, 168), (x, 140)], fill=c)
-        x += 110
-    f = ImageFont.truetype(IPA, 165)
-    d.text((x, 55), kana, font=f, fill=c, stroke_width=6, stroke_fill=c)
-    x += int(d.textlength(kana, font=f)) + 14
-    x = digits(d, num, x, 45, H * .92, 27, c)
-    save(im.crop((0, 0, int(x) + 10, 280)), name)
+INK, WHITE, PLATE = (24, 24, 26), (232, 233, 227), (24, 26, 30)
 
 
-def front_number(num, name):
-    im = Image.new('RGBA', (800, 320), (238, 238, 234, 0))
-    x = digits(ImageDraw.Draw(im), num, 26, 26, 264, 36, (238, 238, 234, 255), .92)
-    save(im.crop((0, 0, int(x), 320)), name)
+def ink(mask, name, col=INK):
+    """Lettering with transparent surroundings."""
+    im = Image.new('RGBA', mask.size, col + (0,))
+    im.putalpha(mask)
+    im.save(os.path.join(OUT, name + '.png'), optimize=True)
+
+
+def plate(num, name):
+    """Opaque number plate that sits on the panel behind the windscreen."""
+    m = lettering.cab_plate(num)
+    im = Image.new('RGB', m.size, PLATE)
+    im.paste(Image.new('RGB', m.size, WHITE), (0, 0), m)
+    im.save(os.path.join(OUT, name + '.png'), optimize=True)
 
 
 def jr(name, col):
@@ -77,23 +48,6 @@ def jr(name, col):
     d.line([(66, 390)] + arc(196, 440, 130, 126, 180, 90, 20)[0:] + [(330, 566)] + arc(330, 446, 120, 120, 90, 0, 20) + [(450, 66), (790, 66)]
            + arc(790, 176, 110, 110, 270, 450, 24) + [(560, 286)], fill=col, width=w, joint='curve')
     d.line([(660, 286), (925, 590)], fill=col, width=w + 8)
-    save(im, name)
-
-
-def plain(text, name, size=150, col=(20, 20, 22), stroke=3, pad=16):
-    f = ImageFont.truetype(IPA, size)
-    im = Image.new('RGBA', (int(f.getlength(text)) + 2 * pad, size + 2 * pad), col + (0,))
-    ImageDraw.Draw(im).text((pad, pad), text, font=f, fill=col + (255,), stroke_width=stroke, stroke_fill=col + (255,))
-    save(im, name)
-
-
-def boxed(text, name, circle=False):
-    im = Image.new('RGBA', (240, 240), (20, 20, 22, 0))
-    d = ImageDraw.Draw(im)
-    c = (20, 20, 22, 255)
-    (d.ellipse if circle else d.rounded_rectangle)((14, 14, 226, 226), outline=c, width=12, **({} if circle else {'radius': 10}))
-    f = ImageFont.truetype(IPA, 130)
-    d.text((120, 122), text, font=f, fill=c, anchor='mm', stroke_width=5, stroke_fill=c)
     save(im, name)
 
 
@@ -159,17 +113,16 @@ if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
     steel()
     signs()
-    side_number('クモハ', '211-5046', 'num_kumoha', True)
-    side_number('モハ', '210-5046', 'num_moha')
-    side_number('サハ', '211-5003', 'num_saha')
-    side_number('クハ', '210-5315', 'num_kuha')
-    front_number('5046', 'front_5046')
-    front_number('5315', 'front_5315')
+    ink(lettering.side_number('クモハ', '211-5046', True, .5), 'num_kumoha')
+    ink(lettering.side_number('モハ', '210-5046', scale=.5), 'num_moha')
+    ink(lettering.side_number('サハ', '211-5003', scale=.5), 'num_saha')
+    ink(lettering.side_number('クハ', '210-5315', scale=.5), 'num_kuha')
+    plate('5046', 'front_5046')
+    plate('5315', 'front_5315')
     jr('jr_white', (238, 238, 234, 255))
     jr('jr_orange', (214, 92, 30, 255))
-    front_number('K20', 'set_k20')
-    plain('海', 'depot_kai', 150)
-    plain('シン', 'depot_shin', 90)
-    boxed('ST', 'mark_st')
-    boxed('1', 'mark_1', True)
-    boxed('2', 'mark_2', True)
+    ink(lettering.set_mark(.6), 'set_k20', (238, 238, 234))
+    ink(lettering.depot(.6), 'depot')
+    ink(lettering.ats_mark(1.6), 'mark_atspt')
+    ink(lettering.corner_mark(1, 1.6), 'mark_1')
+    ink(lettering.corner_mark(2, 1.6), 'mark_2')
