@@ -379,7 +379,7 @@ def decals(cx):
         # depot letters stand at the left end; the crew door moves them inward when the cab is on the left
         left = REAR_Z if s < 0 else (CREW_Z - .345 if cab else MID_Z)
         side('depot', s, left + r * ((L['depotCentreFromCrewDoorFrame'] if cab and s > 0 else L['depotCentreFromEnd']) - .039), L['depotY'], hd, 'l')
-        side('jr_orange', s, REAR_Z + L['jrMarkFromEnd'] if cab or s < 0 else MID_Z - L['jrMarkFromEnd'], 1.322, .100)
+        side('jr_orange', s, REAR_Z + L['jrMarkFromEnd'] if cab or s < 0 else MID_Z - L['jrMarkFromEnd'], L['jrMarkY'], L['jrMarkHeight'])
         if cab:
             a, c = L['atsMark'], L['cornerMark']
             side('mark_atspt', s, MASK_Z - a['centreFromMaskEdge'], a['y'], a['height'])
@@ -387,7 +387,8 @@ def decals(cx):
     if cab:
         P = FRONT['numberPlate']
         frontal('front_' + cx.car['number'][-4:], P['xCentre'], P['yCentre'], P['size'][1], -.012 - P['behindGlass'])
-        frontal('jr_white', .87, 3.29, .235)
+        J = FRONT['jrMark']
+        frontal('jr_white', J['xCentre'], J['yCentre'], J['height'])
         frontal('set_k20', -1.145, 2.27, .092)
     for i, (n, f) in enumerate(items):
         bm = bmesh.new()

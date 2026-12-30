@@ -1,0 +1,142 @@
+// The checks run by test_viewer.cjs, one independent set per part.
+const state = (page, fn, arg) => page.evaluate(fn, arg);
+
+/** Cameras, car selection, doors, pantograph, wheels, screenshot, hidden panels. */
+exports.desk = async ({ page, click, tab, slide, settle, shot, moved, ok }) => {
+  const groupRow = (label, name) => page.getByRole('button', { name: `${label} ${name}`, exact: true }).click();
+  await shot('oblique');
+  for (const [l, n] of [['全景', '屋根'], ['側面', '海側'], ['側面', '山側'], ['床下', '海側'], ['床下', '山側'], ['床下', '下面'],
+    ['中津川方', '正面'], ['中津川方', '斜め'], ['名古屋方', '正面'], ['名古屋方', '斜め'], ['名古屋方', '表示器']]) await moved(`view ${l} ${n}`, () => groupRow(l, n));
+  await page.getByRole('radio', { name: /^モハ210-5046/ }).check();
+  await settle();
+  await page.getByRole('checkbox', { name: '選択車両だけを表示' }).click();
+  ok('one car only', (await state(page, () => window.k20.formation.cars.filter((c) => c.root.visible).map((c) => c.id))).join() === 'moha210-5046');
+  await moved('part 台車', () => groupRow('台車', '中津川方'));
+  await shot('bogie');
+  await moved('part 連結部', () => groupRow('連結部', '名古屋方'));
+  await page.getByRole('checkbox', { name: '選択車両だけを表示' }).click();
+  ok('all cars again', await state(page, () => window.k20.formation.cars.every((c) => c.root.visible)));
+  await groupRow('中津川方', '斜め');
+  await settle();
+  const [x, y] = [620, 300];
+  await moved('drag turns', async () => {
+    await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + 90, y - 30, { steps: 4 }); await page.mouse.up();
+  });
+  await moved('wheel zooms', async () => { await page.mouse.move(x, y); await page.mouse.wheel(0, -400); await page.waitForTimeout(500); });
+  await moved('right drag pans', async () => {
+    await page.mouse.down({ button: 'right' }); await page.mouse.move(x - 80, y, { steps: 4 }); await page.mouse.up({ button: 'right' });
+  });
+  await moved('arrow key turns', async () => { await page.locator('canvas').focus(); await page.keyboard.press('ArrowLeft'); });
+  await page.getByRole('radio', { name: '自由移動' }).check();
+  await moved('fly W', async () => {
+    await page.locator('canvas').focus(); await page.keyboard.down('KeyW'); await page.waitForTimeout(700); await page.keyboard.up('KeyW');
+  });
+  await page.getByRole('radio', { name: '周回' }).check();
+  await tab('機器');
+  for (const [n, s] of [['海側', 'R'], ['山側', 'L']]) {
+    await slide(n, 100);
+    const d = await state(page, (q) => window.k20.formation.cars.map((c) => c.doors.filter((o) => o.side === q).map((o) => Math.abs(o.node.position.z - o.closed))), s);
+    ok(`doors ${n}`, d.length === 4 && d.every((l) => l.length === 6 && l.every((t) => t > 0.55)), d.map((l) => `${l.length}×${l[0]?.toFixed(2)}`).join(' '));
+  }
+  const head = () => state(page, () => window.k20.formation.cars[0].bounds('panto_head')?.max.y);
+  const heights = [await head()];
+  for (const n of [0, 50, 100]) { await slide('上昇', n); heights.push(await head()); }
+  const [start, down, half, up] = heights;
+  ok('pantograph starts up, folds and rises', Math.abs(start - up) < 0.01 && Math.abs(down - 4.14) < 0.08 && half > down && up > half, heights.map((y) => y.toFixed(2)).join(' '));
+  const angle = () => state(page, () => window.k20.formation.cars.map((c) => c.axles[0].node.rotation.x));
+  const w0 = await angle();
+  await slide('速度', 40);
+  await page.waitForTimeout(700);
+  const w1 = await angle();
+  await slide('速度', 0);
+  ok('wheels turn on all cars', w1.every((a, i) => Math.abs(a - w0[i]) > 0.01));
+  await tab('視点');
+  await moved('back to side view', () => groupRow('側面', '海側'));
+  await page.getByRole('radio', { name: /^クモハ211-5046/ }).check();
+  await shot('open');
+  const [file] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), click('画像を保存 (PNG)')]);
+  const { size } = require('fs').statSync(await file.path());
+  ok('screenshot file', /^k20_.*\.png$/.test(file.suggestedFilename()) && size > 20000, `${file.suggestedFilename()} ${size}`);
+  await page.keyboard.press('KeyH');
+  await settle();
+  ok('panels hidden', !(await page.locator('.panel').isVisible()));
+  await page.keyboard.press('KeyH');
+  await settle();
+  ok('panels back', await page.locator('.panel').isVisible());
+};
+
+/** Displays, lamps and lighting. */
+exports.sign = async ({ page, click, option, tab, settle, shot, ok }) => {
+  const now = () => state(page, () => {
+    const d = window.k20.formation.displays;
+    return [d.service.id, d.destination.id, d.frontMode, d.halted, d.pending].join();
+  });
+  const kinds = await state(page, () => window.k20.formation.cars.map((c) => ['L', 'R'].map((s) => {
+    let m = null;
+    c.root.getObjectByName(`display_side_${s}`).traverse((o) => { if (o.isMesh) m = o.material; });
+    return [...window.k20.formation.displays.signs].find(([, q]) => q.material === m)?.[0];
+  }).join('/')));
+  ok('sign types per car', kinds.length === 4 && kinds[0] === kinds[1] && kinds[1] !== kinds[2] && kinds[2] !== kinds[3] && kinds[3] !== kinds[0] && !kinds.join().includes('undefined'), kinds.join(' | '));
+  await tab('表示器');
+  await option('種別', '普通'); await option('行先', '名古屋'); await settle();
+  ok('service and destination', (await now()).startsWith('local,nagoya'), await now());
+  await option('種別', '快速'); await option('行先', '高蔵寺'); await settle();
+  ok('service and destination 2', (await now()).startsWith('rapid,kozoji'), await now());
+  await option('前面の表示', '行先'); await settle();
+  ok('front shows destination', (await now()).includes('destination'), await now());
+  await state(page, () => { window.k20.viewer.reducedMotion = false; });
+  await option('行先', '多治見'); await page.waitForTimeout(150);
+  await click('幕を途中で止める'); await settle();
+  ok('film stops midway', (await now()).endsWith('true,true'), await now());
+  await tab('視点');
+  await page.getByRole('radio', { name: /^クハ210-5315/ }).check();
+  await page.getByRole('button', { name: '側面表示 山側', exact: true }).click();
+  await shot('halted');
+  await tab('表示器');
+  await click('幕送りを再開');
+  await page.waitForFunction(() => !window.k20.formation.displays.pending, null, { timeout: 40000 }).then(() => ok('film arrives', true), () => ok('film arrives', false));
+  await tab('機器');
+  const lamp = () => state(page, () => window.k20.formation.cars.map((c) => ['head', 'tail'].map((k) => (c.lamps[k] ? Number(c.lamps[k].on) : '-')).join('')).join(' '));
+  ok('lamps at start', (await lamp()) === '10 -- -- 01', await lamp());
+  await option('中津川方の灯火', '尾灯'); await option('名古屋方の灯火', '前照灯');
+  ok('lamps swapped', (await lamp()) === '01 -- -- 10', await lamp());
+  await option('中津川方の灯火', '前照灯'); await option('名古屋方の灯火', '尾灯');
+  await tab('視点');
+  await page.getByRole('button', { name: '中津川方 斜め', exact: true }).click();
+  await tab('照明');
+  for (const [id, name] of [['day', '昼間'], ['dusk', '夕暮れ'], ['night', '夜間'], ['neutral', '中立検証']]) {
+    await option('照明の種類', name);
+    ok(`lighting ${name}`, await state(page, () => window.k20.viewer.lightingId) === id);
+    await shot(`light_${id}`);
+  }
+};
+
+/** Phone layout and touch. */
+exports.phone = async ({ page, tab, settle, shot, camera, ok }) => {
+  const TABS = ['視点', '照明', '表示器', '機器'];
+  await shot('start');
+  const fit = await state(page, () => ({ w: document.documentElement.scrollWidth, i: innerWidth }));
+  ok('no sideways scroll', fit.w <= fit.i, JSON.stringify(fit));
+  for (const [k, n] of TABS.entries()) {
+    await tab(n); await settle();
+    const small = await state(page, () => [...document.querySelectorAll('.ui button, .ui label')].filter((e) => e.offsetParent && !e.closest('.slider'))
+      .map((e) => [e.textContent.trim() || e.ariaLabel, e.getBoundingClientRect()])
+      .filter(([, r]) => r.height < 32 || r.right > innerWidth + 1 || r.left < -1).map(([t, r]) => `${t} ${Math.round(r.width)}x${Math.round(r.height)}`));
+    ok(`tab ${n} fits a finger`, !small.length, small.slice(0, 5).join(', '));
+    await shot(`tab_${k}`);
+  }
+  await page.getByRole('button', { name: '操作パネルをたたむ' }).click();
+  await settle();
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
+  const a = await camera();
+  for (const p of [[200, 300], [240, 300], [290, 310]]) await touch(p[0] === 200 ? 'touchStart' : 'touchMove', [p]);
+  await touch('touchEnd', []); await settle();
+  const b = await camera();
+  ok('one finger turns', a.join() !== b.join(), `${a} -> ${b}`);
+  for (const d of [0, 30, 60]) await touch(d ? 'touchMove' : 'touchStart', [[150 - d, 300], [230 + d, 300]]);
+  await touch('touchEnd', []); await settle();
+  const c = await camera();
+  ok('pinch zooms', b.join() !== c.join(), `${b} -> ${c}`);
+  await shot('closed');
+};

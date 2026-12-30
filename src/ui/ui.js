@@ -190,7 +190,7 @@ export function createUi({ viewer, formation, stage, placeholder }) {
       lamps.length ? group('灯火', lamps) : null,
       doors.length ? group('扉の開き', doors) : null,
       has.pantograph ? group('パンタグラフ', slider({
-        label: '上昇', format: percent,
+        label: '上昇', format: percent, value: 100,          // the models are exported with the pantograph up
         oninput: (n) => { formation.setPantograph(n / 100); viewer.vehicleChanged(); },
       })) : null,
       has.wheels ? group('走行', slider({

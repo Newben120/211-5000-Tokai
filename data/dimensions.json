@@ -60,14 +60,14 @@
    "ref": "M4, M5 真横写真で 13.7〜13.9 m"
   },
   "wheelbase": {
-   "value": 2.3,
-   "confidence": "provisional",
-   "ref": "未照合"
+   "value": 2.1,
+   "confidence": "photo",
+   "ref": "I1 (211n, 211o) と M4 (K10 海側の望遠) の3枚で 2.06〜2.10 m"
   },
   "wheelDiameter": {
    "value": 0.86,
-   "confidence": "provisional",
-   "ref": "未照合"
+   "confidence": "photo",
+   "ref": "M4 (K10 海側の望遠) で 0.855 m"
   }
  },
  "era": {
@@ -161,7 +161,7 @@
    "depotCentreFromEnd": 0.353,
    "depotCentreFromCrewDoorFrame": 0.215,
    "depotY": 1.289,
-   "jrMarkFromEnd": 0.73,
+   "jrMarkFromEnd": 0.68,
    "atsMark": {
     "centreFromMaskEdge": 0.2015,
     "y": 1.63,
@@ -171,7 +171,9 @@
     "centreFromMaskEdge": 0.154,
     "y": 1.12,
     "height": 0.078
-   }
+   },
+   "jrMarkY": 1.325,
+   "jrMarkHeight": 0.11
   },
   "hatch": {
    "ref": "M3, M6",
@@ -253,7 +255,13 @@
    ],
    "behindGlass": 0.026
   },
-  "bandNote": "帯の高さは側面のビードとの位置関係 (M6) に合わせた"
+  "bandNote": "帯の高さは側面のビードとの位置関係 (M6) に合わせた",
+  "jrMark": {
+   "ref": "M3 (クハ210-5315 本人)",
+   "xCentre": 0.887,
+   "yCentre": 3.245,
+   "height": 0.208
+  }
  },
  "roof": {
   "ref": "M4, M5",

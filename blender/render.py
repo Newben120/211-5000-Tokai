@@ -48,7 +48,7 @@ PRESETS = {
     'panto':        ((-5.2, 5.4, 25.8), (0, 4.2, 23.4), 34, (0,)),
 }
 MODES = {   # sun elevation, azimuth, sun strength, sky strength, exposure, lit interior and lamps
-    'neutral': (None, None, 0, 1.0, 0, False),
+    'neutral': (None, None, 0, 1.0, .75, False),
     'day':   (46, 215, 3.6, .55, -.2, False),
     'dusk':  (3.5, 250, 1.1, .45, .6, True),
     'night': (None, None, 0, .012, 1.4, True),

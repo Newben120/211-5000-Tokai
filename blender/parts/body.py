@@ -437,9 +437,9 @@ def build_sides(cx):
             for q in (-1, 1):
                 tr.prism(leaf_section(yb, yt, .006, .062, side), 'z', *sorted((d + q * .637, d + q * .652)), 'mat_rubber')
         for z in (-3.25, 3.25):                              # side door lamps
-            tr.cyl((side * (HALF + .012), 2.83, z), .024, .03, 'x', 'mat_paint_black', 20, bevel=.004)
+            tr.cyl((side * (HALF + .006), 2.83, z), .024, .03, 'x', 'mat_paint_black', 20, bevel=.004)
         for d, q in ((DOORS[0], -1), (DOORS[-1], 1)):        # door cut-out indicators beside the end doors
-            tr.box((side * (HALF + .006), 2.82, d + q * .80), (.014, .10, .10), 'mat_stainless_dull', .004)
+            tr.box((side * HALF, 2.82, d + q * .80), (.012, .10, .10), 'mat_stainless_dull', .004)
         for z in (-4.74, 4.74):                              # external speakers in the window piers (W1)
             tr.box((side * (HALF + .003), 2.80, z), (.01, .20, .115), 'mat_stainless_dull', .003)
             tr.louvre((side * (HALF + .009), 2.80, z), .095, .18, 13, 'x' if side > 0 else '-x', 'mat_aluminium', .006)

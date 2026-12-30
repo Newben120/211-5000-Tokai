@@ -20,7 +20,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'lib'))
 from core import Build, node
 
 DIM = json.load(open(os.path.join(os.path.dirname(__file__), '..', '..', 'data', 'dimensions.json')))['values']
-WB = DIM['wheelbase']['value']          # both I1 photos measure 2.10 m; see the report before changing data
+WB = DIM['wheelbase']['value']
 WHEEL_R = DIM['wheelDiameter']['value'] / 2
 AXLE_Y = WHEEL_R
 BACK = 0.495                            # half of the 0.990 m wheel back-to-back distance

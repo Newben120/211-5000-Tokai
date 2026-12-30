@@ -217,6 +217,24 @@ def set_mark(scale=1.0):
     return p.mask().crop((0, 0, round((p.ox + 180) * scale), round(280 * scale)))
 
 
+def jr_mark(scale=1.0):
+    """JR mark read off the front of Kuha 210-5315 (M3). Units: height 232, width 414.
+
+    One stroke width throughout; the J and the bowl of the R share the same two radii, the top
+    left corner is square, and the leg starts at a point and ends on the base line.
+    """
+    p = Pen(414, 232, scale)
+    ro, ri = 75.5, 19.5
+
+    def quarter(cx, cy, r, a0, a1):
+        return [(cx + r * math.cos(math.radians(a0 + (a1 - a0) * k / 40)), cy + r * math.sin(math.radians(a0 + (a1 - a0) * k / 40))) for k in range(41)]
+    cy = 232 - ro
+    p.poly([(0, 91), (56, 91)] + quarter(56 + ri, cy, ri, 180, 90) + quarter(161 - ri, cy, ri, 90, 0) + [(161, 0), (217, 0)] + quarter(217 - ro, cy, ro, 0, 90) + quarter(ro, cy, ro, 90, 180))
+    bx = 414 - ro
+    p.poly([(161, 0)] + quarter(bx, ro, ro, -90, 90) + [(346, 2 * ro), (410, 232), (340, 232), (243, 95)] + quarter(bx, ro, ri, 90, -90) + [(161, 56)])
+    return p.mask()
+
+
 # ---- small marks ---------------------------------------------------------------------------
 def _S(p, x, y, w, h, t):
     P = lambda a, b: (x + a * w, y + b * h)

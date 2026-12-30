@@ -514,11 +514,11 @@ def compressor(b, s):
     for z, y in ((4.010, hy), (4.115, hy), (4.150, hy + .002)):
         b.cyl(P(1.075, y, z), .027, .014, 'z', CP, 12)
     b.rod(P(1.075, hy, 4.13), P(1.075, hy - .055, 4.145), .005, CP, 6)
-    b.tube([P(1.075, hy + .020, 4.236), P(1.075, hy + .045, 4.37), P(1.07, hy + .090, 4.50), P(1.06, hy + .165, 4.65), P(1.05, hy + .240, 4.76)], .024, GRID, 12, bend=.10)
+    b.tube([P(1.075, hy + .020, 4.236), P(1.075, hy + .045, 4.34), P(1.07, hy + .090, 4.44), P(1.06, hy + .165, 4.54), P(1.05, hy + .240, 4.62)], .024, GRID, 12, bend=.10)
     b.cyl(P(1.075, hy + .024, 4.255), .031, .045, (0, .2, 1), 'mat_copper', 8)
-    b.cyl(P(1.052, hy + .228, 4.745), .031, .045, (0, .7, 1), CAST, 8)
-    b.tube([P(1.05, hy + .240, 4.76), P(1.05, hy + .300, 4.87), P(1.05, TOP, 4.96)], .018, GRID, 10, bend=.05)
-    b.box(P(1.05, .975, 4.85), (.05, .12, .012), PAINT)
+    b.cyl(P(1.052, hy + .228, 4.61), .031, .045, (0, .7, 1), CAST, 8)
+    b.tube([P(1.05, hy + .240, 4.62), P(1.05, hy + .300, 4.70), P(1.05, TOP, 4.76)], .018, GRID, 10, bend=.05)
+    b.box(P(1.05, .975, 4.69), (.05, .12, .012), PAINT)
     # delivery pipe and union under the body edge
     b.tube([P(1.14, 1.000, 3.12), P(1.14, .996, 3.27), P(1.14, .958, 3.38), P(1.14, .955, 3.60), P(1.05, .955, 3.62), P(.93, .955, 3.62), P(.93, TOP, 3.62)], .019, GRID, 12, bend=.05)
     for z, rr in ((3.545, .026), (3.572, .034)):
@@ -689,10 +689,12 @@ class Maker:
     def __init__(self, root):
         self.root = root
 
-    def __call__(self, name, label, model, source, conf, fn, *a, note='', **k):
+    def __call__(self, name, label, model, source, conf, fn, *a, note='', dz=0, **k):
         b = Build()
         fn(b, *a, **k)
         o = b.obj('uf_' + name, self.root)
+        if dz:
+            o.data.transform(Matrix.Translation((0, 0, dz)))
         o['label'], o['model'], o['source'], o['confidence'] = label, model, source, conf
         if note:
             o['note'] = note
@@ -717,7 +719,7 @@ def kumoha(D):
     D('underframe_C', '床下横梁', '', 'M4', 'assumed', underframe, 1, note='梁の間隔と寸法は推定')
     D('floor_pipes_C', '床下配管・電線ダクト', '', '-', 'assumed', floor_pipes,
       [(-.30, .017, -5.10, 5.10, PAINT), (-.235, .014, -5.05, 5.05, PAINT), (.255, .012, -4.9, 3.3, 'mat_copper')], (.02, .20, -5.05, 5.05), note='経路は推定')
-    D('junction_box_R', UNK, '', 'M4', 'photo', plain_box, S, -5.30, -4.93, .59, .925, 1.02, .66, 1, 1, note=DET)
+    D('junction_box_R', UNK, '', 'M4', 'photo', plain_box, S, -5.20, -4.90, .59, .925, .90, .60, 1, 1, note=DET)
     D('ats_pt_R', 'ATS-PT 装置箱', 'ATS-PT', 'M6 (形状), M4 (位置)', 'photo', ats_pt, S, -4.72, -4.07)
 
     def rhek(b):
@@ -763,10 +765,10 @@ def kumoha(D):
     D('air_reservoir_R', '空気だめ', '', 'M6 (5618), M4 (範囲)', 'photo', tank_c, note='形が分かるのは 5618 (3次車) の写真のみ。径と奥行きは推定')
 
     def coupling(b):                                            # signal cable joint between bogie bracket and ATS-PT cabinet
-        x = S * 1.12
+        x = S * 1.045
         b.box((x, .925, -5.245), (.050, .218, .008), LIGHT, .002, 1)
         b.box((x, TOP - .006, -5.245), (.10, .014, .07), LIGHT, .002, 1)
-        b.tube([(x, .985, -5.241), (x, .982, -5.17), (x, .962, -5.10), (x, .960, -4.93), (S * 1.10, .925, -4.84), (S * 1.08, .905, -4.715)], .010, RUB, 8, bend=.03)
+        b.tube([(x, .985, -5.241), (x, .982, -5.17), (x, .962, -5.10), (x, .960, -4.93), (S * 1.06, .925, -4.84), (S * 1.08, .905, -4.715)], .010, RUB, 8, bend=.03)
         b.cyl((x, .960, -5.00), .019, .150, 'z', CAST, 14, bevel=.004)
         b.cyl((x, .960, -5.045), .023, .018, 'z', ALU, 6)
         b.cyl((S * 1.082, .907, -4.732), .018, .018, 'z', CAST, 8)
@@ -805,7 +807,7 @@ def moha(D):
       [(.17, .019, -5.10, 5.10, PAINT), (.105, .015, -5.05, 5.05, PAINT), (-.20, .012, -4.4, 4.6, 'mat_copper')], (-.05, .16, -5.05, 5.05), note='経路は推定')
     D(f'converter_{R}', '補助電源装置 (DC-DCコンバータ)', 'C-SC25', row, 'photo', converter, s)
     D(f'louvre_box_{R}', 'ルーバー付き機器箱 (名称未確認)', '', row, 'photo', louvre_box, s)
-    D(f'compressor_box_{R}', 'コンプ制御装置 (空気圧縮機の制御箱)', '', row, 'photo', control_box, s)
+    D(f'compressor_box_{R}', 'コンプ制御装置 (空気圧縮機の制御箱)', '', row, 'photo', control_box, s, dz=.21)
 
     def loop(b):
         x = s * 1.02
@@ -815,7 +817,7 @@ def moha(D):
         for z in (-1.43, -1.665, -1.735):
             b.cyl((x, FLOOR - .008, z), .024, .016, 'y', CAST, 6)
     D(f'hose_loop_{R}', '配管・ホースの立下り (用途未確認)', '', 'I1 (211s), M2 (SCV)', 'photo', loop, note='写真の左端に一部だけ写る。端の先は推定')
-    D(f'compressor_{R}', '電動空気圧縮機', 'C-MH3093-C2000ML', 'M2 (5042), I1 (211q), W1', 'photo', compressor, s)
+    D(f'compressor_{R}', '電動空気圧縮機', 'C-MH3093-C2000ML', 'M2 (5042), I1 (211q), W1', 'photo', compressor, s, dz=.21)
 
     def far(b):
         plain_box(b, s, -4.70, -4.20, .365, .945, 1.06, .42, 1, 2)
