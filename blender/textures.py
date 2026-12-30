@@ -1,15 +1,14 @@
 """Draws the vehicle lettering used as decals. Run with any Python that has Pillow.
 
-Car numbers and markings come from the outlines in lettering.py. IPA Gothic is used only for the
-placeholder destination signs of the offline renders.
+Car numbers and markings come from the outlines in lettering.py. The destination signs of the offline
+renders (sign_*.png) are saved from the viewer by scripts/export_signs.mjs.
 """
 import math, os, sys
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import lettering
 
 OUT = os.path.join(os.path.dirname(__file__), '..', 'assets', 'textures')
-IPA = '/usr/share/fonts/opentype/ipafont-gothic/ipag.ttf'
 
 
 INK, WHITE, PLATE = (24, 24, 26), (232, 233, 227), (24, 26, 30)
@@ -37,43 +36,6 @@ def sticker(mask, name):
     im.save(os.path.join(OUT, name + '.png'), optimize=True)
 
 
-def signs():
-    """Sign images for the offline renders only; the web viewer draws its own."""
-    f = lambda z: ImageFont.truetype(IPA, z)
-    W = {'narrow': (1440, 310), 'large': (1600, 450)}
-    for k, (w, h) in W.items():
-        im = Image.new('RGB', (w, h), (232, 230, 205))
-        d = ImageDraw.Draw(im)
-        q = int(w * .40)
-        d.rectangle((0, 0, q, h), fill=(20, 70, 140))
-        big = int(h * (.62 if k == 'narrow' else .56))
-        for i, c in enumerate('快速'):
-            d.text((q * (.36 + .32 * i), h * .5), c, font=f(int(big * .92)), fill=(245, 245, 240), anchor='mm', stroke_width=5, stroke_fill=(245, 245, 240))
-        for i, c in enumerate('多治見'):
-            d.text((q + (w - q) * (.22 + .27 * i), h * .42), c, font=f(big), fill=(25, 25, 28), anchor='mm', stroke_width=5, stroke_fill=(25, 25, 28))
-        d.text((q + (w - q) * .5, h * .86), 'Tajimi', font=f(int(h * .17)), fill=(25, 25, 28), anchor='mm', stroke_width=1)
-        im.save(os.path.join(OUT, f'sign_{k}.png'), optimize=True)
-    # LED: text sampled on a 16-row dot grid
-    cols, rows, px = 80, 16, 18
-    t = Image.new('L', (cols, rows), 0)
-    d = ImageDraw.Draw(t)
-    d.fontmode = '1'
-    d.text((1, 0), '快速', font=f(15), fill=255)
-    d.text((35, 0), '多治見', font=f(15), fill=255)
-    im = Image.new('RGB', (cols * px, rows * px), (9, 9, 10))
-    d = ImageDraw.Draw(im)
-    for y in range(rows):
-        for x in range(cols):
-            on = t.getpixel((x, y)) > 128
-            d.ellipse((x * px + 3, y * px + 3, x * px + px - 4, y * px + px - 4), fill=((255, 60, 22) if x < 33 else (255, 130, 25)) if on else (30, 26, 24))
-    im.save(os.path.join(OUT, 'sign_led.png'), optimize=True)
-    im = Image.new('RGB', (1240, 530), (28, 92, 170))
-    d = ImageDraw.Draw(im)
-    for i, c in enumerate('快速'):
-        d.text((1240 * (.29 + .42 * i), 265), c, font=f(300), fill=(238, 240, 240), anchor='mm', stroke_width=9, stroke_fill=(238, 240, 240))
-    im.save(os.path.join(OUT, 'sign_front.png'), optimize=True)
-
-
 def steel(n=512):
     """Tileable grain: long streaks along u, faint mottling, no visible repeat marks."""
     import numpy as np
@@ -98,7 +60,6 @@ def steel(n=512):
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
     steel()
-    signs()
     ink(lettering.side_number('クモハ', '211-5046', True, .5), 'num_kumoha')
     ink(lettering.side_number('モハ', '210-5046', scale=.5), 'num_moha')
     ink(lettering.side_number('サハ', '211-5003', scale=.5), 'num_saha')

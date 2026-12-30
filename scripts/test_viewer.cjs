@@ -1,32 +1,17 @@
 // Drives the built site in a headless browser and checks that each control does what it says.
 //   npm run build && node scripts/test_viewer.cjs [desk|sign|phone] [outDir]
-const http = require('http'), fs = require('fs'), path = require('path');
-const { chromium, devices } = require('playwright');
-const ROOT = process.env.DIST || path.join(__dirname, '..', 'dist');
-const TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.glb': 'model/gltf-binary', '.png': 'image/png', '.wasm': 'application/wasm' };
+const path = require('path');
+const { devices } = require('playwright');
+const { openSite } = require('./open_site.cjs');
 const part = process.argv[2] || 'desk', OUT = process.argv[3];
 let bad = 0;
 const ok = (name, pass, info = '') => { if (!pass) bad += 1; console.log(`${pass ? 'ok  ' : 'FAIL'} ${name} ${info}`); };
 
-const server = http.createServer((q, r) => {
-  const f = path.join(ROOT, path.normalize(decodeURIComponent(q.url.split('?')[0])).replace(/\/$/, '/index.html'));
-  fs.readFile(f, (e, b) => { r.writeHead(e ? 404 : 200, { 'content-type': TYPE[path.extname(f)] || 'application/octet-stream' }); r.end(b); });
-});
-
 async function main() {
-  await new Promise((done) => { server.listen(0, done); });
-  const url = `http://localhost:${server.address().port}/?debug`;
-  const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-  const context = await browser.newContext(part === 'phone'
+  const { page, log, close } = await openSite(part === 'phone'
     ? { ...devices['iPhone 13'], deviceScaleFactor: 1 }
     : { viewport: { width: 900, height: 560 }, reducedMotion: 'reduce', acceptDownloads: true });
-  const page = await context.newPage();
   page.setDefaultTimeout(12000);
-  const log = [];
-  page.on('pageerror', (e) => log.push(`pageerror ${e.message}`));
-  page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall|swiftshader/i.test(m.text())) log.push(m.text().slice(0, 200)); });
-  await page.goto(url);
-  await page.waitForFunction(() => window.k20, null, { timeout: 90000 });
   const click = (name, scope = page) => scope.getByRole('button', { name, exact: true }).first().click();
   const option = (group, name) => page.getByRole('radiogroup', { name: group }).getByRole('radio', { name, exact: true }).check();
   const tab = (name) => page.getByRole('tab', { name }).click();
@@ -42,8 +27,7 @@ async function main() {
   ok('four cars', await page.evaluate(() => window.k20.formation.cars.length) === 4);
   await require('./viewer_checks.cjs')[part]({ page, click, option, tab, slide, settle, shot, moved, camera, ok });
   ok('no console errors', !log.length, [...new Set(log)].join(' | '));
-  await browser.close();
-  server.close();
+  await close();
   console.log(bad ? `${bad} failed` : 'all passed');
   process.exit(bad ? 1 : 0);
 }
