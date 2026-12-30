@@ -99,12 +99,14 @@
   },
   "largeWindow": {
    "offsetFromDoor": 2.49,
+   "offsetFromDoorAtEnd": 2.41,
    "width": 1.12,
    "yBottom": 2.0,
    "yTop": 2.92,
    "radius": 0.07,
    "frame": 0.045,
-   "ref": "M4 (K10)、I1 (221f, 221h, k20): 明るい枠の外寸 1.21 x 1.01"
+   "ref": "M4 (K10)、I1 (221f, 221h, k20): 明るい枠の外寸 1.21 x 1.01",
+   "refEnd": "R1 (連結面側の窓だけ扉に近い)"
   },
   "crewDoor": {
    "offsetFromDoor": 2.39,
@@ -167,23 +169,23 @@
    "gapToBand": 0.02,
    "z": {
     "kumoha": {
-     "sea": 3.98,
-     "mountain": -8.95
+     "sea": 4.01,
+     "mountain": -8.91
     },
     "moha": {
-     "sea": 8.95,
-     "mountain": -8.95
+     "sea": 8.91,
+     "mountain": -8.91
     },
     "saha": {
-     "sea": 8.95,
-     "mountain": -8.95
+     "sea": 8.91,
+     "mountain": -8.91
     },
     "kuha": {
-     "sea": 8.95,
-     "mountain": -3.98
+     "sea": 8.91,
+     "mountain": -4.01
     }
    },
-   "zRef": "海側: M1, M4, I1 k17。山側: クモハは K20 本人 (I1 k20)、他の3両は K18 (I1 k18) からの類推"
+   "zRef": "窓の中心の真上 (R1)。海側: M1, M4, I1 k17。山側: クモハは K20 本人 (I1 k20)、他の3両は K18 (I1 k18) からの類推"
   },
   "speakerGrille": {
    "width": 0.33,
@@ -194,7 +196,6 @@
    "digitHeight": 0.0906,
    "numberCentreFromMidDoor": 2.47,
    "numberCentreY": 1.312,
-   "numberFromMidDoorMidCar": 1.99,
    "depotCentreFromEnd": 0.353,
    "depotCentreFromCrewDoorFrame": 0.215,
    "depotY": 1.289,
@@ -218,14 +219,12 @@
     "accessY": 2.7,
     "pramY": 2.503,
     "size": 0.18
-   }
+   },
+   "numberSideNote": "先頭車は運転台側、中間車は中津川方。両側面とも同じ向き (R1、クハ210-5320)"
   },
   "hatch": {
-   "ref": "M3, M6",
-   "fromMidDoor": {
-    "midCarAndCabAtRight": 1.74,
-    "cabAtLeft": 1.43
-   },
+   "ref": "R1 (LL17 の3両両側面)、R2-402 (クハ210-5320 山側)、M6 (クモハ211-5618)",
+   "fromMidDoorTowardNakatsugawa": 1.74,
    "beadGapHalf": 0.135
   },
   "sill": {
@@ -238,6 +237,19 @@
    2.988,
    3.018
   ],
+  "sideLamps": {
+   "ref": "R1 (1px = 1.7 cm)、帯の中の灯は I1 k20 の K20 本人でも確認",
+   "fromCentre": 3.25,
+   "radius": 0.032,
+   "yInBand": 3.15,
+   "yPierLeadingEnd": 2.8,
+   "yPierOtherEnd": 2.7,
+   "bandLamps": {
+    "kumoha": "both",
+    "others": "leading"
+   },
+   "note": "leading = 運転台側、中間車は中津川方。サハは写真がなくモハと同じとした"
+  },
   "cutoutPlate": {
    "ref": "I1 k20 (K20), M4, M7",
    "size": [

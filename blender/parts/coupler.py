@@ -57,7 +57,7 @@ def head_front():
             f.material_index = mi
     b.box((-.063, .012, -.262), (.150, .190, .020), CAST)                                   # pocket floor
     for x in (.098, -.098):
-        b.cyl((x, .137, -.026), .0245, .006, 'z', 'mat_mesh_dark', 16)
+        b.cyl((x, .137, -.026), .0245, .006, 'z', CAST, 16)
     # guide cone: straight root, then a four-sided point (front and side views)
     bm = bmesh.new()
     rings = []
@@ -73,7 +73,9 @@ def head_front():
     b.add(bm, HEAD)
     for x in (.005, .1335):                                                                   # window through the root
         b.box((x, .012, .034), (.004, .078, .042), 'mat_mesh_dark')
-    b.box((.069, .063, .1045), (.030, .004, .012), 'mat_mesh_dark', rot=Matrix.Rotation(math.radians(31), 3, 'X'))   # slot in the upper flank
+    for c, d, rx, ry in (((.069, .0600, .1100), (0, .100, .060), .019, .024), ((.1085, .012, .1100), (.100, 0, .045), .030, .028)):   # openings in the upper and outer flanks (M3)
+        q = Vector((0, 0, 1)).rotation_difference(Vector(d)).to_matrix().to_4x4()
+        plate(b, [(rx * math.cos(math.pi * i / 10), ry * math.sin(math.pi * i / 10)) for i in range(20)], 'z', -.004, .0012, 'mat_mesh_dark', (), 0, matrix=Matrix.Translation(c) @ q)
     # rotating lock seen in the pocket, round the vertical pin
     b.cyl((-.004, .012, -.090), .056, .160, 'y', CAST, 20)
     b.box((-.034, .012, -.040), (.030, .150, .060), HEAD, .004, 1)
@@ -86,7 +88,7 @@ def head_front():
     b.box((.200, .010, -.150), (.050, .100, .110), PAINT, .010, 1)
     b.box((-.192, .015, -.052), (.018, .230, .034), BOLT, .004, 1)
     b.cyl((-.196, -.030, -.082), .026, .030, 'x', PAINT, 12)
-    b.cyl((-.212, -.030, -.082), .014, .018, 'x', 'mat_copper', 6)
+    b.cyl((-.212, -.030, -.082), .014, .018, 'x', BOLT, 6)
     for x in (.183, -.183):
         for y in ((-.105, .125) if x < 0 else (.125,)):
             b.cyl((x * 1.02, y, -.105), .015, .020, 'x', BOLT, 6)
@@ -113,7 +115,7 @@ def electric():
         # spring and hanging bolt to the lug above
         b.box((s * .170, yc + .112, -.085), (.080, .018, .110), PAINT, .004, 1)
         for z in (-.112, -.058):
-            b.cyl((s * .170, yc + .094, z), .016, .034, 'y', 'mat_copper', 10)
+            b.cyl((s * .170, yc + .094, z), .016, .034, 'y', CAST, 10)
             b.cyl((s * .170, yc + .146, z), .010, .044, 'y', BOLT, 6)
     # roller cover, slightly drum shaped
     drum = [(-.080, yc - .096), (-.030, yc - .094)] + [(-.050 + .060 * math.cos(math.radians(a)), yc - .002 + .096 * math.sin(math.radians(a))) for a in range(-75, 76, 15)] + [(-.030, yc + .090), (-.080, yc + .092)]

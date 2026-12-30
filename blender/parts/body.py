@@ -160,7 +160,8 @@ def windows(car):
                 # The toilet stands at the coupling end of the mountain side; only the small window is left there (I1 k18).
                 if car.get('toilet') and d == DOORS[0] and q == -1 and side == TOILET_SIDE:
                     continue
-                out.append((side, d + q * l['offsetFromDoor'], l))
+                end = d == DOORS[0] and q == -1 or d == DOORS[-1] and q == 1       # the window at a coupling end stands nearer the door (R1)
+                out.append((side, d + q * l['offsetFromDoorAtEnd' if end else 'offsetFromDoor'], l))
     return out
 
 
@@ -184,7 +185,8 @@ def intakes(car):
     """Traction motor air intakes in the upper band: motor cars only."""
     if car['bogie'] != 'C-DT56':
         return []
-    return [(-1, 5.11), (-1, -7.87), (1, -5.11), (1, 7.87)]
+    o = SIDE['smallWindow']['offsetFromDoor']                  # centred over a small window (I1 k20, R1)
+    return [(-1, DOORS[-1] - o), (-1, DOORS[0] - o), (1, DOORS[0] + o), (1, DOORS[-1] + o)]
 
 
 FRONT_WIN = FRONT['windowOutline']      # outer edge of the black rubber on the +x side, cab at +z
@@ -463,10 +465,8 @@ def pane(b, side, cz, cy, w, h, r, off, t, material):
 
 
 def hatch_z(car, side):
-    """Door-cock hatch, always beside the middle door; its distance differs by side (M3, M6)."""
-    if car['cab']:
-        return 1.43 if side > 0 else 1.74
-    return -side * 1.74
+    """Door-cock hatch beside the middle door, towards Nakatsugawa on both sides of every car (R1, R2-402, M6)."""
+    return SIDE['hatch']['fromMidDoorTowardNakatsugawa'] * (-1 if car['cab'] == 'rear' else 1)
 
 
 def build_sides(cx):
@@ -507,7 +507,7 @@ def build_sides(cx):
             for y in SIDE['beads']:                          # the two lower beads stop either side of the hatch (M3, M6)
                 cutout = y < 1.5 and a < zc < c
                 for p, q in ([(a + .03, zc - .135), (zc + .135, c - .03)] if cutout else [(a + .03, c - .03)]):
-                    strip(tr, side, y, p, q, .016, .0055, 'mat_stainless_body')
+                    strip(tr, side, y, p, q, .018, .0085, 'mat_stainless_body')
             strip(tr, side, SIDE['bandLower']['orange'][1] + .012, a, c, .010, .003, 'mat_stainless_body')
         # door surrounds, sill and rain strip
         for d in DOORS:
@@ -517,8 +517,13 @@ def build_sides(cx):
             tr.box((side * (HALF - .055), yt + .03, d), (.045, .05, 1.3), 'mat_stainless_dull')
             for q in (-1, 1):
                 tr.prism(leaf_section(yb, yt, .006, .062, side), 'z', *sorted((d + q * .637, d + q * .652)), 'mat_rubber')
-        for z in (-3.25, 3.25):                              # side door lamps
-            tr.cyl((side * (HALF + .006), 2.83, z), .024, .03, 'x', 'mat_paint_black', 20, bevel=.004)
+        Q = SIDE['sideLamps']                                 # round lamps between the large windows and in the upper band (R1, I1 k20)
+        for z, y in ((Q['fromCentre'], Q['yPierLeadingEnd']), (-Q['fromCentre'], Q['yPierOtherEnd'])):
+            tr.cyl((side * (HALF + .004), y, z), Q['radius'], .03, 'x', 'mat_paint_black', 24, bevel=.006)
+            if z > 0 or car['id'].startswith('kumoha'):
+                y = Q['yInBand']
+                tr.cyl((side * (HALF + .002), y, z), Q['radius'] + .004, .012, 'x', 'mat_stainless_dull', 24, bevel=.002)
+                tr.cyl((side * (HALF + .006), y, z), Q['radius'], .03, 'x', 'mat_glass_frit', 24, bevel=.010)
         for d, q in ((DOORS[0], -1), (DOORS[-1], 1)):        # door cut-out indicators beside the end doors
             P = SIDE['cutoutPlate']
             zz, X = d + q * (.65 + .055 + P['size'][0] / 2 + .003), side * HALF
@@ -539,13 +544,10 @@ def build_sides(cx):
             tr.prism(leaf_section(SIDE['sill']['doorSheetBottom'], yb - .024, -.003, .005, side), 'z', d - .705, d + .705, 'mat_stainless_body')
     for side, z in intakes(car):
         w, h = SIDE['speakerGrille']['width'], SIDE['speakerGrille']['height']
-        ring_frame(tr, side, z, SIGN_Y, w, h, .008, .015, .004, 'mat_stainless_dull')
+        ring_frame(tr, side, z, SIGN_Y, w, h, .008, .020, .004, 'mat_stainless_body')
         tr.box((side * (HALF - .055), SIGN_Y, z), (.01, h, w), 'mat_mesh_dark')
-        for i in range(6):                                    # five dark slots between thin bars (I1 k20, M4)
-            yy = SIGN_Y - h / 2 + (h - .010) * i / 5 + .005
-            tr.box((side * (HALF - .010), yy, z), (.022, .010, w), 'mat_stainless_dull')
-        for k in (-1, 0, 1):
-            tr.box((side * (HALF - .024), SIGN_Y, z + k * w * .33), (.008, h, .010), 'mat_stainless_dull')
+        for i in range(1, 5):                                 # four level slats leave five dark slots, no uprights (I1 k20, R1)
+            tr.box((side * (HALF - .012), SIGN_Y - h / 2 + h * i / 5, z), (.026, .012, w), 'mat_stainless_body')
     if cab:                                                    # joint between the painted mask and the steel side
         P = [(width(y), y) for y in [Y0 + .004 + (YTOP - .05 - Y0) * i / 40 for i in range(41)]]
         for side in (1, -1):
@@ -574,8 +576,8 @@ def build_doors(cx):
         for d in DOORS:
             for q in (1, -1):
                 b = Build()
-                b.prism(leaf_section(yb, yt, .034, .028, side), 'z', *sorted((d + q * .008, d + q * (W + .012))), 'mat_stainless_door')
-                zc, wy, ww, wh = d + q * .325, 2.415, .455, .86
+                b.prism(leaf_section(yb, yt, .034, .028, side), 'z', *sorted((d + q * .013, d + q * (W + .012))), 'mat_stainless_door')
+                zc, wy, ww, wh = d + q * .335, 2.455, .467, .85           # level with the small windows (R1)
                 me = _obj(b.bm, '_leaf')
                 cut(me, [side_prism(side, rrect(zc, wy, ww, wh, .09))])
                 l = Build()
@@ -597,11 +599,11 @@ def build_doors(cx):
                 bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
                 l.add(bm, 'mat_rubber')
                 l.prism(rrect(zc, wy, ww, wh, .09), 'x', *sorted((side * (xo - .010), side * (xo - .015))), 'mat_glass_window')
-                l.prism(leaf_section(yb, yt, .037, .022, side), 'z', *sorted((d + q * .0005, d + q * .016)), 'mat_rubber')
+                l.prism(leaf_section(yb, yt, .0325, .026, side), 'z', *sorted((d + q * .0005, d + q * .015)), 'mat_rubber')     # black edges, 3 cm across the pair (I1 k20, R1)
                 y = 1.42                                      # recessed finger pull beside the meeting edge
                 x = width(y) - .034
-                l.prism(rrect(d + q * .062, y, .026, .115, .012), 'x', *sorted((side * (x - .004), side * (x + .0015))), 'mat_stainless_dull')
-                l.prism(rrect(d + q * .062, y, .014, .098, .006), 'x', *sorted((side * x, side * (x + .002))), 'mat_mesh_dark')
+                l.prism(rrect(d + q * .066, y, .026, .115, .012), 'x', *sorted((side * (x - .004), side * (x + .0015))), 'mat_stainless_dull')
+                l.prism(rrect(d + q * .066, y, .014, .098, .006), 'x', *sorted((side * x, side * (x + .002))), 'mat_mesh_dark')
                 num = 1 + [6.5, 0, -6.5].index(d * cx.s)
                 L = 'L' if side * cx.s > 0 else 'R'
                 cx.out(l, f"door_{L}{num}_{'a' if q * cx.s > 0 else 'b'}", loc=(0, 0, d))
@@ -629,7 +631,7 @@ def build_crew_doors(cx):
         ring_frame(b, side, z, *CREW, .03, .045, .008, 'mat_stainless_dull', .002)
         y0, y1 = CREW[0] - CREW[2] / 2 + .005, CREW[0] + CREW[2] / 2 - .005
         X = lambda y, o=0.0: side * (width(y) - .050 + o)         # skin of the leaf
-        o = _obj(prism_bm(leaf_section(y0, y1, .050, .03, side), 'z', z - .31, z + .31), '_cd')
+        o = _obj(prism_bm(leaf_section(y0, y1, .050, .03, side), 'z', z - .228, z + .228), '_cd')
         cut(o, [side_prism(side, rrect(z + .02, wy, ww, wh, .045))] + [side_prism(side, recess_outline(z, *R)) for R in RECESS])
         bm = bmesh.new()
         bm.from_mesh(o.data)
@@ -670,8 +672,8 @@ def build_crew_doors(cx):
                 b.cyl((X(yp, .004), yp + k * (hp / 2 - .014), z - .228 + .026), .004, .003, 'x', 'mat_stainless_dull', 8)
             b.cyl((X(yl, .006), yl, z - .228 + .030), .011, .020, 'x', 'mat_aluminium', 16)
             b.box((X(yl, .016), yl, z - .228 + .075), (.010, .015, .110), 'mat_stainless_bright', .004)
-        for q in (-1, 1):                                     # jambs, and grab rails standing inside the frame (M6)
-            b.prism(leaf_section(y0, y1, .040, .02, side), 'z', *sorted((z + q * .228, z + q * .302)), 'mat_stainless_dull')
+        for q in (-1, 1):                                     # deep dark channels beside the leaf, with the grab rails in them (R1, M6, M7)
+            b.prism(leaf_section(y0, y1, .092, .02, side), 'z', *sorted((z + q * .200, z + q * .306)), 'mat_seam')
             zz, Xr = z + q * .262, lambda y: side * (width(y) - .004)
             t, u = 2.485, 1.24
             b.tube([(Xr(t) - side * .036, t, zz), (Xr(t), t, zz), (Xr(1.9), 1.9, zz), (Xr(1.55), 1.55, zz), (Xr(u), u, zz), (Xr(u) - side * .036, u, zz)], .0165, 'mat_stainless_bright', 12, .02)
@@ -710,6 +712,19 @@ def build_interior(cx):
                 continue
             b.box((side * 1.12, 1.50, (a + c) / 2), (.46, .14, c - a - .05), 'mat_interior_seat', .04)
             b.box((side * 1.31, 1.80, (a + c) / 2), (.10, .46, c - a - .05), 'mat_interior_seat', .03)
+    if cab:                                                       # dark side walls and ceiling of the cab (M3, M1)
+        o = _obj(shell_bm('cab', inset=.083, bottom=1.14, rear=zf), '_cab')
+        cut(o, [shell_bm(9.95, inset=.112, bottom=1.18, rear=zf - .1)])     # open to the front, its edge follows the nose
+        cut(o, [side_prism(side, rrect(CREW_Z + .02, CREW_WIN[0], CREW_WIN[1] - .03, CREW_WIN[2] - .03, .04)) for side in (1, -1)])
+        c = bmesh.new()
+        c.from_mesh(o.data)
+        b.add(c, 'mat_cab_lining')
+        d = o.data
+        bpy.data.objects.remove(o)
+        bpy.data.meshes.remove(d)
+        for s, y, h, w in ((-1, 2.695, .27, .135), (1, 2.82, .37, .125)):    # pale boxes behind the outer edge of each windscreen; purpose unknown (M3, M1)
+            x = s * 1.262
+            b.box((x, y, zface(x, y) - .085), (w, h, .07), 'mat_paint_cream', .006)
     if car.get('toilet'):
         b.box((TOILET_SIDE * .82, 2.25, -8.75), (1.1, 2.1, 1.85), 'mat_interior_wall', .01)
     if cab:

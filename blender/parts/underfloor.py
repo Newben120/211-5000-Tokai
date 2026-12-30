@@ -19,7 +19,7 @@ FLOOR = 1.03                      # body underside between the side sills
 TOP = FLOOR + .004                # parts fixed to the underside are let in by 4 mm
 PAINT, LIGHT, DARK = 'mat_paint_underfloor', 'mat_paint_skirt', 'mat_mesh_dark'
 CAST, ALU, STEEL = 'mat_steel_cast', 'mat_aluminium', 'mat_stainless_dull'
-CP, RUB = 'mat_paint_aircon', 'mat_rubber'
+CP, RUB = 'mat_paint_case', 'mat_rubber'
 OWN = {'mat_porcelain_insulator': ((.42, .35, .27), 0, .35), 'mat_label_tan': ((.36, .25, .16), .1, .6), 'mat_paint_red': ((.55, .03, .02), 0, .45),
        'mat_paint_beige': ((.215, .19, .165), .1, .62), 'mat_paint_darkgrey': ((.052, .055, .058), .1, .65)}
 GRID = 'mat_paint_beige'

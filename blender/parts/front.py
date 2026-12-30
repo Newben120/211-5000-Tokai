@@ -91,6 +91,8 @@ def build_windows(cx):
         t.box(((min(X) + max(X)) / 2, dark[1] + .006, zface(s * .9, dark[1]) + PANEL - .05), (max(X) - min(X), .012, .10), 'mat_paint_cab_panel')
         G = lambda g, o: on(front_window(s, g), o)             # one thick black rubber straight around the glass (M3, M1, I1 k20)
         loop_strip(t, [G(.001, -.004), G(.001, .003), G(-.004, .0055), G(-.010, .0045), G(-.013, .001), G(-.024, -.0075), G(-.027, GLASS), G(-.027, -.03)], 'mat_rubber')
+        O = front_window(s, -.0275)                            # dark reveal of the opening behind the rubber
+        loop_strip(t, [on(O, -.028), [(x, y, 9.585) for x, y in O]], 'mat_cab_lining')
     # destination sign glass and frame; the sign surface itself is a separate display node
     w, h = FRONT['display']['size']
     yc = FRONT['display']['yCentre']
@@ -102,11 +104,23 @@ def build_windows(cx):
     # wipers: arm, blade and pivot (M3)
     for px, py, ex, ey, bl in ((.875, 2.33, .575, 2.68, .42), (-.90, 2.05, -.545, 2.36, .42)):
         z = lambda x, y, o: zface(x, y) + o
-        t.cyl((px, py, z(px, py, .012)), .02, .035, 'z', 'mat_paint_black', 20, bevel=.004)
-        for k in (-.009, .009):
-            t.rod((px + k, py, z(px, py, .032)), (ex + k, ey, z(ex, ey, .022)), .0042, 'mat_paint_black', 8)
+        t.cyl((px, py, z(px, py, .012)), .02, .05, 'z', 'mat_paint_black', 20, bevel=.004)
+        d = Vector((ex - px, ey - py, 0)).normalized()
+        n = Vector((-d.y, d.x, 0)) * .017                       # two parallel arms, joined by a solid root and a short link at the blade
+        for k in (-1, 1):
+            p, q = Vector((px, py, 0)) + n * k, Vector((ex, ey, 0)) + n * k - d * (.03 if k * n.y > 0 else 0)
+            t.rod((p.x, p.y, z(p.x, p.y, .045)), (q.x, q.y, z(q.x, q.y, .036)), .0062, 'mat_paint_black', 8)
+        q = Vector((ex, ey, 0)) + n * (1 if n.y > 0 else -1) - d * .03
+        t.rod((q.x, q.y, z(q.x, q.y, .036)), (ex, ey, z(ex, ey, .032)), .0062, 'mat_paint_black', 8)
+        root = [Vector((px, py, 0)) + d * u + n * w for u, w in ((-.03, -1.3), (.02, -1.55), (.17, -.75), (.17, .75), (.02, 1.55), (-.03, 1.3))]
+        t.prism([(v.x, v.y) for v in root], 'z', z(px, py, .034), z(px, py, .052), 'mat_paint_black')
+        t.cyl((px, py, z(px, py, .054)), .008, .008, 'z', 'mat_aluminium', 12)
         a, c = (ex, ey - bl * .5), (ex, ey + bl * .5)           # blades park upright beside the gangway
         t.rod((*a, z(*a, .010)), (*c, z(*c, .010)), .007, 'mat_rubber', 8)
+        for u in (-.42, -.21, 0, .21, .42):                     # clips of the blade holder
+            y = ey + bl * u
+            t.box((ex, y, z(ex, y, .020)), (.016, .045, .016), 'mat_paint_black', .003)
+        t.rod((ex, ey - bl * .42, z(ex, ey - bl * .42, .028)), (ex, ey + bl * .42, z(ex, ey + bl * .42, .028)), .0045, 'mat_paint_black', 8)
     t.box((1.10, 2.31, zface(1.10, 2.31) + .002), (.030, .030, .012), 'mat_paint_black', .003)      # small latch beside the bar (M3, M1)
     t.rod((1.10, 2.305, zface(1.10, 2.31) + .010), (1.10, 2.335, zface(1.10, 2.31) + .030), .006, 'mat_paint_black', 10)
     for xa, xb, y in ((.61, 1.19, 2.25), (-.64, -1.20, 2.00)):   # grab bars below the glass
@@ -126,27 +140,27 @@ def build_lamps(cx):
         z0 = zface(X, y)
         flat = lambda P, o: [(p[0], p[1], z0 + (zface(p[0], p[1]) - z0) + o) for p in P]
         loop_strip(b, [flat(rrect(X, y, W + .012, H + .012, .05), .0008), flat(rrect(X, y, W + .010, H + .010, .049), .004), flat(a, .003)], 'mat_rubber')
-        loop_strip(b, [flat(a, -.002), flat(a, .007), flat(c, .010)], 'mat_paint_aircon')
+        loop_strip(b, [flat(a, -.002), flat(a, .007), flat(c, .010)], 'mat_paint_case')
         # face plate around the two wells
         LW = FRONT['lampWells']
         hw = LW['height']
         wells = [(s * LW['head']['x'], LW['head']['width'], LW['head']['lens']), (s * LW['tail']['x'], LW['tail']['width'], LW['tail']['lens'])]
         plate = Build()
-        plate.prism(c, 'z', z0 - .012, z0 + .009, 'mat_paint_aircon')
+        plate.prism(c, 'z', z0 - .012, z0 + .009, 'mat_paint_case')
         o = body._obj(plate.bm, '_pl')
         for v in o.data.vertices:
             v.co.z += zface(v.co.x, v.co.y) - z0
         body.cut(o, [body.prism_bm(rrect(wx, y, ww, hw, .032), 'z', z0 - .2, z0 + .2) for wx, ww, _ in wells])
         bm = bmesh.new()
         bm.from_mesh(o.data)
-        b.add(bm, 'mat_paint_aircon')
+        b.add(bm, 'mat_paint_case')
         d = o.data
         bpy.data.objects.remove(o)
         bpy.data.meshes.remove(d)
         for i, (wx, ww, r) in enumerate(wells):
             zf = zface(wx, y)
             circ = [(wx + r * math.cos(t), y + r * math.sin(t)) for t in (math.radians(-45 + 360 * (k + .5) / 28) for k in range(28))]
-            loop_strip(b, [on(rrect(wx, y, ww, hw, .032), .008), on(rrect(wx, y, ww - .010, hw - .010, .030), .002), [(*p, zf - .055) for p in rrect(wx, y - .004, max(ww * .74, 2 * r + .012), .165, .05)], [(*p, zf - .062) for p in circ]], 'mat_paint_aircon')
+            loop_strip(b, [on(rrect(wx, y, ww, hw, .032), .008), on(rrect(wx, y, ww - .010, hw - .010, .030), .002), [(*p, zf - .055) for p in rrect(wx, y - .004, max(ww * .74, 2 * r + .012), .165, .05)], [(*p, zf - .062) for p in circ]], 'mat_paint_case')
             b.lathe([(r, 0), (r, -.03), (r * .55, -.065), (0, -.08)], (wx, y, zf - .062), 'z', 'mat_reflector', 36)
             b.lathe([(r + .004, -.004), (r + .004, .008), (r - .006, .010), (r - .006, -.004)], (wx, y, zf - .062), 'z', 'mat_paint_black', 36)
             L = Build()
@@ -358,12 +372,14 @@ def build_skirt(cx):
         b.add(bm, m)
     for x in (-.70, -.40, .40, .70):                            # bolts of the lower strip, along its upper edge
         b.cyl((x, bot - .030, face(x, bot) - K['stripSetback'] + .002), .011, .008, 'z', 'mat_paint_skirt_low', 6)
-    # two plugs hang behind the opening; daylight passes round them (I1 k15, M7 C13)
+    # behind the opening: plain black on the Kuha (M3, K20 itself); two plugs well back on the Kumoha (I1 k15, M1)
     zh = face(hole, H['y'])
     b.box((hole, H['y'] + H['size'][1] / 2 + .030, zh - .085), (.26, .035, .05), 'mat_paint_underfloor', .004)
+    b.box((hole, H['y'], zh - .150), (.30, .25, .006), 'mat_rubber')
     for k in (-.052, .052):
-        b.box((hole + k, H['y'] + .010, zh - .080), (.062, .125, .07), 'mat_paint_black', .008)
-        b.box((hole + k, H['y'] - .012, zh - .042), (.044, .060, .012), 'mat_aluminium', .005)
+        b.box((hole + k, H['y'] + .010, zh - .095), (.062, .125, .07), 'mat_paint_black', .008)
+        if cx.car['id'].startswith('kumoha'):
+            b.box((hole + k, H['y'] - .012, zh - .057), (.044, .060, .012), 'mat_stainless_dull', .005)
         b.tube([(hole + k, H['y'] + .06, zh - .09), (hole + k, 1.02, zh - .10), (hole + k, 1.05, zh - .30)], .014, 'mat_rubber', 8, bend=.04)
     LIGHT = 'mat_paint_aircon'                                  # weathered warm grey on K20 (M3)
     for s in (1, -1):                                           # boxes over the air horns, their bars, stays
@@ -440,6 +456,7 @@ def tex_mat(name):
     nt = m.node_tree
     t = nt.nodes.new('ShaderNodeTexImage')
     t.image = bpy.data.images.load(os.path.join(TEX, name + '.png'), check_existing=True)
+    t.extension = 'EXTEND'                                       # no colour from the opposite edge
     p = nt.nodes['Principled BSDF']
     p.inputs['Roughness'].default_value = .45
     nt.links.new(t.outputs['Color'], p.inputs['Base Color'])
@@ -474,10 +491,7 @@ def decals(cx):
     hn, hd = 300 / 256 * L['digitHeight'], 350 * .065 / 310
     for s in (1, -1):
         r, y = -s, L['numberCentreY'] + (128 + 22 - 150) / 256 * L['digitHeight']
-        if cab:
-            side(num, s, L['numberCentreFromMidDoor'], y, hn)
-        else:
-            side(num, s, r * L['numberFromMidDoorMidCar'], y, hn, 'l')
+        side(num, s, L['numberCentreFromMidDoor'], y, hn)      # towards the cab, on intermediate cars towards Nakatsugawa (R1, R2-402)
         # depot letters stand at the left end; the crew door moves them inward when the cab is on the left
         left = REAR_Z if s < 0 else (CREW_Z - .345 if cab else MID_Z)
         side('depot', s, left + r * ((L['depotCentreFromCrewDoorFrame'] if cab and s > 0 else L['depotCentreFromEnd']) - .039), L['depotY'], hd, 'l')

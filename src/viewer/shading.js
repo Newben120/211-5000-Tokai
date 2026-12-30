@@ -39,6 +39,7 @@ export class Shading {
       contactMap: { value: this.targets[0].texture },
       contactArea: { value: new Vector4(AREA.halfWidth, AREA.halfLength, 0, 0) },
       underStrength: { value: 0.7 },
+      cabEnd: { value: 39.66 }, // skirt plates of both cab ends, |z| in the formation
     };
     this.height = new ShaderMaterial({
       name: 'contact_height',
@@ -76,10 +77,16 @@ export class Shading {
 
   /** Track-bed materials take the contact shading. */
   applyToGround(material) {
-    patch(material, 'shade-ground', this.uniforms, 'uniform sampler2D contactMap;\nuniform vec4 contactArea;', /* glsl */ `
+    patch(material, 'shade-ground', this.uniforms, 'uniform sampler2D contactMap;\nuniform vec4 contactArea;\nuniform float cabEnd;', /* glsl */ `
       vec2 q = vShadeWorld.xz / contactArea.xy;
       float shade = 1.0;
-      if (max(abs(q.x), abs(q.y)) < 1.0) shade = 1.0 - 0.86 * texture2D(contactMap, q * 0.5 + 0.5).r;`);
+      if (max(abs(q.x), abs(q.y)) < 1.0) {
+        float cover = texture2D(contactMap, q * 0.5 + 0.5).r;
+        shade = 1.0 - 0.86 * cover;
+        // the skirt closes the space under the cab towards the front
+        float depth = cabEnd - abs(vShadeWorld.z);
+        shade *= 1.0 - 0.75 * smoothstep(0.0, 0.8, depth) * smoothstep(5.0, 1.5, depth) * smoothstep(1.45, 1.1, abs(vShadeWorld.x)) * smoothstep(0.15, 0.4, cover);
+      }`);
   }
 
   /** Vehicle materials take the under-floor shading; the interior receives little sky light. */
@@ -89,16 +96,20 @@ export class Shading {
       return;
     }
     if (/^mat_(display|decal|glass)/.test(material.name)) return;
-    if (/interior/.test(material.name)) {
+    if (/interior|cab_lining/.test(material.name)) {
       patch(material, 'shade-interior', {}, '', 'float shade = 0.3;');
       return;
     }
-    patch(material, 'shade-under', this.uniforms, 'uniform float underStrength;', /* glsl */ `
+    if (/skirt/.test(material.name)) return;                 // the plates of the front skirt stand in the open
+    patch(material, 'shade-under', this.uniforms, 'uniform float underStrength;\nuniform float cabEnd;', /* glsl */ `
       // The overhang hides the blue upper sky, light from the ground remains; only parts far inside get dark.
-      float below = smoothstep(1.18, 0.98, vShadeWorld.y);
+      float depth = cabEnd - abs(vShadeWorld.z);                 // negative for what stands out in front of the skirt
+      float below = smoothstep(1.18, 0.98, vShadeWorld.y) * smoothstep(-0.36, -0.02, depth);
       float overhang = smoothstep(1.62, 0.95, abs(vShadeWorld.x)) * below;
       float inside = smoothstep(1.25, 0.25, abs(vShadeWorld.x)) * below;
-      vec3 shade = mix(vec3(1.0), vec3(1.08, 1.0, 0.94), overhang) * (1.0 - underStrength * inside);`);
+      // Behind the front skirt only the opening round the coupler lets light in: nearly black on the real cars.
+      float behind = smoothstep(0.02, 0.28, depth) * smoothstep(2.0, 1.2, depth) * smoothstep(1.4, 1.25, abs(vShadeWorld.x)) * smoothstep(1.02, 0.94, vShadeWorld.y);
+      vec3 shade = mix(vec3(1.0), vec3(1.08, 1.0, 0.94), overhang) * (1.0 - underStrength * inside) * (1.0 - 0.82 * behind * step(0.01, underStrength));`);
   }
 
   /**

@@ -10,7 +10,7 @@ from mathutils import Vector, Matrix
 # name: (base colour linear RGB, metallic, roughness, extras)
 MATS = {
     'mat_stainless_body':  ((0.56, 0.55, 0.53), 1.0, 0.34, {}),
-    'mat_stainless_door':  ((0.52, 0.51, 0.49), 1.0, 0.28, {}),
+    'mat_stainless_door':  ((0.465, 0.455, 0.44), 1.0, 0.20, {}),
     'mat_stainless_dull':  ((0.42, 0.41, 0.40), 1.0, 0.45, {}),
     'mat_stainless_bright':((0.66, 0.65, 0.63), 1.0, 0.24, {}),
     'mat_paint_white':     ((0.80, 0.80, 0.78), 0.0, 0.32, {'coat': 0.4}),
@@ -18,18 +18,19 @@ MATS = {
     'mat_paint_green':     ((0.004, 0.19, 0.115), 0.0, 0.38, {'coat': 0.3}),
     'mat_paint_black':     ((0.012, 0.012, 0.013), 0.0, 0.35, {}),
     'mat_paint_roof':      ((0.10, 0.11, 0.125), 0.0, 0.78, {}),
-    'mat_paint_aircon':    ((0.33, 0.33, 0.32), 0.3, 0.55, {}),
+    'mat_paint_aircon':    ((0.37, 0.325, 0.27), 0.1, 0.6, {}),
+    'mat_paint_case':      ((0.33, 0.33, 0.32), 0.3, 0.55, {}),          # lamp cases, compressor
     'mat_paint_underfloor':((0.185, 0.172, 0.155), 0.1, 0.68, {}),      # one dusty grey-brown over boxes, tanks and bogies (M2, I1 k20, R1, R2)
     'mat_paint_bogie':     ((0.212, 0.200, 0.184), 0.1, 0.62, {}),
     'mat_paint_skirt':     ((0.36, 0.38, 0.41), 0.0, 0.5, {}),
-    'mat_paint_skirt_low': ((0.182, 0.178, 0.170), 0.0, 0.72, {}),       # lower strip, weathered (M3, M1)
+    'mat_paint_skirt_low': ((0.250, 0.245, 0.235), 0.0, 0.72, {}),       # lower strip, weathered (M3, M1)
     'mat_paint_roofgear':  ((0.165, 0.145, 0.118), 0.1, 0.65, {}),
     'mat_insulator':       ((0.30, 0.295, 0.275), 0.0, 0.35, {}),
     'mat_plate_tan':       ((0.42, 0.34, 0.22), 0.1, 0.6, {}),
     'mat_tread':           ((0.075, 0.068, 0.060), 0.0, 0.85, {}),
     'mat_rubber_bellows':  ((0.105, 0.108, 0.120), 0.0, 0.75, {}),
-    'mat_coupler_rust':    ((0.215, 0.118, 0.078), 0.15, 0.78, {}),
-    'mat_coupler_worn':    ((0.135, 0.102, 0.088), 0.2, 0.68, {}),
+    'mat_coupler_rust':    ((0.165, 0.118, 0.098), 0.15, 0.78, {}),
+    'mat_coupler_worn':    ((0.112, 0.101, 0.098), 0.2, 0.68, {}),
     'mat_steel_wheel':     ((0.20, 0.17, 0.15), 0.8, 0.55, {}),
     'mat_steel_tread':     ((0.62, 0.61, 0.60), 1.0, 0.2, {}),
     'mat_steel_cast':      ((0.13, 0.12, 0.115), 0.6, 0.62, {}),
@@ -43,9 +44,11 @@ MATS = {
     'mat_glass_display':   ((0.02, 0.02, 0.02), 0.0, 0.04, {'alpha': 0.12}),
     'mat_glass_clear':     ((0.03, 0.035, 0.035), 0.0, 0.03, {'alpha': 0.22}),
     'mat_paint_cab_panel': ((0.060, 0.064, 0.070), 0.0, 0.55, {}),
+    'mat_cab_lining':      ((0.055, 0.058, 0.060), 0.0, 0.8, {}),
+    'mat_paint_cream':     ((0.66, 0.64, 0.52), 0.0, 0.5, {}),
     'mat_glass_lamp':      ((0.92, 0.93, 0.92), 0.0, 0.04, {'alpha': 0.22}),
     'mat_seam':            ((0.10, 0.10, 0.10), 0.6, 0.6, {}),
-    'mat_glass_frit':      ((0.012, 0.013, 0.014), 0.0, 0.05, {'coat': 1.0}),
+    'mat_glass_frit':      ((0.026, 0.027, 0.031), 0.0, 0.05, {'coat': 1.0}),
     'mat_lens_head':       ((0.90, 0.90, 0.88), 0.0, 0.08, {'alpha': 0.35}),
     'mat_lens_tail':       ((0.42, 0.43, 0.42), 0.0, 0.06, {'alpha': 0.75}),
     'mat_display_blank':   ((0.05, 0.05, 0.05), 0.0, 0.5, {}),
@@ -58,7 +61,7 @@ MATS = {
 
 
 # material: (normal strength, texture scale); the tile covers 0.5 m at scale 2
-GRAIN = {'mat_stainless_body': (0.35, 2.0), 'mat_stainless_door': (0.22, 2.0), 'mat_stainless_dull': (0.4, 2.0)}
+GRAIN = {'mat_stainless_body': (0.35, 2.0), 'mat_stainless_dull': (0.4, 2.0)}
 TEX = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'assets', 'textures')
 
 
