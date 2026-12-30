@@ -10,7 +10,7 @@
 | クハ210-5315 | 3次車 | 大型幕式 |
 
 - `assets/web/` Web用モデル、`master/` 編集用マスター (Blender)、`blender/` 形状を作るスクリプト
-- `docs/qa/final/` ビューアの比較画像、`docs/renders/` オフライン描画 (作成中)、`QA_REPORT.md` 不一致と修正の記録
+- `docs/qa/final/` ビューアの比較画像、`docs/renders/` オフライン描画、`docs/qa/initial_1227/` 制作初期の画像、`QA_REPORT.md` 不一致と修正の記録
 - 確認できていない点は `KNOWN_ISSUES.md`
 
 ```sh
