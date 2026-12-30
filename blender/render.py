@@ -51,7 +51,7 @@ MODES = {   # sun elevation, azimuth, sun strength, sky strength, exposure, lit 
     'neutral': (None, None, 0, 1.0, .75, False),
     'day':   (46, 215, 3.6, .55, -.2, False),
     'dusk':  (3.5, 250, 1.1, .45, .6, True),
-    'night': (None, None, 0, .012, 1.4, True),
+    'night': (None, None, .3, .05, 1.0, True),
 }
 
 
@@ -102,11 +102,11 @@ def emissive(name, colour, strength, image=None):
     return m
 
 
-def light_up(cars, lit):
-    k = 1.6 if lit else .35
+def light_up(cars, lit, night):
+    k = .7 if night else 1.6 if lit else .35
     s = {'roll-narrow': emissive('sg_n', 0, k, 'sign_narrow.png'), 'roll-large': emissive('sg_l', 0, k, 'sign_large.png'),
          'led-3color': emissive('sg_d', 0, 3.0, 'sign_led.png'), 'front': emissive('sg_f', 0, k, 'sign_front.png')}
-    head = emissive('lamp_on', (1, .86, .62), 60)
+    head = emissive('lamp_on', (1, .86, .62), 12 if night else 60)
     for o in bpy.data.objects:
         if o.name.startswith('display_side'):
             o.data.materials[0] = s[o['display']]
@@ -115,7 +115,7 @@ def light_up(cars, lit):
         elif o.name.startswith('headlight_front'):
             o.data.materials[0] = head
         elif o.name.startswith('taillight_rear'):
-            o.data.materials[0] = emissive('tail_on', (1, .03, .015), 14)
+            o.data.materials[0] = emissive('tail_on', (1, .03, .015), 6 if night else 14)
     if lit:
         for r in cars:
             for i in range(-2, 3):
@@ -146,6 +146,14 @@ def world(mode):
         nt.links.new(tc.outputs['Generated'], sep.inputs[0])
         nt.links.new(sep.outputs[2], rp.inputs[0])
         nt.links.new(rp.outputs[0], bg.inputs[0])
+        if sun:                                               # night: a faint moon, so that the shape stays readable
+            for q in e:
+                q.color = (q.color[0] * .55, q.color[1] * .72, q.color[2], 1)
+            l = bpy.data.lights.new('moon', 'SUN')
+            l.energy, l.angle, l.color = sun, math.radians(3), (.72, .84, 1)
+            o = bpy.data.objects.new('moon', l)
+            o.rotation_euler = Vector((-.7, .55, .75)).to_track_quat('Z', 'Y').to_euler()
+            sc.collection.objects.link(o)
     else:
         t = nt.nodes.new('ShaderNodeTexSky')
         t.sky_type = 'MULTIPLE_SCATTERING'
@@ -194,7 +202,7 @@ def main():
             bpy.data.objects[n].rotation_euler.x = x
     if a.preset != 'below1':
         track().parent = stage
-    light_up(cars, MODES[a.mode][5])
+    light_up(cars, MODES[a.mode][5], a.mode == 'night')
     world(a.mode)
     sc = bpy.context.scene
     C = lambda v: Vector((v[0], -v[2], v[1]))
