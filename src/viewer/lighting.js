@@ -27,7 +27,7 @@ export const LIGHTING = {
   },
   dusk: {
     label: '夕暮れ', exposure: 1.25, env: 0.95, under: 0.58,
-    zenith: [0.1, 0.14, 0.27], horizon: [0.46, 0.37, 0.36], ground: [0.13, 0.11, 0.1], curve: 0.4,
+    zenith: [0.14, 0.17, 0.225], horizon: [0.46, 0.39, 0.345], ground: [0.13, 0.115, 0.1], curve: 0.4,
     boxes: 0, trees: 1, haze: 1, tree: [0.035, 0.033, 0.036],
     sun: dir(-38, 7), sunColor: [1, 0.6, 0.32], sunIntensity: 2.6, glow: 1.5,
     emission: { roll: 0.4, led: 1.1, beam: 45, cabin: 0.5, halo: 0.6 },
