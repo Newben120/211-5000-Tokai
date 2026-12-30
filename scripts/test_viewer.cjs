@@ -28,7 +28,7 @@ async function main() {
   await page.goto(url);
   await page.waitForFunction(() => window.k20, null, { timeout: 90000 });
   const click = (name, scope = page) => scope.getByRole('button', { name, exact: true }).first().click();
-  const option = (group, name) => page.getByRole('radiogroup', { name: group }).getByRole('radio', { name }).check();
+  const option = (group, name) => page.getByRole('radiogroup', { name: group }).getByRole('radio', { name, exact: true }).check();
   const tab = (name) => page.getByRole('tab', { name }).click();
   const camera = () => page.evaluate(() => window.k20.viewer.camera.position.toArray().map((n) => +n.toFixed(2)));
   const slide = async (name, n) => { await page.getByRole('slider', { name }).fill(String(n)); };

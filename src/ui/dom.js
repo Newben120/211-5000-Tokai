@@ -21,8 +21,8 @@ export function group(title, ...children) {
   return h('div', { class: 'group', role: 'group', 'aria-labelledby': id }, h('h3', { id, text: title }), ...children);
 }
 
-/** Radio buttons shown as one row or a list. `set` changes the selection without calling onchange. */
-export function choice({ label, options, value, onchange, list = false }) {
+/** Radio buttons shown as one row, a list or a grid of two columns. `set` changes the selection without calling onchange. */
+export function choice({ label, options, value, onchange, list = false, grid = false }) {
   const name = uid('choice');
   const inputs = new Map();
   const items = options.map((o) => {
@@ -31,7 +31,7 @@ export function choice({ label, options, value, onchange, list = false }) {
     inputs.set(o.id, input);
     return h('label', {}, input, h('span', {}, o.label, o.note ? h('small', { text: o.note }) : null));
   });
-  const root = h('div', { class: list ? 'choice list' : 'choice', role: 'radiogroup', 'aria-label': label }, items);
+  const root = h('div', { class: `choice${list ? ' list' : ''}${grid ? ' grid' : ''}`, role: 'radiogroup', 'aria-label': label }, items);
   return { root, set: (id) => { inputs.get(id).checked = true; } };
 }
 

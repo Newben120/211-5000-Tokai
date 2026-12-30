@@ -1,13 +1,16 @@
 import { CanvasTexture, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial, SRGBColorSpace } from 'three';
-import { GLYPHS, LATIN, LATIN_STROKE, LED_KANJI, LED_LATIN, LED_SMALL, LED_WORDS } from './glyphs.js';
+import { LED_BOX, LED_KANJI, LED_LATIN, LED_NAKATSUGAWA, LED_NARROW } from './led.js';
+import { drawCells, drawKanji, drawRomaji } from './lettering.js';
 
-// Destination signs drawn on canvas textures. One texture is kept per sign type and shared by every
-// sign of that type, so the whole set always shows the same thing.
+// Destination signs drawn on canvas textures. One pair of textures is kept per sign type and shared by every
+// sign of that type, so the whole set always shows the same thing. Each sign has a surface texture (the print or
+// the unlit dots in ambient light) and a glow texture (the light coming through the film or from the dots).
 //
 // UV convention (CONTRACT.md): the bottom-left corner seen by the viewer is (0, 0) in Blender, which glTF
 // stores as (0, 1). With flipY = false the canvas is therefore upright.
 
 const FILM_PITCH = 1.12; // roll film: distance between frames, in window heights
+const CACHED_FRAMES = 4; // drawn film frames kept in memory per sign type
 const MAX_STEP = 0.1; // longest animation step in seconds, so a sleeping tab does not make the film jump
 
 function defaultCreateCanvas(width, height) {
@@ -15,72 +18,17 @@ function defaultCreateCanvas(width, height) {
   return new OffscreenCanvas(width, height);
 }
 
-const paths = new Map();
-const path = (d) => paths.get(d) ?? paths.set(d, new Path2D(d)).get(d);
-
-/** Fill a kanji so that its ink exactly covers the box [x0, y0, x1, y1] in pixels. */
-function kanji(ctx, char, [x0, y0, x1, y1], color) {
-  const glyph = GLYPHS[char];
-  if (!glyph) throw new RangeError(`glyphs.js has no outline for ${char}`);
-  const [bx0, by0, bx1, by1] = glyph.box;
-  ctx.save();
-  ctx.translate(x0, y0);
-  ctx.scale((x1 - x0) / (bx1 - bx0), (y1 - y0) / (by1 - by0));
-  ctx.translate(-bx0, -by0);
-  ctx.fillStyle = color;
-  for (const d of glyph.paths) ctx.fill(path(d), 'evenodd');
-  ctx.restore();
-}
-
-/** Kanji of a destination: equal cells centred on the given positions. */
-function cells(ctx, text, centres, y, width, height, color) {
-  [...text].forEach((c, i) => {
-    const [ew, eh] = GLYPHS[c]?.em ?? [1, 1];
-    kanji(ctx, c, [centres[i] - (width * ew) / 2, y - (height * eh) / 2, centres[i] + (width * ew) / 2, y + (height * eh) / 2], color);
-  });
-}
-
-/** Romaji centred on x, with its baseline on y. stretch: horizontal scale of the letters. tracking: extra space between them. */
-function latin(ctx, text, x, y, { capHeight, stretch, tracking }, color) {
-  const gap = (i) => tracking + (text[i - 1] === 'T' ? -8 : 0);
-  let end = 0;
-  const pens = [...text].map((c, i) => {
-    const l = LATIN[c];
-    if (!l) throw new RangeError(`glyphs.js has no letter ${c}`);
-    const pen = i ? end + l.left + gap(i) : 0;
-    end = pen + l.width + (i < text.length - 1 ? l.right : 0);
-    return pen;
-  });
-  ctx.save();
-  ctx.translate(x, y - capHeight);
-  ctx.scale((capHeight / 100) * stretch, capHeight / 100);
-  ctx.translate(-end / 2, 0);
-  ctx.fillStyle = color;
-  ctx.strokeStyle = color;
-  ctx.lineWidth = LATIN_STROKE;
-  ctx.lineCap = 'butt';
-  ctx.lineJoin = 'round';
-  [...text].forEach((c, i) => {
-    ctx.save();
-    ctx.translate(pens[i], 0);
-    if (LATIN[c].fill) ctx.fill(path(LATIN[c].fill));
-    else ctx.stroke(path(LATIN[c].stroke));
-    ctx.restore();
-  });
-  ctx.restore();
-}
-
 /** Common part of both sign kinds: textures and a backlit material. */
 class Sign {
-  constructor(width, height, createCanvas, { separateGlow = false } = {}) {
+  constructor(width, height, createCanvas) {
     this.width = width;
     this.height = height;
     this.canvas = createCanvas(width, height);
     this.ctx = this.canvas.getContext('2d');
     this.map = this.#texture(this.canvas);
-    this.glowCanvas = separateGlow ? createCanvas(width, height) : null;
-    this.glow = this.glowCanvas?.getContext('2d') ?? null;
-    this.glowMap = this.glowCanvas ? this.#texture(this.glowCanvas) : this.map;
+    this.glowCanvas = createCanvas(width, height);
+    this.glow = this.glowCanvas.getContext('2d');
+    this.glowMap = this.#texture(this.glowCanvas);
     this.material = new MeshStandardMaterial({
       name: 'mat_display_live',
       map: this.map,
@@ -104,7 +52,7 @@ class Sign {
 
   changed() {
     this.map.needsUpdate = true;
-    if (this.glowCanvas) this.glowMap.needsUpdate = true;
+    this.glowMap.needsUpdate = true;
   }
 
   dispose() {
@@ -116,16 +64,17 @@ class Sign {
 
 /** Roll sign: a film of frames that scrolls vertically and may rest between two frames. */
 class RollSign extends Sign {
-  constructor(type, frames, drawFrame, { framesPerSecond, createCanvas }) {
+  constructor(type, frames, palettes, drawFrame, { framesPerSecond, createCanvas }) {
     const width = 1536;
     const height = Math.round((width * type.size[1]) / type.size[0]);
     super(width, height, createCanvas);
     this.type = type;
     this.createCanvas = createCanvas;
     this.frames = frames;
+    this.palettes = palettes;
     this.drawFrame = drawFrame;
     this.speed = framesPerSecond;
-    this.cache = [];
+    this.cache = new Map();
     this.position = 0;
     this.target = 0;
   }
@@ -134,25 +83,41 @@ class RollSign extends Sign {
     return this.position !== this.target;
   }
 
+  /** Frame i as a pair of canvases {surface, glow}. */
   #frame(i) {
-    if (!this.cache[i]) {
-      const c = this.createCanvas(this.width, Math.ceil(this.height * FILM_PITCH));
-      const ctx = c.getContext('2d');
-      this.drawFrame(ctx, this.frames[i], this.width, this.height, c.height);
-      this.cache[i] = c;
+    let frame = this.cache.get(i);
+    if (frame) this.cache.delete(i); // put back below as the most recently used
+    else {
+      const sheet = (palette) => {
+        const c = this.createCanvas(this.width, Math.ceil(this.height * FILM_PITCH));
+        this.drawFrame(c.getContext('2d'), this.frames[i], this.palettes[palette], this.width, this.height, c.height);
+        return c;
+      };
+      frame = { surface: sheet('reflect'), glow: sheet('glow') };
+      if (this.cache.size >= CACHED_FRAMES) this.cache.delete(this.cache.keys().next().value);
     }
-    return this.cache[i];
+    this.cache.set(i, frame);
+    return frame;
   }
 
   draw() {
-    const { ctx, width, height } = this;
+    const { ctx, glow, width, height } = this;
     const pitch = height * FILM_PITCH;
     const margin = (pitch - height) / 2;
     const first = Math.floor(this.position);
     const offset = (this.position - first) * pitch;
-    ctx.drawImage(this.#frame(first), 0, -margin - offset);
-    if (offset > 0) ctx.drawImage(this.#frame(Math.min(first + 1, this.frames.length - 1)), 0, pitch - margin - offset);
-    // The film is lit from behind and falls off slightly toward the window edge.
+    for (const [target, layer] of [[ctx, 'surface'], [glow, 'glow']]) {
+      target.drawImage(this.#frame(first)[layer], 0, -margin - offset);
+      if (offset > 0) target.drawImage(this.#frame(Math.min(first + 1, this.frames.length - 1))[layer], 0, pitch - margin - offset);
+      this.#shadeEdges(target);
+    }
+    if (this.type.lamp) this.#shadeLamp(glow);
+    this.changed();
+  }
+
+  /** The window rim shades the film along the edges. */
+  #shadeEdges(ctx) {
+    const { width, height } = this;
     const { color, top, bottom, side, reach } = this.type.edge;
     const fade = (x0, y0, x1, y1, alpha) => {
       const g = ctx.createLinearGradient(x0, y0, x1, y1);
@@ -164,7 +129,35 @@ class RollSign extends Sign {
     fade(0, height, 0, height * (1 - reach[1]), bottom);
     fade(0, 0, width * reach[0], 0, side);
     fade(width, 0, width * (1 - reach[0]), 0, side);
-    this.changed();
+  }
+
+  /** The tube behind the film is shorter than the window, so the light falls off toward both ends. */
+  #shadeLamp(ctx) {
+    const { width, height } = this;
+    const { x, y, ends } = this.type.lamp;
+    // The dim parts look slightly blue-grey on the photos.
+    const grey = (level) => {
+      const v = (gain) => Math.round(255 * Math.min(level * (1 + gain * (1 - level)), 1));
+      return `rgb(${v(-0.12)},${v(0)},${v(0.1)})`;
+    };
+    ctx.save();
+    ctx.globalCompositeOperation = 'multiply';
+    for (const [stops, x1, y1] of [[x, width, 0], [y, 0, height]]) {
+      const g = ctx.createLinearGradient(0, 0, x1, y1);
+      for (const [at, level] of stops) g.addColorStop(at, grey(level));
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, width, height);
+    }
+    // Shadows of the tube sockets.
+    const [rx, ry] = [ends.size[0] * width, ends.size[1] * height];
+    for (const cx of [ends.x, 1 - ends.x]) {
+      ctx.setTransform(rx, 0, 0, ry, cx * width, height / 2);
+      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+      for (const [at, share] of [[0, 1], [0.4, 0.8], [0.7, 0.3], [1, 0]]) g.addColorStop(at, grey(1 - (1 - ends.level) * share));
+      ctx.fillStyle = g;
+      ctx.fillRect(-1, -1, 2, 2);
+    }
+    ctx.restore();
   }
 
   goTo(index, animate) {
@@ -196,7 +189,7 @@ class LedSign extends Sign {
     const cell = 12;
     const width = Math.round((type.matrix.columns * cell) / type.area[0]);
     const height = Math.round((width * type.size[1]) / type.size[0]);
-    super(width, height, createCanvas, { separateGlow: true });
+    super(width, height, createCanvas);
     this.type = type;
     this.cellX = cell;
     this.cellY = (height * type.area[1]) / type.matrix.rows;
@@ -210,7 +203,7 @@ class LedSign extends Sign {
 
   setContent(service, destination) {
     this.pages = [this.#japanese(service, destination)];
-    if (destination.latin && (service.latin || !service.led.frame)) this.pages.push(this.#english(service, destination));
+    if (destination) this.pages.push(this.#english(service, destination));
     this.page = 0;
     this.elapsed = 0;
     this.draw();
@@ -220,45 +213,32 @@ class LedSign extends Sign {
     rows.forEach((line, y) => [...line].forEach((c, x) => c === '#' && cells.push([col + x, row + y, color])));
   }
 
-  static #box(cells, x0, x1, y0, y1, color) {
-    for (let x = x0; x <= x1; x++) cells.push([x, y0, color], [x, y1, color]);
-    for (let y = y0 + 1; y < y1; y++) cells.push([x0, y, color], [x1, y, color]);
-  }
-
+  /** Kanji page. Destinations are orange, the framed service name, the arrow and 回送 are red. */
   #japanese(service, destination) {
     const cells = [];
-    const n = this.type.matrix.columns;
-    const chars = [...destination.ja];
-    let from = 0;
-    let to = n;
-    if (service.led.frame) {
-      LedSign.#box(cells, 2, 29, 1, 14, service.led.color);
-      [...service.ja].forEach((c, i) => LedSign.#put(cells, LED_SMALL[c], 5 + i * 12, 3, service.led.color));
-      from = 34;
-    } else {
-      from = 8;                                       // positions read off S3 (Kumoha 211-5001)
-      to = n - 8;
-    }
-    const gap = chars.length > 1 ? (to - from - 18 * chars.length) / (chars.length - 1) : 0;
-    chars.forEach((c, i) => LedSign.#put(cells, LED_KANJI[c], Math.round(from + i * (18 + gap)), 0, service.led.destinationColor));
+    const { alone, withService, box, columns } = this.type.japanese;
+    if (service.led) LedSign.#put(cells, LED_BOX[service.led], ...box, 'red');
+    const chars = [...(destination ?? service).ja];
+    const at = columns[destination?.id] ?? (service.led ? withService : alone)[chars.length];
+    chars.forEach((c, i) => {
+      const rows = (columns[destination?.id] && LED_NARROW[c]) || LED_KANJI[c];
+      LedSign.#put(cells, rows, at[i], 0, destination && c !== '▶' ? 'orange' : 'red');
+    });
     return cells;
   }
 
-  #english(service, destination) {
+  #english(service, { latin }) {
     const cells = [];
-    const n = this.type.matrix.columns;
-    const letters = [...destination.latin];
-    let from = 10;
-    let to = n - 10;
-    if (service.led.frame) {
-      LedSign.#put(cells, LED_WORDS[service.latin], 5, 4, service.led.color);
-      LedSign.#box(cells, 2, 29, 1, 14, service.led.color);
-      LedSign.#put(cells, LED_WORDS.for, 32, 5, service.led.color);
-      from = 49;
-      to = n - 1;
+    const { row, centre, withServiceCentre, box, start, columns } = this.type.english;
+    if (service.led) LedSign.#put(cells, LED_BOX.rapid, ...box, 'red');
+    const middle = service.led ? withServiceCentre : centre;
+    if (service.led && latin === 'Nakatsugawa') {
+      LedSign.#put(cells, LED_NAKATSUGAWA, Math.round(middle - LED_NAKATSUGAWA[0].length / 2), row + 2, 'orange');
+      return cells;
     }
-    const pitch = (to - from - 8) / Math.max(letters.length - 1, 1);
-    letters.forEach((c, i) => LedSign.#put(cells, LED_LATIN[c], Math.round(from + i * pitch), 1, service.led.destinationColor));
+    const at = columns[latin] ?? [...latin].map((_, i) => i * 8);
+    const from = (!service.led && start[latin]) || Math.round(middle - (at.at(-1) + 7) / 2);
+    [...latin].forEach((c, i) => LedSign.#put(cells, LED_LATIN[c], from + at[i], row, 'orange'));
     return cells;
   }
 
@@ -270,6 +250,7 @@ class LedSign extends Sign {
     const py = (l) => y0 + (l + 0.5) * cellY;
     ctx.fillStyle = palette.panel;
     ctx.fillRect(0, 0, width, height);
+    glow.shadowBlur = 0;
     glow.fillStyle = '#000';
     glow.fillRect(0, 0, width, height);
     ctx.fillStyle = palette.unlit;
@@ -285,10 +266,12 @@ class LedSign extends Sign {
       const cells = this.pages[this.page].filter((c) => c[2] === color);
       if (!cells.length) continue;
       glow.fillStyle = palette[color];
+      glow.shadowColor = palette[color]; // light spilling onto the panel around each dot
+      glow.shadowBlur = cellX;
       glow.beginPath();
       for (const [x, y] of cells) {
-        glow.moveTo(px(x) + r * 1.12, py(y));
-        glow.arc(px(x), py(y), r * 1.12, 0, Math.PI * 2);
+        glow.moveTo(px(x) + r * 1.2, py(y));
+        glow.arc(px(x), py(y), r * 1.2, 0, Math.PI * 2);
       }
       glow.fill();
     }
@@ -311,7 +294,7 @@ class LedSign extends Sign {
 }
 
 /**
- * All signs of one train set.
+ * All signs of one train set. Only combinations that exist on the film can be shown.
  * @param {object} data contents of data/displays.json
  * @param {{createCanvas?: (w: number, h: number) => HTMLCanvasElement | OffscreenCanvas}} [options]
  */
@@ -333,6 +316,24 @@ export class DisplaySet {
     return item;
   }
 
+  /** Destinations that the side film offers with a service, in the order of displays.json. Empty for 回送. */
+  destinationsFor(serviceId) {
+    const ids = new Set(this.data.roll.side.filter((f) => f.service === serviceId).map((f) => f.destination));
+    return this.data.destinations.filter((d) => ids.has(d.id));
+  }
+
+  /** Side film frame on show (or about to be): {no, service, destination, photo}. */
+  get sideFrame() {
+    return this.data.roll.side.find((f) => f.service === this.service.id && f.destination === (this.destination?.id ?? null));
+  }
+
+  /** Front film frame on show. Destinations without a front frame leave the service name in place. */
+  get frontFrame() {
+    const { front } = this.data.roll;
+    const own = this.frontMode === 'destination' && front.find((f) => f.destination && f.destination === this.destination?.id);
+    return own || front.find((f) => f.service === this.service.id);
+  }
+
   /** Put the live sign of the given type on a mesh. */
   attach(mesh, typeId) {
     mesh.material = this.sign(typeId).material;
@@ -342,11 +343,14 @@ export class DisplaySet {
     if (!this.signs.has(typeId)) {
       const type = this.data.types[typeId];
       if (!type) throw new RangeError(`displays.json has no type "${typeId}"`);
-      const options = { framesPerSecond: this.data.roll.framesPerSecond, createCanvas: this.createCanvas };
       let sign;
       if (type.kind === 'led') sign = new LedSign(type, this.createCanvas);
-      else if (typeId === 'front') sign = new RollSign(type, this.data.roll.front.frames, (...a) => this.#frontFrame(type, ...a), options);
-      else sign = new RollSign(type, this.data.roll.side.frames, (...a) => this.#sideFrame(type, ...a), options);
+      else {
+        const { roll, colors } = this.data;
+        const front = typeId === 'front';
+        const draw = (...a) => (front ? this.#drawFront(type, ...a) : this.#drawSide(type, ...a));
+        sign = new RollSign(type, front ? roll.front : roll.side, colors, draw, { framesPerSecond: roll.framesPerSecond, createCanvas: this.createCanvas });
+      }
       this.signs.set(typeId, sign);
       this.#show(typeId, sign, false);
       this.#light(sign);
@@ -355,56 +359,61 @@ export class DisplaySet {
   }
 
   /** Service name: every kanji has its own measured ink box, given as fractions of the window. */
-  #service(type, ctx, service, w, h, top, color) {
-    const boxes = type.layout.service[service.id];
+  #drawService({ layout }, ctx, service, w, h, top, color) {
+    const slant = (layout.slant?.[service.id] ?? 0) * w;
     [...service.ja].forEach((c, i) => {
-      const [x0, y0, x1, y1] = boxes[i];
-      kanji(ctx, c, [x0 * w, top + y0 * h, x1 * w, top + y1 * h], color);
+      const [x0, y0, x1, y1] = layout.service[service.id][i];
+      drawKanji(ctx, c, [x0 * w, top + y0 * h, x1 * w, top + y1 * h], color, slant);
     });
   }
 
-  #destination(type, ctx, destination, centres, w, h, top, color) {
-    const { y, cell, romaji } = type.layout.destination;
-    cells(ctx, destination.ja, centres.map((x) => x * w), top + y * h, cell[0] * w, cell[1] * h, color);
-    if (destination.latin) latin(ctx, destination.latin, ((centres[0] + centres.at(-1)) / 2) * w, top + romaji.baseline * h, { ...romaji, capHeight: romaji.capHeight * h }, color);
-  }
-
-  #sideFrame(type, ctx, [serviceId, destinationId], w, h, film) {
-    const service = this.#find('services', serviceId);
-    const destination = this.#find('destinations', destinationId);
-    const l = type.layout;
-    const top = (film - h) / 2;
-    const { cream, ink } = this.data.colors;
-    ctx.fillStyle = cream;
-    ctx.fillRect(0, 0, w, film);
-    if (!service.side.destinationOnly) {
-      ctx.fillStyle = service.side.background;
-      ctx.fillRect(0, 0, w * l.split, film);
-      this.#service(type, ctx, service, w, h, top, service.side.text);
+  /** Destination in kanji and romaji. set: 'alone' or 'withService'. */
+  #drawDestination({ layout }, ctx, { id, latin }, text, set, w, h, top, color) {
+    const { destination, romaji, boxes } = layout;
+    if (boxes?.[id]) {
+      [...text].forEach((c, i) => {
+        const [x0, y0, x1, y1] = boxes[id][i];
+        drawKanji(ctx, c, [x0 * w, top + y0 * h, x1 * w, top + y1 * h], color);
+      });
+    } else {
+      const { x, cell } = destination[set][text.length];
+      drawCells(ctx, text, x.map((v) => v * w), top + destination.y * h, [cell[0] * w, cell[1] * h], color);
     }
-    this.#destination(type, ctx, destination, service.side.destinationOnly ? l.destination.alone : l.destination.x, w, h, top, ink);
+    const x = romaji.at?.[id] ?? romaji[set];
+    drawRomaji(ctx, latin, x * w, top + romaji.baseline * h, { capHeight: romaji.capHeight * h, stretch: romaji.stretch }, color);
   }
 
-  #frontFrame(type, ctx, id, w, h, film) {
+  #drawSide(type, ctx, frame, palette, w, h, film) {
+    const service = this.#find('services', frame.service);
     const top = (film - h) / 2;
-    const service = this.data.services.find((s) => s.id === id);
-    const { frontGround, frontInk } = this.data.colors;
-    ctx.fillStyle = service ? service.front.background : frontGround;
+    ctx.fillStyle = palette.paper;
     ctx.fillRect(0, 0, w, film);
-    if (service) this.#service(type, ctx, service, w, h, top, service.front.text);
-    else this.#destination(type, ctx, this.#find('destinations', id), type.layout.destination.x, w, h, top, frontInk);
+    if (service.ground) {
+      ctx.fillStyle = palette[service.ground];
+      ctx.fillRect(0, 0, w * type.layout.split, film);
+    }
+    if (service.ground || !frame.destination) this.#drawService(type, ctx, service, w, h, top, service.ground ? palette.white : palette.ink);
+    if (!frame.destination) return;
+    const destination = this.#find('destinations', frame.destination);
+    this.#drawDestination(type, ctx, destination, destination.ja, service.ground ? 'withService' : 'alone', w, h, top, palette.ink);
+  }
+
+  #drawFront(type, ctx, frame, palette, w, h, film) {
+    const service = frame.service && this.#find('services', frame.service);
+    const top = (film - h) / 2;
+    ctx.fillStyle = service?.ground ? palette[`front-${service.ground}`] : palette['front-paper'];
+    ctx.fillRect(0, 0, w, film);
+    if (service) {
+      this.#drawService(type, ctx, service, w, h, top, palette[service.ground ? 'front-white' : 'front-ink']);
+      return;
+    }
+    const destination = this.#find('destinations', frame.destination);
+    this.#drawDestination(type, ctx, destination, destination.front ?? destination.ja, 'alone', w, h, top, palette['front-ink']);
   }
 
   #show(typeId, sign, animate) {
-    if (sign instanceof LedSign) {
-      sign.setContent(this.service, this.destination);
-      return;
-    }
-    const index = typeId === 'front'
-      ? sign.frames.indexOf(this.frontMode === 'service' ? this.service.id : this.destination.id)
-      : sign.frames.findIndex(([s, d]) => s === this.service.id && d === this.destination.id);
-    if (index < 0) throw new RangeError(`displays.json has no ${typeId} frame for ${this.service.id}/${this.destination.id}`);
-    sign.goTo(index, animate);
+    if (sign instanceof LedSign) sign.setContent(this.service, this.destination);
+    else sign.goTo(sign.frames.indexOf(typeId === 'front' ? this.frontFrame : this.sideFrame), animate);
   }
 
   #showAll(animate) {
@@ -412,13 +421,19 @@ export class DisplaySet {
     for (const [id, sign] of this.signs) this.#show(id, sign, animate);
   }
 
+  /** Show a service. The destination stays if the film has it with this service, else the first one it has is taken. */
   setServiceType(id, { animate = true } = {}) {
     this.service = this.#find('services', id);
+    const offered = this.destinationsFor(id);
+    if (!offered.includes(this.destination)) this.destination = offered[0] ?? null;
     this.#showAll(animate);
   }
 
+  /** Show a destination. Throws a RangeError if the film does not have it with the present service. */
   setDestination(id, { animate = true } = {}) {
-    this.destination = this.#find('destinations', id);
+    const destination = this.#find('destinations', id);
+    if (!this.destinationsFor(this.service.id).includes(destination)) throw new RangeError(`the film has no frame ${this.service.id}/${id}`);
+    this.destination = destination;
     this.#showAll(animate);
   }
 

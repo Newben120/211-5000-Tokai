@@ -32,7 +32,8 @@
 ## 制御API (`src/vehicle/`)
 | 項目 | 値 |
 |---|---|
-| `setDestination(id)` / `setServiceType(id)` | 編成全体で同期。データは外部JSON |
+| `setDestination(id)` / `setServiceType(id)` | 編成全体で同期。データは `data/displays.json`。幕にない組は表示できず、`setDestination` は RangeError を出す。`setServiceType` は、今の行先がその種別になければ最初の行先へ移る |
+| `displays.destinationsFor(種別id)` | その種別で出せる行先の一覧 |
 | `setHeadlights(state)` / `setTaillights(state)` | 先頭車ごと |
 | `setDoors(side, 0..1)` | 開度 |
 | `setPantograph(0..1)` | 0 = 折畳み、1 = 上昇 |

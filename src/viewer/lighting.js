@@ -30,14 +30,14 @@ export const LIGHTING = {
     zenith: [0.14, 0.17, 0.225], horizon: [0.46, 0.39, 0.345], ground: [0.13, 0.115, 0.1], curve: 0.4,
     boxes: 0, trees: 1, haze: 1, tree: [0.035, 0.033, 0.036],
     sun: dir(-38, 7), sunColor: [1, 0.6, 0.32], sunIntensity: 2.6, glow: 1.5,
-    emission: { roll: 0.4, led: 1.1, beam: 45, cabin: 0.5, halo: 0.6 },
+    emission: { roll: 0.6, led: 1.2, beam: 45, cabin: 0.5, halo: 0.6 },
   },
   night: {
     label: '夜間', exposure: 1.5, env: 1.0, under: 0.5,
     zenith: [0.008, 0.01, 0.016], horizon: [0.034, 0.036, 0.045], ground: [0.012, 0.012, 0.013], curve: 0.4,
     boxes: 0.5, trees: 1, haze: 0, tree: [0.004, 0.004, 0.005],
     sun: dir(-50, 62), sunColor: [0.82, 0.9, 1], sunIntensity: 0.42, glow: 0,
-    emission: { roll: 0.5, led: 0.9, beam: 70, cabin: 0.75, halo: 1 },
+    emission: { roll: 0.85, led: 1.15, beam: 70, cabin: 0.75, halo: 1 },
   },
 };
 

@@ -130,9 +130,19 @@ export function createUi({ viewer, formation, stage, placeholder }) {
         changed();
       },
     });
+    // Which film frames are on show, and whether that very frame was checked against a photo.
+    const basis = () => {
+      const { sideFrame, frontFrame, frontMode, service: { led }, destination } = displays;
+      const known = (photo) => (photo.length ? '同じコマの実車写真で文字と間隔を確認' : '文字と間隔は他のコマの実測から構成');
+      const lines = [`側面 ${sideFrame.no}番: ${known(sideFrame.photo)}。`, `前面 ${frontFrame.no}番: ${known(frontFrame.photo)}。`];
+      if (frontMode === 'destination' && destination && !frontFrame.destination) lines.push(`前面幕に「${destination.ja}」のコマはないため、種別を表示しています。`);
+      if (led === null) lines.push('区間快速のLED表示は資料がなく未確認のため、LED式の車両は行先だけを表示しています。');
+      return lines.join('\n');
+    };
     let watch = 0;
     const changed = () => {
       viewer.invalidate();
+      source.textContent = basis();
       stop.textContent = displays.halted ? '幕送りを再開' : '幕を途中で止める';
       stop.disabled = !displays.pending;
       clearTimeout(watch);
@@ -140,25 +150,34 @@ export function createUi({ viewer, formation, stage, placeholder }) {
     };
     const item = (d) => ({ id: d.id, label: d.ja });
     const service = choice({
-      label: '種別', options: data.services.map(item), value: displays.service.id,
-      onchange: (id) => { formation.setServiceType(id, animate()); changed(); },
+      label: '種別', options: data.services.map(item), value: displays.service.id, grid: true,
+      onchange: (id) => { formation.setServiceType(id, animate()); listDestinations(); changed(); },
     });
-    const destination = choice({
-      label: '行先', options: data.destinations.map(item), value: displays.destination.id,
-      onchange: (id) => { formation.setDestination(id, animate()); changed(); },
-    });
+    const destinations = h('div');
+    const listDestinations = () => {
+      const offered = displays.destinationsFor(displays.service.id);
+      destinations.replaceChildren(offered.length
+        ? choice({
+          label: '行先', options: offered.map(item), value: displays.destination.id, grid: true,
+          onchange: (id) => { formation.setDestination(id, animate()); changed(); },
+        }).root
+        : h('p', { class: 'hint', text: '行先を出さない表示です。' }));
+    };
     const front = choice({
       label: '前面の表示', value: displays.frontMode,
       options: [{ id: 'service', label: '種別' }, { id: 'destination', label: '行先' }],
       onchange: (id) => { formation.setFrontMode(id, animate()); changed(); },
     });
+    const source = h('p', { class: 'hint lines', 'aria-live': 'polite' });
+    listDestinations();
     changed();
     return [
       group('種別', service.root),
-      group('行先', destination.root),
+      group('行先', destinations),
       has.displayFront ? group('前面の表示', front.root) : null,
       group('幕の動き', stop),
-      h('p', { class: 'hint', text: '収録しているのは写真で確認できた表示だけです。側面の「普通」は実車と同じく行先だけを表示します。幕のコマ順とコマ数は未確認です。' }),
+      group('表示の根拠', source),
+      h('p', { class: 'hint', text: '選べるのは、神領車両区の211系5000番台の設定表にあるコマだけです。「普通」の側面は、実車と同じく行先だけを表示します。収録していないコマは、幕送りのときに飛ばします。' }),
     ];
   }
 

@@ -6,7 +6,6 @@
 GitHub Pages はリポジトリ側で有効 (`has_pages: true`) だが、公開元の設定は未確認。2026-12-27 時点で https://newben120.github.io/211-5000-Tokai/ は 404。
 
 ## 現在の状態 (2026-12-30)
-- 中断中。最初に `work/signs/README.md` を読み、方向幕の組み込みから再開する。
 - 次の作業は `STATUS.json` の `next`、残る不一致は `KNOWN_ISSUES.md`。
 - ビューアの起動: `npm install` の後 `npm run dev`。モデル (`assets/web/*.glb`) は保存済みなので Blender は不要。
 - モデルの再生成: `python blender/textures.py`、`python blender/build.py --blend` (1両だけなら車両IDを付ける)、`node scripts/pack.mjs` の順。

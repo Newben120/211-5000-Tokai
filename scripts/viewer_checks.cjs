@@ -69,7 +69,7 @@ exports.desk = async ({ page, click, tab, slide, settle, shot, moved, ok }) => {
 exports.sign = async ({ page, click, option, tab, settle, shot, ok }) => {
   const now = () => state(page, () => {
     const d = window.k20.formation.displays;
-    return [d.service.id, d.destination.id, d.frontMode, d.halted, d.pending].join();
+    return [d.service.id, d.destination?.id, d.frontMode, d.halted, d.pending].join();
   });
   const kinds = await state(page, () => window.k20.formation.cars.map((c) => ['L', 'R'].map((s) => {
     let m = null;
@@ -80,10 +80,22 @@ exports.sign = async ({ page, click, option, tab, settle, shot, ok }) => {
   await tab('表示器');
   await option('種別', '普通'); await option('行先', '名古屋'); await settle();
   ok('service and destination', (await now()).startsWith('local,nagoya'), await now());
-  await option('種別', '快速'); await option('行先', '高蔵寺'); await settle();
-  ok('service and destination 2', (await now()).startsWith('rapid,kozoji'), await now());
+  await option('種別', '快速'); await option('行先', '瑞浪'); await settle();
+  ok('service and destination 2', (await now()).startsWith('rapid,mizunami'), await now());
+  const offered = () => page.getByRole('radiogroup', { name: '行先' }).getByRole('radio').count();
+  ok('only film frames offered', await offered() === 7 && !(await page.getByRole('radio', { name: '高蔵寺', exact: true }).count()), `${await offered()}`);
   await option('前面の表示', '行先'); await settle();
   ok('front shows destination', (await now()).includes('destination'), await now());
+  const front = () => state(page, () => window.k20.formation.displays.frontFrame.no);
+  ok('front film frame', await front() === 19, `${await front()}`);
+  await option('種別', '普通'); await option('行先', '神領'); await settle();
+  ok('front without this destination shows the service', await front() === 3, `${await front()}`);
+  await option('種別', '回送'); await settle();
+  ok('out of service has no destination', await offered() === 0 && (await now()).startsWith('deadhead,,'), await now());
+  await option('種別', '区間快速'); await settle();
+  ok('section rapid destinations', await offered() === 4, `${await offered()}`);
+  await shot('section_rapid');
+  await option('種別', '快速');
   await state(page, () => { window.k20.viewer.reducedMotion = false; });
   await option('行先', '多治見'); await page.waitForTimeout(150);
   await click('幕を途中で止める'); await settle();

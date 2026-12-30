@@ -171,12 +171,13 @@ SIGN_Y = SIDE['display']['yCentre']               # signs, intake grilles and th
 
 
 def display_slots(car):
-    """(side, z, width, height) of the side destination displays, cab-forward frame.
+    """(side, z, width, height, corner radius) of the side destination displays, cab-forward frame.
 
     data/dimensions.json gives contract z per side; the layout has two-fold rotational symmetry over the set."""
-    w, h = SIDE['display']['large' if car['sideDisplay'] == 'roll-large' else 'narrow']
+    window = SIDE['display']['large' if car['sideDisplay'] == 'roll-large' else 'narrow']
+    shape = (*window['size'], window['radius'])
     Z, s = SIDE['display']['z'][car['id'].split('2')[0]], -1 if car['cab'] == 'rear' else 1
-    return [(-s, s * Z['sea'], w, h), (s, s * Z['mountain'], w, h)]
+    return [(-s, s * Z['sea'], *shape), (s, s * Z['mountain'], *shape)]
 
 
 def intakes(car):
@@ -285,8 +286,8 @@ def cutters_for(car, lining=False):
         if car['cab']:
             cs.append(side_prism(side, rrect(CREW_Z, *CREW, 0.03)))
     if not lining:
-        for side, z, w, h in display_slots(car):
-            cs.append(side_prism(side, rrect(z, SIGN_Y, w, h, SIDE['display']['radius'])))
+        for side, z, w, h, rad in display_slots(car):
+            cs.append(side_prism(side, rrect(z, SIGN_Y, w, h, rad)))
         cs += sill_cutters(car)
         for side, z in intakes(car):
             cs.append(side_prism(side, rrect(z, SIGN_Y, SIDE['speakerGrille']['width'], SIDE['speakerGrille']['height'], .008)))
@@ -294,7 +295,7 @@ def cutters_for(car, lining=False):
         if not lining:
             for s in (1, -1):
                 cs.append(prism_bm(front_window(s), 'z', 9.5, 10.1))
-            cs.append(prism_bm(rrect(0, FRONT['display']['yCentre'], *FRONT['display']['size'], FRONT['display']['radius']), 'z', 9.5, 10.1))
+            cs.append(prism_bm(rrect(0, FRONT['display']['yCentre'], *FRONT['display']['size'], FRONT['display']['radius'], 12), 'z', 9.5, 10.1))
             g = FRONT['gangway']
             cs.append(prism_bm([(-g['half'] + .006, .9), (g['half'] - .006, .9), (g['half'] - .006, g['yTop'] - .006), (-g['half'] + .006, g['yTop'] - .006)], 'z', 9.5, 10.1))
             for s in (1, -1):
@@ -326,7 +327,7 @@ class Ctx:
 
 # ---- shell --------------------------------------------------------------------------------
 def upper_band_gaps(car):
-    g = [(s, z - w / 2 - SIDE['display']['gapToBand'], z + w / 2 + SIDE['display']['gapToBand']) for s, z, w, _ in display_slots(car)]
+    g = [(s, z - w / 2 - SIDE['display']['gapToBand'], z + w / 2 + SIDE['display']['gapToBand']) for s, z, w, *_ in display_slots(car)]
     return g + [(s, z - .2, z + .2) for s, z in intakes(car)]
 
 
