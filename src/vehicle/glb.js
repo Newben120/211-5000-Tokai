@@ -1,4 +1,7 @@
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+let draco = null;                       // one decoder for all cars, started with the first
 
 /** @typedef {'missing' | 'network' | 'invalid' | 'aborted'} LoadErrorCode */
 
@@ -57,6 +60,7 @@ async function fetchBytes(url, { carId, signal, onProgress }) {
 export async function loadCarModel(url, { carId, signal, onProgress, configureLoader } = {}) {
   const buffer = await fetchBytes(url, { carId, signal, onProgress });
   const loader = new GLTFLoader();
+  loader.setDRACOLoader(draco ??= new DRACOLoader());
   configureLoader?.(loader);
   try {
     return await loader.parseAsync(buffer, url.slice(0, url.lastIndexOf('/') + 1));

@@ -1,4 +1,5 @@
-"""Build one car (or all, in turn) and write the GLB and the editable master.
+"""Build one car (or all, in turn) and write the raw GLB to build/ and the editable master.
+scripts/pack.mjs then makes the web models in assets/web.
 
     python blender/build.py kumoha211-5046          # one car
     python blender/build.py                         # all four
@@ -52,7 +53,8 @@ if __name__ == '__main__':
         reset()
         root = build_car(car, '--body-only' in sys.argv)
         n = tris(root.children_recursive)
-        out = os.path.join(ROOT, 'assets', 'web', car['id'] + '.glb')
+        out = os.path.join(ROOT, 'build', car['id'] + '.glb')
+        os.makedirs(os.path.dirname(out), exist_ok=True)
         export_glb(root, out)
         if '--blend' in sys.argv:
             os.makedirs(os.path.join(ROOT, 'master'), exist_ok=True)

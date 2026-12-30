@@ -16,28 +16,28 @@ export const LIGHTING = {
     zenith: [0.72, 0.72, 0.72], horizon: [0.6, 0.6, 0.6], ground: [0.3, 0.3, 0.3], curve: 0.8,
     boxes: 2.2, trees: 0.2, haze: 0, tree: [0.2, 0.2, 0.2],
     sun: dir(-58, 48), sunColor: [1, 1, 1], sunIntensity: 1.9, glow: 0,
-    emission: { roll: 0.12, led: 1.1, beam: 25, halo: 0.25 },
+    emission: { roll: 0.12, led: 1.1, beam: 25, cabin: 0, halo: 0.25 },
   },
   day: {
     label: '昼間', exposure: 1.0, env: 1.0, under: 0.6,
     zenith: [0.3, 0.385, 0.54], horizon: [0.84, 0.9, 0.97], ground: [0.4, 0.38, 0.345], curve: 0.42,
     boxes: 0, trees: 1, haze: 0.35, tree: [0.13, 0.145, 0.1],
     sun: dir(-62, 46), sunColor: [1, 0.945, 0.86], sunIntensity: 4.2, glow: 1,
-    emission: { roll: 0.12, led: 1.3, beam: 25, halo: 0.25 },
+    emission: { roll: 0.12, led: 1.3, beam: 25, cabin: 0.05, halo: 0.25 },
   },
   dusk: {
     label: '夕暮れ', exposure: 1.25, env: 0.95, under: 0.58,
     zenith: [0.1, 0.14, 0.27], horizon: [0.46, 0.37, 0.36], ground: [0.13, 0.11, 0.1], curve: 0.4,
     boxes: 0, trees: 1, haze: 1, tree: [0.035, 0.033, 0.036],
     sun: dir(-38, 7), sunColor: [1, 0.6, 0.32], sunIntensity: 2.6, glow: 1.5,
-    emission: { roll: 0.4, led: 1.1, beam: 45, halo: 0.6 },
+    emission: { roll: 0.4, led: 1.1, beam: 45, cabin: 0.5, halo: 0.6 },
   },
   night: {
     label: '夜間', exposure: 1.5, env: 1.0, under: 0.5,
     zenith: [0.008, 0.01, 0.016], horizon: [0.034, 0.036, 0.045], ground: [0.012, 0.012, 0.013], curve: 0.4,
     boxes: 0.5, trees: 1, haze: 0, tree: [0.004, 0.004, 0.005],
     sun: dir(-50, 62), sunColor: [0.82, 0.9, 1], sunIntensity: 0.42, glow: 0,
-    emission: { roll: 0.5, led: 0.9, beam: 70, halo: 1 },
+    emission: { roll: 0.5, led: 0.9, beam: 70, cabin: 0.75, halo: 1 },
   },
 };
 

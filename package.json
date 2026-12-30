@@ -6,12 +6,20 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "models": "python blender/build.py && node scripts/pack.mjs",
+    "test:desk": "node scripts/test_viewer.cjs desk",
+    "test:sign": "node scripts/test_viewer.cjs sign",
+    "test:phone": "node scripts/test_viewer.cjs phone"
   },
   "dependencies": {
     "three": "^0.188.0"
   },
   "devDependencies": {
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
+    "draco3dgltf": "^1.5.9",
     "vite": "^8.4.6"
   }
 }

@@ -5,3 +5,5 @@ __pycache__/
 .env*
 # Real-train reference photos are never committed (see REFERENCES.md)
 research/
+# Raw exports; scripts/pack.mjs turns them into assets/web
+build/

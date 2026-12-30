@@ -91,9 +91,10 @@ export class Formation {
   }
 
   /** Match emitted light to the scene: sign backlight (emissive strength) and head lamp beam (candela). */
-  setEmission({ roll, led, beam }) {
+  setEmission({ roll, led, beam, cabin }) {
     this.displays.setBacklight({ roll, led });
     if (beam !== undefined) for (const car of this.cars) car.setBeamPower(beam);
+    if (cabin !== undefined) for (const car of this.cars) car.setCabinLight(cabin);
   }
 
   /**

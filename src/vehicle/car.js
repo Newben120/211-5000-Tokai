@@ -142,6 +142,15 @@ export class Car {
     if (kind === 'head' && this.beam) this.beam.intensity = lamp.on ? this.beamPower : 0;
   }
 
+  /** Saloon lighting seen through the windows: the provisional interior gives off its own colour. */
+  setCabinLight(strength) {
+    for (const m of this.materials) {
+      if (!m.name.startsWith('mat_interior_')) continue;
+      m.emissive.copy(m.color);
+      m.emissiveIntensity = strength;
+    }
+  }
+
   /** Strength of the light cast by the head lamps, matched by the caller to its exposure. */
   setBeamPower(candela) {
     this.beamPower = candela;

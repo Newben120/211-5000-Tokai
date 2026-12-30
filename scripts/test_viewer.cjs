@@ -2,8 +2,8 @@
 //   npm run build && node scripts/test_viewer.cjs [desk|sign|phone] [outDir]
 const http = require('http'), fs = require('fs'), path = require('path');
 const { chromium, devices } = require('playwright');
-const ROOT = path.join(__dirname, '..', 'dist');
-const TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.glb': 'model/gltf-binary', '.png': 'image/png' };
+const ROOT = process.env.DIST || path.join(__dirname, '..', 'dist');
+const TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.glb': 'model/gltf-binary', '.png': 'image/png', '.wasm': 'application/wasm' };
 const part = process.argv[2] || 'desk', OUT = process.argv[3];
 let bad = 0;
 const ok = (name, pass, info = '') => { if (!pass) bad += 1; console.log(`${pass ? 'ok  ' : 'FAIL'} ${name} ${info}`); };

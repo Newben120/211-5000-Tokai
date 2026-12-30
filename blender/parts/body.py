@@ -568,9 +568,10 @@ def build_interior(cx):
     cut(o, [c for c in cutters_for(car, lining=True)])
     b = Build()
     b.bm.from_mesh(o.data)
-    b.mats = ['mat_interior_wall', 'mat_interior_floor']
-    for f in b.bm.faces:
-        f.material_index = 1 if f.calc_center_median().y < 1.19 else 0
+    b.mats = ['mat_interior_wall', 'mat_interior_floor', 'mat_paint_cab_panel']
+    for f in b.bm.faces:                                          # the cab side of the partition stays dark when the saloon is lit
+        c = f.calc_center_median()
+        f.material_index = 2 if cab and c.z > zf - .005 else 1 if c.y < 1.19 else 0
     d = o.data
     bpy.data.objects.remove(o)
     bpy.data.meshes.remove(d)
@@ -585,10 +586,10 @@ def build_interior(cx):
     if car.get('toilet'):
         b.box((TOILET_SIDE * .82, 2.25, -8.75), (1.1, 2.1, 1.85), 'mat_interior_wall', .01)
     if cab:
-        b.box((0, 1.16, 8.9), (2.6, .04, 1.4), 'mat_interior_floor')
+        b.box((0, 1.16, 8.9), (2.6, .04, 1.4), 'mat_paint_black')
         b.box((.86, 1.78, 9.30), (.98, .95, .5), 'mat_paint_black', .05)
         b.box((-.92, 1.62, 9.42), (.85, .7, .28), 'mat_paint_black', .04)
-        b.box((.78, 1.62, 8.62), (.46, .1, .42), 'mat_interior_seat', .04)
-        b.box((.78, 1.98, 8.42), (.44, .62, .09), 'mat_interior_seat', .04)
+        b.box((.78, 1.62, 8.62), (.46, .1, .42), 'mat_paint_black', .04)
+        b.box((.78, 1.98, 8.42), (.44, .62, .09), 'mat_paint_black', .04)
     cx.out(b, 'interior_shell', n)
     return n
