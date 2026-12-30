@@ -714,7 +714,7 @@ def build_interior(cx):
             b.box((side * 1.31, 1.80, (a + c) / 2), (.10, .46, c - a - .05), 'mat_interior_seat', .03)
     if cab:                                                       # dark side walls and ceiling of the cab (M3, M1)
         o = _obj(shell_bm('cab', inset=.083, bottom=1.14, rear=zf), '_cab')
-        cut(o, [shell_bm(9.95, inset=.112, bottom=1.18, rear=zf - .1)])     # open to the front, its edge follows the nose
+        cut(o, [shell_bm(9.95, inset=.160, bottom=1.18, rear=zf - .1)])     # open to the front, its edge follows the nose; as thick as a wall, so no daylight slips past the crew door window
         cut(o, [side_prism(side, rrect(CREW_Z + .02, CREW_WIN[0], CREW_WIN[1] - .03, CREW_WIN[2] - .03, .04)) for side in (1, -1)])
         c = bmesh.new()
         c.from_mesh(o.data)

@@ -66,7 +66,8 @@ export class Car {
         // Alpha-blended lettering and glass must not hide what is drawn after them.
         if (m.transparent) m.depthWrite = false;
       }
-      o.castShadow = !o.material.transparent;
+      // Wipers and grab bars are thinner than a texel of the shadow map; their shadows break up into dots.
+      o.castShadow = !o.material.transparent && !/^front_trim/.test(o.name) && o.parent?.name !== 'front_trim';
       o.receiveShadow = true;
     }
     const door = DOOR.exec(o.name);
