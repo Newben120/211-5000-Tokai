@@ -1,7 +1,7 @@
 {
   "updated": "2026-12-30",
   "phase": 1,
-  "state": "in_progress",
+  "state": "phase1_done_awaiting_publish_approval",
   "set": "K20",
   "repository": {
     "url": "https://github.com/Newben120/211-5000-Tokai",
@@ -41,11 +41,12 @@
     "方向幕とLEDを神領の211系5000番台の実物から作り直し、側面窓の寸法を修正",
     "2回目の独立審査と真横写真との照合による18件の修正",
     "最終の比較画像一式 (ビューア65枚) の保存",
-    "オフライン描画37枚の保存 (docs/renders/)"
+    "オフライン描画37枚の保存 (docs/renders/)",
+    "clone からの復元、ビルド、操作試験の確認"
   ],
   "next": [
-    "区間快速のLED表示の資料 (REFERENCES.md の L2) の確認",
-    "完了報告を書き、公開の承認を得る"
+    "サイト公開の承認を得る",
+    "Phase 2 (内装) は利用者の指示を待つ"
   ],
   "checkpoint": "git log -1 で確認",
   "era": "final"

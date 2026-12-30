@@ -13,4 +13,11 @@ GitHub Pages はリポジトリ側で有効 (`has_pages: true`) だが、公開�
 - 検証画像: `python blender/render.py <視点名>`。視点名は同ファイルの `PRESETS`。
 - 空のリポジトリへ最初に push したため、GitHub の既定ブランチは `main` ではなく作業ブランチになっている。
 - サイトは未公開。公開は GitHub Actions の `site.yml` を `deploy: true` で手動実行する。利用者の承認を得てから行う。
-- Phase 2 (内装) は未着手。`interior_provisional` を置き換える。
+- 復元の確認: 2026-12-30 に `88abbb4` を新しい場所へ clone し、`npm ci`、`npm run build`、操作試験3種類の合格を確認した。
+- 比較画像の作り直し: `npm run build` の後に `node scripts/capture.cjs docs/qa/final`。オフライン描画は `python blender/render.py <視点名> --mode day --out docs/renders` (1枚1分前後)。
+
+## Phase 2 (内装) の始め方
+- 利用者の指示があってから始める。
+- いま窓の奥に見えるのは、`blender/parts/body.py` の `build_interior()` が作る仮の内装 (`interior_provisional`)。ここを実車どおりの内装に置き換える。
+- 運転室の内張りと、前面窓の外端の淡色の箱は、外から見える部分として Phase 1 で写真に合わせてある。内装を作るときもこの見え方を保つ。
+- 車体の外形と窓の開口は `data/dimensions.json` と `CONTRACT.md` に従う。
