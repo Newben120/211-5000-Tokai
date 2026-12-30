@@ -99,16 +99,18 @@
   },
   "largeWindow": {
    "offsetFromDoor": 2.49,
-   "width": 1.16,
+   "width": 1.12,
    "yBottom": 2.0,
    "yTop": 2.92,
-   "radius": 0.08
+   "radius": 0.07,
+   "frame": 0.045,
+   "ref": "M4 (K10)、I1 (221f, 221h, k20): 明るい枠の外寸 1.21 x 1.01"
   },
   "crewDoor": {
    "offsetFromDoor": 2.39,
    "width": 0.68
   },
-  "bodyBottom": 1.03,
+  "bodyBottom": 0.99,
   "doorSill": 1.16,
   "doorTop": 2.99,
   "bandLower": {
@@ -130,7 +132,8 @@
    "bead": {
     "height": 0.02,
     "depth": 0.006
-   }
+   },
+   "gapToMask": 0.085
   },
   "beads": [
    1.54,
@@ -140,11 +143,11 @@
   "tumblehome": {
    "startY": 1.9,
    "bottomWidth": 2.76,
-   "confidence": "provisional"
+   "confidence": "provisional",
+   "bottomY": 1.03
   },
   "display": {
    "ref": "S3, S4, M4",
-   "offsetFromMidDoorTowardCabOrFront": 3.98,
    "yCentre": 3.15,
    "narrow": [
     0.715,
@@ -155,7 +158,26 @@
     0.2
    ],
    "radius": 0.057,
-   "gapToBand": 0.02
+   "gapToBand": 0.02,
+   "z": {
+    "kumoha": {
+     "sea": 3.98,
+     "mountain": -8.95
+    },
+    "moha": {
+     "sea": 8.95,
+     "mountain": -8.95
+    },
+    "saha": {
+     "sea": 8.95,
+     "mountain": -8.95
+    },
+    "kuha": {
+     "sea": 8.95,
+     "mountain": -3.98
+    }
+   },
+   "zRef": "海側: M1, M4, I1 k17。山側: クモハは K20 本人 (I1 k20)、他の3両は K18 (I1 k18) からの類推"
   },
   "speakerGrille": {
    "width": 0.33,
@@ -177,8 +199,8 @@
     "height": 0.081
    },
    "cornerMark": {
-    "centreFromMaskEdge": 0.154,
-    "y": 1.12,
+    "centreFromMaskEdge": 0.115,
+    "y": 1.1,
     "height": 0.078
    },
    "jrMarkY": 1.325,
@@ -191,19 +213,36 @@
     "cabAtLeft": 1.43
    },
    "beadGapHalf": 0.135
+  },
+  "sill": {
+   "ref": "M4, M6 (外板の下端と奥まった側梁)",
+   "sheetBottom": 1.09,
+   "doorSheetBottom": 1.045,
+   "depth": 0.012
+  },
+  "jointStrip": [
+   2.988,
+   3.018
+  ],
+  "cutoutPlate": {
+   "ref": "I1 k20 (K20), M4, M7",
+   "size": [
+    0.175,
+    0.175
+   ],
+   "yCentre": 2.925
   }
  },
  "front": {
   "ref": "M3 (クハ210-5315 本人), M1",
   "confidence": "measured",
   "windowY": [
-   1.985,
-   3.55
+   1.975,
+   3.54
   ],
-  "windowOuterTopY": 3.4,
   "windowX": [
-   0.45,
-   1.37
+   0.488,
+   1.382
   ],
   "orange": [
    1.535,
@@ -213,8 +252,8 @@
    1.385,
    1.535
   ],
-  "maskBottomY": 1.007,
-  "maskDepth": 0.225,
+  "maskBottomY": 0.99,
+  "maskDepth": 0.275,
   "lampCase": {
    "xCentre": 1.005,
    "yCentre": 1.69,
@@ -225,7 +264,7 @@
   },
   "display": {
    "ref": "S6 (K20, K3 を正面に補正して実測)",
-   "yCentre": 3.405,
+   "yCentre": 3.365,
    "size": [
     0.62,
     0.265
@@ -234,45 +273,146 @@
    "rim": 0.006
   },
   "gangway": {
-   "width": 0.92,
-   "yBottom": 1.11,
-   "yTop": 3.17
+   "half": 0.453,
+   "yBottom": 1.005,
+   "sillBottom": 1.13,
+   "sillHalf": 0.353,
+   "yTop": 3.145
   },
   "stepBar": {
-   "xCentre": 0.83,
-   "y": 1.165,
-   "width": 0.55
+   "ref": "M3, M1 (F-9, K1), M6 (PT-cathcher), M7",
+   "xCentre": 0.84,
+   "yTop": 1.155,
+   "yBottom": 1.095,
+   "width": 0.55,
+   "depth": 0.085,
+   "endCut": [
+    0.045,
+    0.03
+   ]
   },
   "skirt": {
    "topY": 0.99,
-   "mainBottomY": 0.43,
-   "bottomY": 0.16,
-   "halfWidth": 1.27,
+   "mainBottomY": 0.34,
+   "bottomY": 0.15,
    "cutoutHalf": 0.65,
-   "cutoutY": 0.6,
+   "cutoutY": 0.555,
    "notchHalf": 0.29,
-   "notchY": 0.3,
+   "notchY": 0.24,
    "socketHoleSide": {
     "kumoha": "+x",
     "kuha": "-x"
-   }
+   },
+   "ref": "M3 (K20 クハ), M1 (K20 クモハ 2012-07-23, K1, F-9), I1 k20, M6 (PT-cathcher 側面), M7",
+   "socketHole": {
+    "x": 0.95,
+    "y": 0.8225,
+    "size": [
+     0.23,
+     0.165
+    ]
+   },
+   "stripHalf": [
+    0.79,
+    1.09
+   ],
+   "faceSetback": 0.245,
+   "lean": 0.085,
+   "plan": {
+    "flatHalf": 0.42,
+    "sweepDeg": 12.4,
+    "cornerRadius": 0.1,
+    "halfWidth": 1.258,
+    "halfWidthAtY": 0.6,
+    "taper": 0.09
+   },
+   "rearEdge": {
+    "setbackTop": 0.675,
+    "slope": 0.16,
+    "cornerRadius": 0.095
+   },
+   "stripSetback": 0.016,
+   "splicePlate": {
+    "half": 0.19,
+    "yTop": 0.236,
+    "yBottom": 0.166
+   },
+   "note": "前面は中央が平らで、|x| 0.42 m から外側が約12度後退 (I1 k20 と M7 の投影解析で一致)。傾きは 1 m あたり 0.085 (M6 の側面の実測、M7 の投影解析)。側面の板は下へ細くなり、左右とも 1 m あたり約 0.09 内側へ寄る (I1 k15・k17・k18、M1 K1・F-9)。下の補助板は別部品で、本体より奥・暗い色 (M3, M1)"
   },
   "numberPlate": {
-   "ref": "M3 (クハ210-5315 本人)",
-   "xCentre": -0.924,
-   "yCentre": 3.215,
-   "size": [
-    0.421,
-    0.164
-   ],
+   "kumoha": {
+    "ref": "M1 (クモハ211-5046 本人、2012-07-23) で高さ、M7 (クモハ210-5044) で左右位置。大きさはクハと同じとした",
+    "xCentre": -0.924,
+    "yCentre": 3.195,
+    "size": [
+     0.404,
+     0.157
+    ]
+   },
+   "kuha": {
+    "ref": "M3 (クハ210-5315 本人) に重ねて実測",
+    "xCentre": -0.949,
+    "yCentre": 3.186,
+    "size": [
+     0.404,
+     0.157
+    ]
+   },
    "behindGlass": 0.026
   },
   "bandNote": "帯の高さは側面のビードとの位置関係 (M6) に合わせた",
   "jrMark": {
    "ref": "M3 (クハ210-5315 本人)",
-   "xCentre": 0.887,
+   "xCentre": 0.905,
    "yCentre": 3.245,
    "height": 0.208
+  },
+  "plan": {
+   "ref": "I1 k20 (K20), M7 (クモハ210-5044) の投影解析",
+   "flatHalf": 0.47,
+   "sweep": 0.14,
+   "note": "中央は平面、左右の窓面は約8度後退。腰上の傾きなし"
+  },
+  "windowOutline": [
+   [
+    0.488,
+    1.975
+   ],
+   [
+    1.357,
+    1.975
+   ],
+   [
+    1.382,
+    2.7
+   ],
+   [
+    1.372,
+    3.385
+   ],
+   [
+    0.488,
+    3.54
+   ]
+  ],
+  "darkBelow": {
+   "jrSide": 2.41,
+   "numberSide": 2.12
+  },
+  "panelBottomY": 3.03,
+  "lampWells": {
+   "ref": "M3 (クハ210-5315 本人)",
+   "head": {
+    "x": 0.894,
+    "width": 0.258,
+    "lens": 0.08
+   },
+   "tail": {
+    "x": 1.149,
+    "width": 0.197,
+    "lens": 0.066
+   },
+   "height": 0.205
   }
  },
  "roof": {

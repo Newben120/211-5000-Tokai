@@ -70,26 +70,27 @@ def above(poly, y0):
     return out
 
 
-PANEL = -.012 - FRONT['numberPlate']['behindGlass'] - .008     # offset of the panel from the front skin
+GLASS = -.012                                                  # glass behind the front skin
+PANEL = GLASS - FRONT['numberPlate']['behindGlass'] - .008     # offset of the panel from the front skin
 
 
 def build_windows(cx):
     g, t = Build(), Build()
     for s in (1, -1):
-        dark = (2.47, 3.07) if s > 0 else (2.12, 3.07)         # driver's side has the deeper lower panel
+        dark = (FRONT['darkBelow']['jrSide' if s > 0 else 'numberSide'], FRONT['panelBottomY'])   # driver's side has the deeper lower panel
 
         def cls(c, d=dark):
             return 'mat_glass_frit' if c.y < d[0] else 'mat_glass_window' if c.y < d[1] else 'mat_glass_clear'
-        for m, bm in sheet(front_window(s, .004), -.012, classify=cls, mats=('mat_glass_window', 'mat_glass_frit', 'mat_glass_clear'), ys=dark).items():
+        for m, bm in sheet(front_window(s, -.012), GLASS, classify=cls, mats=('mat_glass_window', 'mat_glass_frit', 'mat_glass_clear'), ys=dark).items():
             g.add(bm, m)
         # grey panel behind the upper part of the glass; it carries the number plate (M3)
-        P = above(front_window(s, -.001), dark[1])
+        P = above(front_window(s, -.016), dark[1])
         for m, bm in sheet(P, PANEL, mats=('mat_paint_cab_panel',)).items():
             t.add(bm, m)
         X = [q[0] for q in P if abs(q[1] - dark[1]) < 1e-6]
         t.box(((min(X) + max(X)) / 2, dark[1] + .006, zface(s * .9, dark[1]) + PANEL - .05), (max(X) - min(X), .012, .10), 'mat_paint_cab_panel')
-        a, c = front_window(s, .012), front_window(s, -.014)
-        loop_strip(t, [on(a, .001), on(a, .004), on(c, .003), on(c, -.02)], 'mat_rubber')
+        G = lambda g, o: on(front_window(s, g), o)             # one thick black rubber straight around the glass (M3, M1, I1 k20)
+        loop_strip(t, [G(.001, -.004), G(.001, .003), G(-.004, .0055), G(-.010, .0045), G(-.013, .001), G(-.024, -.0075), G(-.027, GLASS), G(-.027, -.03)], 'mat_rubber')
     # destination sign glass and frame; the sign surface itself is a separate display node
     w, h = FRONT['display']['size']
     yc = FRONT['display']['yCentre']
@@ -106,7 +107,9 @@ def build_windows(cx):
             t.rod((px + k, py, z(px, py, .032)), (ex + k, ey, z(ex, ey, .022)), .0042, 'mat_paint_black', 8)
         a, c = (ex, ey - bl * .5), (ex, ey + bl * .5)           # blades park upright beside the gangway
         t.rod((*a, z(*a, .010)), (*c, z(*c, .010)), .007, 'mat_rubber', 8)
-    for xa, xb, y in ((.61, 1.19, 2.25), (-.64, -1.20, 2.045)):   # grab bars below the glass
+    t.box((1.10, 2.31, zface(1.10, 2.31) + .002), (.030, .030, .012), 'mat_paint_black', .003)      # small latch beside the bar (M3, M1)
+    t.rod((1.10, 2.305, zface(1.10, 2.31) + .010), (1.10, 2.335, zface(1.10, 2.31) + .030), .006, 'mat_paint_black', 10)
+    for xa, xb, y in ((.61, 1.19, 2.25), (-.64, -1.20, 2.00)):   # grab bars below the glass
         t.tube([(xa, y, zface(xa, y) - .004), (xa, y, zface(xa, y) + .03), (xb, y, zface(xb, y) + .03), (xb, y, zface(xb, y) - .004)], .008, 'mat_paint_black', 10, .015)
     cx.out(g, 'front_glass')
     cx.out(t, 'front_trim')
@@ -125,23 +128,25 @@ def build_lamps(cx):
         loop_strip(b, [flat(rrect(X, y, W + .012, H + .012, .05), .0008), flat(rrect(X, y, W + .010, H + .010, .049), .004), flat(a, .003)], 'mat_rubber')
         loop_strip(b, [flat(a, -.002), flat(a, .007), flat(c, .010)], 'mat_paint_aircon')
         # face plate around the two wells
-        wells = [(s * (lc['xCentre'] - .140), .225), (s * (lc['xCentre'] + .140), .185)]
+        LW = FRONT['lampWells']
+        hw = LW['height']
+        wells = [(s * LW['head']['x'], LW['head']['width'], LW['head']['lens']), (s * LW['tail']['x'], LW['tail']['width'], LW['tail']['lens'])]
         plate = Build()
         plate.prism(c, 'z', z0 - .012, z0 + .009, 'mat_paint_aircon')
         o = body._obj(plate.bm, '_pl')
         for v in o.data.vertices:
             v.co.z += zface(v.co.x, v.co.y) - z0
-        body.cut(o, [body.prism_bm(rrect(wx, y, ww, .20, .025), 'z', z0 - .2, z0 + .2) for wx, ww in wells])
+        body.cut(o, [body.prism_bm(rrect(wx, y, ww, hw, .032), 'z', z0 - .2, z0 + .2) for wx, ww, _ in wells])
         bm = bmesh.new()
         bm.from_mesh(o.data)
         b.add(bm, 'mat_paint_aircon')
         d = o.data
         bpy.data.objects.remove(o)
         bpy.data.meshes.remove(d)
-        for i, (wx, ww) in enumerate(wells):
-            zf, r = zface(wx, y), (.074 if i == 0 else .056)
+        for i, (wx, ww, r) in enumerate(wells):
+            zf = zface(wx, y)
             circ = [(wx + r * math.cos(t), y + r * math.sin(t)) for t in (math.radians(-45 + 360 * (k + .5) / 28) for k in range(28))]
-            loop_strip(b, [on(rrect(wx, y, ww, .20, .025), .008), [(*p, zf - .055) for p in rrect(wx, y, ww * .80, .165, .03)], [(*p, zf - .062) for p in circ]], 'mat_paint_aircon')
+            loop_strip(b, [on(rrect(wx, y, ww, hw, .032), .008), on(rrect(wx, y, ww - .010, hw - .010, .030), .002), [(*p, zf - .055) for p in rrect(wx, y - .004, max(ww * .74, 2 * r + .012), .165, .05)], [(*p, zf - .062) for p in circ]], 'mat_paint_aircon')
             b.lathe([(r, 0), (r, -.03), (r * .55, -.065), (0, -.08)], (wx, y, zf - .062), 'z', 'mat_reflector', 36)
             b.lathe([(r + .004, -.004), (r + .004, .008), (r - .006, .010), (r - .006, -.004)], (wx, y, zf - .062), 'z', 'mat_paint_black', 36)
             L = Build()
@@ -151,13 +156,38 @@ def build_lamps(cx):
             side = 'L' if s * cx.s > 0 else 'R'
             L.bm.transform(Matrix.Translation((wx, y, zf - .058)))
             cx.out(L, f'{kind}_{cab}_{side}', loc=(wx, y, zf - .058))
-        for bx, by in ((-.27, .07), (-.27, -.07), (0, .118), (0, -.118), (.27, .07), (.27, -.07)):
-            b.cyl((X + bx, y + by, zface(X + bx, y + by) + .010), .006, .004, 'z', 'mat_steel_cast', 10)
-        # white step bar below the band
-        sx, sy, sw = s * FRONT['stepBar']['xCentre'], FRONT['stepBar']['y'], FRONT['stepBar']['width']
-        zz = zface(sx, sy)
-        b.prism([(zz - .02, sy + .028), (zz + .055, sy + .022), (zz + .062, sy + .012), (zz + .055, sy + .002), (zz - .02, sy - .040)], 'x', sx - sw / 2, sx + sw / 2, 'mat_paint_white', .004)
+        for bx, by in ((-.283, .064), (-.283, -.064), (s * .033, .122), (s * .033, -.122), (.283, .064), (.283, -.064)):
+            b.cyl((X + bx, y + by, zface(X + bx, y + by) + .010), .0055, .004, 'z', 'mat_steel_cast', 10)
+        step_bar(b, s)
     cx.out(b, 'front_lamps')
+
+
+def step_bar(b, s):
+    """Foot step on the mask: white box, both ends cut off obliquely, closed, with a dark tread let into the top (M1 F-9, M6, M7)."""
+    S = FRONT['stepBar']
+    lo, hi = S['xCentre'] - S['width'] / 2, S['xCentre'] + S['width'] / 2
+    c, e = S['endCut']
+    z = lambda x, o: zface(s * x, 1) + o
+
+    def plan(g, d):
+        out = min(d, e)
+        pts = [(hi - g, -.010), (hi - g, out), (hi - c, d), (lo + c, d), (lo + g, out), (lo + g, -.010)]
+        return [(s * x, z(x, o)) for x, o in pts]
+    n, bm, D = 6, bmesh.new(), S['depth']
+    rings = [(.003, D - .006, S['yTop']), (0, D - .001, S['yTop'] - .001), (0, D, S['yTop'] - .004), (0, D - .002, S['yBottom'] + .008),
+             (.003, D - .010, S['yBottom']), (.012, .012, S['yBottom'] - .026)]
+    V = [[bm.verts.new((x, y, zz)) for x, zz in plan(g, d)] for g, d, y in rings]
+    for A, B in zip(V, V[1:]):
+        for i in range(n):
+            bm.faces.new((A[i], A[(i + 1) % n], B[(i + 1) % n], B[i]))
+    bm.faces.new(V[0])
+    bm.faces.new(V[-1][::-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    b.add(bm, 'mat_paint_white')
+    b.prism(plan(.014, D - .012), 'y', S['yTop'] - .002, S['yTop'] + .0012, 'mat_tread')
+    for i in range(1, 5):                                      # ribs of the tread
+        d, g = (D - .014) * i / 5, .020 + max(0, (D - .014) * i / 5 - e) * c / (D - e)
+        b.rod((s * (hi - g), S['yTop'] + .001, z(hi - g, d)), (s * (lo + g), S['yTop'] + .001, z(lo + g, d)), .0016, 'mat_tread', 6)
 
 
 def door_panel(b, z, w, y0, y1, win, material='mat_stainless_door'):
@@ -177,55 +207,76 @@ def door_panel(b, z, w, y0, y1, win, material='mat_stainless_door'):
 
 
 def build_gangway_front(cx):
+    """Stainless frame flush with the front, door a little behind it, open space under the sill (M3, M1, I1 k20)."""
     b = Build()
     G = FRONT['gangway']
-    zd = CAB_Z - .10
-    y0, y1 = 1.03, 3.17
-    # stainless lining of the recess and frame plate around the door
-    o = body._obj(body.prism_bm([(-.462, y0), (.462, y0), (.462, y1), (-.462, y1)], 'z', zd - .015, zd), '_fp')
-    body.cut(o, [body.prism_bm(rrect(0, 2.10, .72, 1.90, .06), 'z', zd - .2, zd + .2)])
+    H, y0, y1, ys, xs = G['half'], G['yBottom'], G['yTop'], G['sillBottom'], G['sillHalf']
+    zf = CAB_Z + .002                                          # face of the frame
+    zd = zf - .018                                             # face of the door leaf
+    o = body._obj(body.prism_bm([(-H, y0), (-xs, y0), (-xs, ys), (xs, ys), (xs, y0), (H, y0), (H, y1), (-H, y1)], 'z', zf - .030, zf), '_fp')
+    body.cut(o, [body.prism_bm(rrect(0, 2.115, .716, 1.866, .085), 'z', zf - .2, zf + .2)])
     bm = bmesh.new()
     bm.from_mesh(o.data)
     b.add(bm, 'mat_stainless_body')
     d = o.data
     bpy.data.objects.remove(o)
     bpy.data.meshes.remove(d)
+    outer, inner = rrect(0, 2.115, .716, 1.866, .085), rrect(0, 2.115, .690, 1.840, .072)
+    loop_strip(b, [[(*q, zd - .004) for q in P] for P in (outer, inner)], 'mat_rubber')            # dark gap around the door
+    door_panel(b, zd, .692, 1.19, 3.038, (0, 2.50, .585, .98, .05))
+    b.box((0, 1.065, zf - .16), (2 * H, .16, .012), 'mat_paint_black')                             # dark space under the sill
+    b.box((0, 1.137, zf - .09), (2 * xs, .012, .14), 'mat_paint_black')
     for s in (1, -1):
-        b.prism([(zd - .01, y0), (zface(.46, 1.5) - .001, y0), (zface(.46, 2.0) - .001, 2.0), (zface(.46, y1) - .001, y1), (zd - .01, y1)], 'x', *sorted((s * .452, s * .463)), 'mat_stainless_body')
-    b.box((0, y1 - .004, zd + .03), (.92, .012, .09), 'mat_stainless_body')
-    door_panel(b, zd - .012, .70, 1.16, 3.04, (0, 2.50, .585, .98, .05))
-    for y in (1.86, 1.50):                                     # grab bars across the door (M3)
+        b.box((s * (xs + .004), 1.065, zf - .09), (.008, .13, .14), 'mat_paint_black')
+    for y in (1.82, 1.50):                                     # grab bars across the door (M3)
         L = .27 if y > 1.6 else .16
-        b.tube([(-L, y, zd - .014), (-L, y, zd + .022), (L, y, zd + .022), (L, y, zd - .014)], .008, 'mat_stainless_body', 10, .015)
-    b.box((.285, 1.97, zd + .004), (.035, .075, .02), 'mat_aluminium', .004)
-    b.rod((.29, 1.97, zd + .012), (.20, 1.965, zd + .030), .008, 'mat_paint_black')
-    # folded foot plate with hinges
-    b.prism(rpoly([(-.30, 1.12), (.30, 1.12), (.30, 1.27), (.24, 1.36), (-.24, 1.36), (-.30, 1.27)], .05), 'z', zd + .012, zd + .024, 'mat_stainless_dull', .002)
-    for x in (-.21, 0, .21):
-        b.cyl((x, 1.125, zd + .024), .016, .09, 'x', 'mat_steel_cast', 14)
-        b.box((x, 1.10, zd + .01), (.07, .05, .02), 'mat_steel_cast', .004)
-    b.box((0, 1.065, zd + .05), (.92, .03, .12), 'mat_stainless_dull', .005)
-    catches = [(s * .418, y) for s in (1, -1) for y in (2.86, 2.10, 1.34)]
+        b.tube([(-L, y, zd - .002), (-L, y, zd + .034), (L, y, zd + .034), (L, y, zd - .002)], .008, 'mat_stainless_body', 10, .015)
+        for k in (-1, 1):
+            b.cyl((k * L, y, zd + .002), .016, .005, 'z', 'mat_stainless_dull', 14)
+    b.box((.330, 1.925, zd + .004), (.032, .092, .012), 'mat_paint_white', .004)
+    b.rod((.324, 1.918, zd + .010), (.324, 1.918, zd + .030), .010, 'mat_paint_black', 12)
+    b.rod((.330, 1.918, zd + .028), (.235, 1.914, zd + .030), .009, 'mat_paint_black', 12)
+    # foot plate folded up against the door, on two hinges with a catch between them
+    P = [(-.298, 1.175), (.298, 1.175), (.298, 1.265)] + [(.175 + .123 * math.cos(math.radians(a)), 1.265 + .098 * math.sin(math.radians(a))) for a in range(15, 91, 15)]
+    P += [(-x, y) for x, y in P[:1:-1]]
+    zp = zf + .010
+    b.prism(P, 'z', zp, zp + .010, 'mat_stainless_dull', .002)
+    b.rod((-.175, 1.366, zp + .003), (.175, 1.366, zp + .003), .005, 'mat_paint_black', 8)
+    for x in (-.198, .198):
+        b.box((x, 1.168, zf + .012), (.105, .032, .024), 'mat_paint_black', .008)
+        b.cyl((x, 1.180, zp + .018), .011, .10, 'x', 'mat_steel_cast', 14)
+        for k in (-.030, .030):
+            b.box((x + k, 1.202, zp + .012), (.024, .046, .008), 'mat_steel_cast', .003)
+            b.cyl((x + k, 1.212, zp + .017), .006, .006, 'z', 'mat_aluminium', 8)
+    b.box((0, 1.200, zp + .013), (.034, .050, .010), 'mat_steel_cast', .003)
+    b.box((0, 1.247, zp + .013), (.020, .050, .008), 'mat_aluminium', .003)
+    b.rod((-.016, 1.196, zp + .020), (.020, 1.182, zp + .020), .005, 'mat_aluminium', 8)
+    catches = [(s * .394, y) for s in (1, -1) for y in (2.86, 2.10, 1.34)]
     if not cx.car.get('gangwayHood'):
         for x, y in catches:                                   # slotted hood catches in the frame
-            b.box((x, y, zd + .003), (.030, .075, .008), 'mat_stainless_dull', .003)
-            b.box((x, y, zd + .008), (.014, .048, .006), 'mat_mesh_dark')
-            b.cyl((x, y - .012, zd + .012), .006, .018, 'x', 'mat_steel_cast', 10)
+            b.box((x, y, zf + .0005), (.026, .068, .003), 'mat_mesh_dark')
+            b.box((x + .004, y - .006, zf + .002), (.014, .044, .006), 'mat_stainless_dull', .002)
+            b.cyl((x + .003, y + .020, zf + .002), .005, .020, 'x', 'mat_steel_cast', 10)
         for x in (-.26, .26):
-            b.cyl((x, 3.115, zd + .004), .010, .010, 'z', 'mat_steel_cast', 6)
-        b.box((0, 3.068, zd + .004), (.06, .02, .015), 'mat_paint_black', .003)
+            b.cyl((x, 3.098, zf + .003), .010, .008, 'z', 'mat_steel_cast', 6)
+        b.box((0, 3.046, zf + .004), (.06, .018, .012), 'mat_paint_black', .003)
     else:
-        hood(b, zd, CAB_Z + .155, 7)
-        for x, y in catches:                                   # hood hooks and their rods
+        z1 = CAB_Z + .21
+        hood(b, zf - .004, z1, 4, 1.115, 3.12)
+        for x, y in catches:                                   # hooks from the frame to the hood, seen inside it
             sx = 1 if x > 0 else -1
-            b.rod((sx * .47, y, CAB_Z + .06), (sx * .33, y, CAB_Z + .10), .008, 'mat_stainless_body')
-            b.box((sx * .475, y, CAB_Z + .05), (.03, .06, .06), 'mat_steel_cast', .005)
-        for x in (-.20, .20):
-            b.tube([(x, 3.12, CAB_Z - .04), (x, 3.21, CAB_Z - .02), (x, 3.20, CAB_Z + .10)], .012, 'mat_steel_cast', 10, .03)
+            b.rod((sx * .405, y, zf + .010), (sx * .372, y, z1 - .045), .007, 'mat_stainless_body')
+            b.box((sx * .388, y, z1 - .040), (.040, .040, .018), 'mat_aluminium', .004)
+            b.box((x, y, zf + .004), (.034, .060, .010), 'mat_steel_cast', .003)
+        b.box((0, 3.150, CAB_Z + .035), (.47, .050, .075), 'mat_paint_bogie', .006)     # plate and brackets between the sign and the hood (M1, I1 k20)
+        for x in (-.225, .225):
+            b.box((x, 3.165, CAB_Z + .055), (.095, .080, .115), 'mat_paint_bogie', .012)
+            b.box((x, 3.205, CAB_Z + .030), (.040, .050, .050), 'mat_paint_bogie', .008)
+            b.cyl((x, 3.170, CAB_Z + .118), .013, .012, 'z', 'mat_steel_cast', 6)
     cx.out(b, 'gangway_front')
 
 
-def hood(b, z0, z1, n, y0=1.10, y1=3.16, w=.92, t=.07):
+def hood(b, z0, z1, n, y0=1.10, y1=3.09, w=.92, t=.07):
     """Folded rubber gangway bellows with a steel face frame at z1."""
     d = 1 if z1 > z0 else -1
     P = lambda g, z: [(*p, z) for p in rrect(0, (y0 + y1) / 2, w + 2 * g, y1 - y0 + 2 * g, .11 + g)]
@@ -235,60 +286,109 @@ def hood(b, z0, z1, n, y0=1.10, y1=3.16, w=.92, t=.07):
         m = (z1 - z0 - d * .04) / n
         prof += [(-.012, a + m * .08), (0, a + m * .3), (0, a + m * .7), (-.012, a + m * .92)]
     f = z1 - d * .04
-    prof += [(.006, f), (.012, f + d * .006), (.012, z1 - d * .006), (.006, z1), (-t + .006, z1), (-t, z1 - d * .006), (-t, z0)]
-    loop_strip(b, [P(g, z) for g, z in prof], 'mat_rubber')
+    ring = [(prof[-1][0], prof[-1][1]), (.006, f), (.012, f + d * .006), (.012, z1 - d * .006), (.006, z1), (-t + .006, z1), (-t, z1 - d * .006), (-t, f)]
+    back = [(-t, f)] + [(-t + .010 * (k % 2), f + (z0 - f) * k / (2 * n)) for k in range(1, 2 * n + 1)]
+    loop_strip(b, [P(g, z) for g, z in prof], 'mat_rubber_bellows')       # grey folds, black face ring (I1 k20, M1)
+    loop_strip(b, [P(g, z) for g, z in ring], 'mat_rubber')
+    loop_strip(b, [P(g, z) for g, z in back], 'mat_rubber_bellows')
 
 
 def build_skirt(cx):
+    """Front skirt: flat centre, swept wings, side returns that taper downward, and the separate lower strip
+    (M3, M1, I1 k20, M7 from the front; M6 PT-cathcher from the side)."""
     K, b = FRONT['skirt'], Build()
-    hole = 1 if K['socketHoleSide'][cx.car['id'].split('2')[0]] == '+x' else -1
-    U = 1.52                                                   # developed half width: face, bend, side return
-    flat = 1.06
-    main = [(-U, K['topY']), (-U, .60), (-U + .10, K['mainBottomY']), (U - .10, K['mainBottomY']), (U, .60), (U, K['topY'])]
-    cutters = [[(-K['cutoutHalf'], 1.2), (-K['cutoutHalf'], K['cutoutY'] + .02), (-K['cutoutHalf'] + .02, K['cutoutY']), (K['cutoutHalf'] - .02, K['cutoutY']), (K['cutoutHalf'], K['cutoutY'] + .02), (K['cutoutHalf'], 1.2)],
-               rpoly([(-K['notchHalf'], .7), (-K['notchHalf'], K['notchY']), (K['notchHalf'], K['notchY']), (K['notchHalf'], .7)], [.001, .05, .05, .001])]
-    plow = [(-1.12, K['mainBottomY'] + .02), (-.90, K['bottomY']), (.90, K['bottomY']), (1.12, K['mainBottomY'] + .02)]
+    P, E, H = K['plan'], K['rearEdge'], K['socketHole']
+    hole = H['x'] * (1 if K['socketHoleSide'][cx.car['id'].split('2')[0]] == '+x' else -1)
+    top, bot, flat, r = K['topY'], K['mainBottomY'], P['flatHalf'], P['cornerRadius']
+    t1, t2 = math.radians(P['sweepDeg']), math.radians(87)
+    z0 = CAB_Z - K['faceSetback']                               # centre of the plate at its top edge
+    wing = (P['halfWidth'] - .006 - flat - r * (math.sin(t2) - math.sin(t1))) / math.cos(t1)
+    ua, ub = flat + wing, flat + wing + r * (t2 - t1)           # developed lengths where the corner bend starts and ends
+    back_b = wing * math.sin(t1) + r * (math.cos(t1) - math.cos(t2))
+    lean = lambda y: K['lean'] * (top - y)
 
-    def bend(v, lean):
-        u, back = v.x, 0
-        a = abs(u) - flat
-        r, side = .20, 1 if u > 0 else -1
-        if a > 0:
-            th = min(a / r, math.radians(78))
-            x, back = flat + r * math.sin(th), r * (1 - math.cos(th))
-            rest = a - th * r
-            if rest > 0:
-                x, back = x + rest * math.cos(th), back + rest * math.sin(th)
-            off = v.z
-            v.x = side * (x + off * math.sin(th))
-            v.z = CAB_Z - .10 - back + off * math.cos(th)
-        else:
-            v.z += CAB_Z - .10
-        v.z -= .10 * u * u / 1.6 + lean * max(0, .43 - v.y) + .06 * max(0, .99 - v.y)
-    for poly, lean, holes, zoff in ((main, 0, cutters + [rrect(hole * .99, .885, .23, .165, .012)], 0), (plow, .35, [cutters[1]], -.012)):
-        o = body._obj(body.prism_bm(poly, 'z', zoff - .008, zoff), '_sk')
-        body.cut(o, [body.prism_bm(h, 'z', -.5, .5) for h in holes])
+    def plan(u):
+        """Half width and setback of the developed length u >= 0, with the direction of the plate there."""
+        if u <= flat:
+            return u, 0, 0
+        if u <= ua:
+            return flat + (u - flat) * math.cos(t1), (u - flat) * math.sin(t1), t1
+        if u <= ub:
+            t = t1 + (u - ua) / r
+            return flat + wing * math.cos(t1) + r * (math.sin(t) - math.sin(t1)), wing * math.sin(t1) + r * (math.cos(t1) - math.cos(t)), t
+        return P['halfWidth'] - .006 + (u - ub) * math.cos(t2), back_b + (u - ub) * math.sin(t2), t2
+    rear = lambda y: ub + (E['setbackTop'] - E['slope'] * (top - y) - K['faceSetback'] + lean(y) - back_b) / math.sin(t2)
+
+    def face(x, y):                                             # front of the plate at x on the centre or a wing
+        return z0 + lean(y) - max(0, abs(x) - flat) * math.tan(t1)
+    c, cb = E['cornerRadius'], K['cutoutY']
+    low = [(rear(bot + c - c * math.cos(math.radians(a))) - c + c * math.sin(math.radians(a)), bot + c - c * math.cos(math.radians(a))) for a in range(0, 91, 10)]
+    main = [(-x, y) for x, y in low[::-1]] + low + [(rear(top), top), (-rear(top), top)]
+    W = K['cutoutHalf']
+    cut_ = [(-W, 1.2), (-W, cb + .02), (-W + .02, cb), (W - .02, cb), (W, cb + .02), (W, 1.2)]
+    N = K['notchHalf']
+    notch = rpoly([(-N, .7), (-N, K['notchY']), (N, K['notchY']), (N, .7)], [.001, .05, .05, .001])
+    sb, st = K['stripHalf']
+    strip = [(-st, bot + .03), (-sb, K['bottomY']), (sb, K['bottomY']), (st, bot + .03)]
+    S = K['splicePlate']
+    splice = [(-S['half'], S['yBottom']), (S['half'], S['yBottom']), (S['half'], S['yTop']), (-S['half'], S['yTop'])]
+    marks = [flat, *[ua + (ub - ua) * i / 7 for i in range(8)]]
+    for poly, holes, zoff, m in ((main, [cut_, notch, rrect(hole, H['y'], *H['size'], .012)], 0, 'mat_paint_skirt'),
+                                 (strip, [notch], -K['stripSetback'], 'mat_paint_skirt_low'),
+                                 (splice, [], -K['stripSetback'] + .007, 'mat_paint_skirt_low')):
+        t = .007 if m == 'mat_paint_skirt' else .008
+        o = body._obj(body.prism_bm(poly, 'z', zoff - t, zoff), '_sk')
+        if holes:
+            body.cut(o, [body.prism_bm(h, 'z', -.5, .5) for h in holes])
         bm = bmesh.new()
         bm.from_mesh(o.data)
         d = o.data
         bpy.data.objects.remove(o)
         bpy.data.meshes.remove(d)
-        for i in range(-14, 15):
-            bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(i * .107 + .003, 0, 0), plane_no=(1, 0, 0))
+        for u in marks:
+            for k in (u, -u):
+                bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], dist=1e-5, plane_co=(k, 0, 0), plane_no=(1, 0, 0))
         for v in bm.verts:
-            bend(v.co, lean)
+            side = 1 if v.co.x > 0 else -1
+            x, back, t = plan(abs(v.co.x))
+            off = v.co.z
+            x += P['taper'] * (v.co.y - P['halfWidthAtY']) * min(1, max(0, (abs(v.co.x) - flat) / wing))
+            v.co = Vector((side * (x + off * math.sin(t)), v.co.y, z0 + lean(v.co.y) - back + off * math.cos(t)))
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-        b.add(bm, 'mat_paint_skirt')
-    zz = CAB_Z - .16
-    b.box((hole * .99, .885, zz - .07), (.25, .19, .10), 'mat_paint_black', .008)      # socket box behind the opening
-    for k in (-.06, .05):
-        b.box((hole * .99 + k, .87, zz - .012), (.05, .07, .02), 'mat_aluminium', .005)
-    for s in (1, -1):                                          # brackets behind the cut-out carrying the air horns
-        b.box((s * .52, .82, zz - .02), (.12, .17, .10), 'mat_paint_skirt', .01)
-        b.louvre((s * .52, .82, zz + .032), .06, .08, 5, 'z', 'mat_mesh_dark', .006)
-        b.box((s * .47, .66, zz + .03), (.36, .055, .05), 'mat_steel_cast', .008)
-        b.box((s * 1.0, .72, zz - .22), (.05, .55, .05), 'mat_paint_underfloor')
-        b.box((s * .98, 1.0, zz - .12), (.40, .06, .26), 'mat_paint_underfloor')
+        b.add(bm, m)
+    for x in (-.70, -.40, .40, .70):                            # bolts of the lower strip, along its upper edge
+        b.cyl((x, bot - .030, face(x, bot) - K['stripSetback'] + .002), .011, .008, 'z', 'mat_paint_skirt_low', 6)
+    # two plugs hang behind the opening; daylight passes round them (I1 k15, M7 C13)
+    zh = face(hole, H['y'])
+    b.box((hole, H['y'] + H['size'][1] / 2 + .030, zh - .085), (.26, .035, .05), 'mat_paint_underfloor', .004)
+    for k in (-.052, .052):
+        b.box((hole + k, H['y'] + .010, zh - .080), (.062, .125, .07), 'mat_paint_black', .008)
+        b.box((hole + k, H['y'] - .012, zh - .042), (.044, .060, .012), 'mat_aluminium', .005)
+        b.tube([(hole + k, H['y'] + .06, zh - .09), (hole + k, 1.02, zh - .10), (hole + k, 1.05, zh - .30)], .014, 'mat_rubber', 8, bend=.04)
+    LIGHT = 'mat_paint_aircon'                                  # weathered warm grey on K20 (M3)
+    for s in (1, -1):                                           # boxes over the air horns, their bars, stays
+        zz = face(.5, .8) - .075
+        bx = body._obj(body.prism_bm(rrect(s * .505, .825, .110, .165, .010), 'z', zz - .09, zz), '_hb')
+        U = [(s * .505 + x, y) for x, y in [(-.031, .905), *[(.031 * math.cos(a), .812 + .031 * math.sin(a)) for a in [math.pi + math.pi * i / 10 for i in range(11)]], (.031, .905)]]
+        body.cut(bx, [body.prism_bm(U, 'z', zz - .035, zz + .05)])
+        bm = bmesh.new()
+        bm.from_mesh(bx.data)
+        d = bx.data
+        bpy.data.objects.remove(bx)
+        bpy.data.meshes.remove(d)
+        b.add(bm, LIGHT)
+        b.box((s * .505, .842, zz - .034), (.058, .118, .004), 'mat_mesh_dark')
+        for i in range(6):
+            b.box((s * .505, .802 + .017 * i, zz - .022), (.058 if i else .050, .005, .020), LIGHT)
+        b.box((s * .40, .682, zz + .015), (.33, .068, .05), LIGHT, .008)
+        b.box((s * .505, .945, zz - .045), (.050, .090, .060), LIGHT, .004)            # hangers of the box and of the bar
+        b.box((s * .295, .835, zz - .010), (.050, .260, .012), LIGHT, .003)
+        b.box((s * .295, .970, zz - .050), (.050, .012, .090), LIGHT, .003)
+        b.box((s * .505, .725, zz - .012), (.050, .060, .012), LIGHT, .003)
+        b.box((s * 1.02, .86, zz - .19), (.05, .27, .05), 'mat_paint_underfloor')
+        b.box((s * .86, .965, zz - .19), (.38, .05, .16), 'mat_paint_underfloor')
+        for x in (.72, 1.13):                                   # stays from the underframe to the plate
+            b.rod((s * x, .955, zz - .22), (s * x, .60, face(x, .60) - .016), .013, 'mat_paint_underfloor', 10)
     cx.out(b, 'skirt')
 
 
@@ -317,16 +417,16 @@ def build_end(cx, z, d):
     b.box((0, 1.075, zw + d * .13), (.78, .02, .26), 'mat_stainless_dull', .004)
     for s in (1, -1):                                          # anti-fall flaps at the corners (M3, since 2000)
         x = s * 1.335
-        b.box((x, 1.78, zw + d * .010), (.10, 1.30, .02), 'mat_stainless_dull', .004)
-        b.box((x, 1.70, zw + d * .105), (.045, 1.12, .19), 'mat_rubber_grey', .016)
-        for y in (1.25, 1.70, 2.15):
+        b.box((x, 1.85, zw + d * .010), (.10, 1.26, .02), 'mat_stainless_dull', .004)
+        b.box((x, 1.845, zw + d * .105), (.045, 1.13, .19), 'mat_rubber_grey', .016)
+        for y in (1.40, 1.845, 2.29):
             b.box((x + s * .03, y, zw + d * .02), (.05, .05, .03), 'mat_steel_cast', .004)
-        b.tube([(s * .93, 3.30, zw + d * .012), (s * .93, 1.10, zw + d * .012)], .018, 'mat_stainless_dull', 12)
+        b.tube([(s * .93, 3.30, zw + d * .012), (s * .93, 1.06, zw + d * .012)], .018, 'mat_stainless_dull', 12)
         for y in (1.45, 2.1, 2.75):
             b.box((s * .93, y, zw + d * .008), (.075, .028, .02), 'mat_stainless_dull', .003)
         for y in (1.62, 1.80, 1.98):                           # raised ribs of the end sheet
             b.box((s * .68, y, zw + d * .001), (.34, .022, .006), 'mat_stainless_body', .002)
-        b.box((s * .74, .96, zw - d * .10), (.9, .10, .16), 'mat_paint_underfloor', .01)
+        b.box((s * .80, .955, zw - d * .10), (.78, .13, .10), 'mat_paint_underfloor', .01)
     cx.out(b, f"end_{'front' if d * cx.s > 0 else 'rear'}")
 
 
@@ -387,11 +487,11 @@ def decals(cx):
             side('mark_atspt', s, MASK_Z - a['centreFromMaskEdge'], a['y'], a['height'])
             side('mark_1' if s < 0 else 'mark_2', s, MASK_Z - c['centreFromMaskEdge'], c['y'], c['height'])
     if cab:
-        P = FRONT['numberPlate']
-        frontal('front_' + cx.car['number'][-4:], P['xCentre'], P['yCentre'], P['size'][1], -.012 - P['behindGlass'])
+        P = FRONT['numberPlate'][cx.car['id'].split('2')[0]]
+        frontal('front_' + cx.car['number'][-4:], P['xCentre'], P['yCentre'], P['size'][1], GLASS - FRONT['numberPlate']['behindGlass'])
         J = FRONT['jrMark']
         frontal('jr_white', J['xCentre'], J['yCentre'], J['height'])
-        frontal('set_k20', -1.145, 2.27, .092)
+        frontal('set_k20', -1.157, 2.24, .083)
     for i, (n, f) in enumerate(items):
         bm = bmesh.new()
         N, M = 10, 4

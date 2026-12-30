@@ -72,6 +72,12 @@ def tree(objs, m=None):
     return BVHTree.FromPolygons(vs, fs)
 
 
+def where(o, pairs):
+    """Range of the touching faces of o as x, y, z."""
+    c = [o.matrix_world @ o.data.polygons[j].center for _, j in pairs]
+    return ' '.join(f"{a} {min(p[i] for p in c):.2f}..{max(p[i] for p in c):.2f}" for i, a in enumerate('xyz'))
+
+
 if __name__ == '__main__':
     car = next(c for c in build.FORMATION['cars'] if c['id'] == sys.argv[1])
     reset()
@@ -102,8 +108,8 @@ if __name__ == '__main__':
             for o in uf + under('coupler_front') + under('coupler_rear'):
                 lo, hi = box(o)
                 if hi[2] < z - 2.2 or lo[2] > z + 2.2: continue
-                k = len(t.overlap(tree([o])))
-                if k: print(f'TOUCH {n} at {deg} deg / {o.name}: {k} face pairs')
+                k = t.overlap(tree([o]))
+                if k: print(f'TOUCH {n} at {deg} deg / {o.name}: {len(k)} face pairs', where(o, k))
     ut = [(o, *box(o), tree([o])) for o in uf if 'underframe' not in o.name and 'pipes' not in o.name]
     for i, (o, lo, hi, t) in enumerate(ut):
         for q, l2, h2, t2 in ut[i + 1:]:

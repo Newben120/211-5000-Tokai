@@ -13,13 +13,13 @@ from mathutils import Matrix
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'lib'))
 from core import Build, node
 
-FLOOR = 1.03                      # body underside
+FLOOR = 1.03                      # body underside between the side sills
 TOP = FLOOR + .004                # parts fixed to the underside are let in by 4 mm
 PAINT, LIGHT, DARK = 'mat_paint_underfloor', 'mat_paint_skirt', 'mat_mesh_dark'
 CAST, ALU, STEEL = 'mat_steel_cast', 'mat_aluminium', 'mat_stainless_dull'
 CP, RUB = 'mat_paint_aircon', 'mat_rubber'
 OWN = {'mat_porcelain_insulator': ((.42, .35, .27), 0, .35), 'mat_label_tan': ((.36, .25, .16), .1, .6), 'mat_paint_red': ((.55, .03, .02), 0, .45),
-       'mat_paint_beige': ((.215, .19, .165), .1, .62)}
+       'mat_paint_beige': ((.215, .19, .165), .1, .62), 'mat_paint_darkgrey': ((.052, .055, .058), .1, .65)}
 GRID = 'mat_paint_beige'
 
 # The converter row is on the sea side: K1 (Moha 210-5047, M1), I1 221l and k12 show it there.
@@ -535,15 +535,15 @@ def compressor(b, s):
 
 def crew_step(b, s, zc):
     """Step loop hanging under the crew door (M6)."""
-    x = 1.285
+    x = 1.325
     for k in (1, -1):
         z = zc + k * .102
-        b.box((s * x, .965, z), (.045, .130, .010), LIGHT, .002, 1)
-        b.box((s * (x - .015), TOP - .005, z), (.09, .012, .050), LIGHT, .002, 1)
+        b.box((s * x, .955, z), (.045, .150, .010), LIGHT, .002, 1)
+        b.box((s * (x - .040), TOP - .008, z), (.12, .012, .050), LIGHT, .002, 1)
         for y in (.985, .915):
             b.cyl((s * x, y, z), .015, .050, 'z', ALU, 6)
             b.cyl((s * x, y, z), .009, .074, 'z', ALU, 8)
-    b.tube([(s * x, .96, zc - .090), (s * x, .51, zc - .090), (s * x, .51, zc + .090), (s * x, .96, zc + .090)], .010, LIGHT, 10, bend=.022)
+    b.tube([(s * x, .96, zc - .090), (s * x, .46, zc - .090), (s * x, .46, zc + .090), (s * x, .96, zc + .090)], .010, LIGHT, 10, bend=.022)
     b.box((s * x, .845, zc), (.022, .014, .176), LIGHT, .003, 1)
 
 
@@ -582,6 +582,65 @@ def door_cylinder(b, s, zc):
     b.box((s * x, y + .008, zc - .005), (.06, .080, .040), CAST, .004, 1)
     for z in (zc + .175, zc - .295):
         b.cyl((s * x, y, z), .009, .040, 'z', 'mat_copper', 8)
+
+
+def end_sill(b, d):
+    """Deep framing under the coupling end with hoses along its lower edge (M4: solid dark band to y about 0.75)."""
+    z0, z1 = 8.62, 9.70
+    for s in (1, -1):
+        b.box((s * .40, .895, d * (z0 + z1) / 2), (.035, .275, z1 - z0), PAINT, .004, 1)
+        b.box((s * .40, .765, d * (z0 + z1) / 2), (.090, .014, z1 - z0), PAINT, .003, 1)
+        for z in (z0 + .03, 9.16, z1 - .03):
+            b.box((s * .80, .905, d * z), (.80, .235, .018), PAINT, .003, 1)
+            b.box((s * .80, .794, d * z), (.80, .014, .070), PAINT, .003, 1)
+        for x, y, r in ((.60, .765, .017), (.68, .772, .012), (.92, .768, .015)):
+            b.tube([(s * x, TOP, d * (z0 - .06)), (s * x, y, d * (z0 - .06)), (s * x, y, d * (z1 - .10)), (s * x, TOP, d * (z1 - .10))], r, CAST, 8, bend=.05)
+            for z in (8.80, 9.02, 9.34, 9.52):
+                b.box((s * x, y + .012, d * z), (r * 2 + .014, r * 2 + .018, .022), CAST)
+    s = -1                                                     # hanging box with its lever, seen from the sea side only
+    b.box((s * .98, .660, d * 9.655), (.12, .290, .105), PAINT, .006, 1)
+    b.tube([(s * .98, .590, d * 9.60), (s * .98, .590, d * 9.44), (s * .98, .700, d * 9.345), (s * .98, .790, d * 9.32)], .010, CAST, 8, bend=.04)
+    b.cyl((s * .98, .690, d * 9.352), .026, .040, 'x', CAST, 12)
+
+
+def cab_piping(b, recv):
+    """Pipes, cocks and a hose loop between the skirt and the leading bogie (M6 PT-cathcher, M7, M4)."""
+    for s in (1, -1):
+        b.box((s * .66, .905, 8.99), (.035, .24, .84), PAINT, .004, 1)               # deep longitudinal behind the step
+        b.box((s * .66, .792, 8.99), (.080, .014, .84), PAINT, .003, 1)
+        for z in (8.66, 9.38):
+            b.box((s * .80, .925, z), (.30, .190, .018), PAINT, .003, 1)
+        x = s * 1.00                                                                   # riser with elbow and union
+        b.tube([(x, TOP, 9.22), (x, .755, 9.22), (x - s * .16, .755, 9.22)], .017, GREYPIPE, 10, bend=.05)
+        for y in (.90, .815):
+            b.cyl((x, y, 9.22), .026, .034, 'y', CAST, 6)
+        b.box((x - s * .02, .690, 9.25), (.10, .11, .10), CAST, .012, 1)              # cock body, then the hanging hose
+        b.cyl((x - s * .02, .690, 9.185), .024, .05, 'z', CAST, 8)
+        b.tube([(x - s * .02, .690, 9.18), (x - s * .02, .60, 9.165), (x - s * .02, .525, 9.09), (x - s * .02, .545, 8.99), (x - s * .02, .66, 8.965), (x - s * .02, .70, 8.95)], .021, RUB, 10, bend=.06)
+        x = s * .82                                                                    # main pipe along the car with a branch cock
+        b.tube([(x, .700, 9.12), (x, .700, 8.67), (x, TOP, 8.62)], .022, CAST, 10, bend=.06)
+        for z in (9.04, 8.90, 8.76):
+            b.cyl((x, .700, z), .031, .040, 'z', CAST, 8)
+        b.cyl((x, .755, 8.93), .015, .10, 'y', CAST, 8)
+        b.box((x + s * .02, .812, 8.93), (.075, .014, .020), 'mat_paint_red', .003, 1)
+        b.tube([(x, .77, 8.93), (x, .87, 8.93), (x, .87, 9.10), (x, TOP, 9.14)], .010, 'mat_copper', 8, bend=.04)
+        b.box((x, .985, 8.74), (.16, .10, .20), PAINT, .006, 1)
+    s = -recv                                                                          # plain box on the side without the receiver (M7)
+    b.box((s * 1.02, .650, 8.715), (.34, .40, .040), LIGHT, .006, 1)
+    b.box((s * .92, .930, 8.715), (.08, .18, .035), PAINT, .004, 1)
+
+
+def motor_duct(b, zc):
+    """Cooling-air duct from the body side intake to the two motors of a bogie (M4: no daylight above the wheels)."""
+    for d in (1, -1):
+        z0, z1 = zc + d * .67, zc + d * 1.46
+        b.box((d * .17, .945, (z0 + z1) / 2), (.44, .175, abs(z1 - z0)), PAINT, .010, 1)
+        b.box((d * .17, .858, (z0 + z1) / 2), (.47, .012, abs(z1 - z0) + .03), PAINT, .003, 1)
+        for i in range(5):                                      # bellows down to the motor frame
+            b.cyl((d * .075, .845 - .027 * i, zc + d * .800), .112 if i % 2 else .096, .028, 'y', RUB, 20)
+
+
+GREYPIPE = 'mat_paint_aircon'
 
 
 def cradle(b, s, z0, z1, bars, y0=.22, x=.36):
@@ -706,11 +765,24 @@ DET = '細部は推定'
 CRADLE = 'シルエットのみ。左右位置は推定。先頭側台車の直後にあり ATS 車上子の吊り枠の可能性'
 
 
+def _ends(D, ends, src, conf):
+    for d in ends:
+        D(f"end_sill_{'F' if d > 0 else 'B'}", '連結面側の台枠と配管', '', src, conf, end_sill, d, note='下端の高さはシルエット。内部の構成は推定')
+
+
+def _ducts(D, src, conf):
+    for i, z in ((1, 6.9), (2, -6.9)):
+        D(f'motor_duct_{i}', '主電動機冷却風道 (推定)', '', src, conf, motor_duct, z, note='車輪の上に光が抜けない事 (M4) と車体側面の吸気口からの推定')
+
+
 def _cab_end(D, d, src_l, src_r, recv):
     for s, n, (src, conf) in ((1, 'L', src_l), (-1, 'R', src_r)):
         D(f'crew_step_{n}', '乗務員用ステップ', '', src, conf, crew_step, s, d * 8.86)
     s, src, conf = recv
     D(f"ats_receiver_{'L' if s > 0 else 'R'}", 'ATS-PT 車上子', 'ATS-PT', src, conf, ats_receiver, s, d, note='左右方向の位置は推定')
+    o = D('cab_piping_C', '運転台床下の配管・コック類', '', 'M6 (PT-cathcher), M7, M4', 'photo', cab_piping, s * d, note='配管がある事と概形は写真。経路と左右差は推定')
+    if d < 0:
+        o.data.transform(Matrix.Rotation(math.pi, 4, 'Y'))
     D(f"step_cylinder_{'L' if s > 0 else 'R'}", '銅色の円筒形機器 (用途未確認)', '', src, conf, door_cylinder, s, d * 8.86)
 
 
@@ -719,8 +791,10 @@ def kumoha(D):
     D('underframe_C', '床下横梁', '', 'M4', 'assumed', underframe, 1, note='梁の間隔と寸法は推定')
     D('floor_pipes_C', '床下配管・電線ダクト', '', '-', 'assumed', floor_pipes,
       [(-.30, .017, -5.10, 5.10, PAINT), (-.235, .014, -5.05, 5.05, PAINT), (.255, .012, -4.9, 3.3, 'mat_copper')], (.02, .20, -5.05, 5.05), note='経路は推定')
-    D('junction_box_R', UNK, '', 'M4', 'photo', plain_box, S, -5.20, -4.90, .59, .925, .90, .60, 1, 1, note=DET)
-    D('ats_pt_R', 'ATS-PT 装置箱', 'ATS-PT', 'M6 (形状), M4 (位置)', 'photo', ats_pt, S, -4.72, -4.07)
+    _ends(D, (-1,), 'M4 (K10)', 'photo')
+    _ducts(D, 'M4 (K10)', 'photo')
+    D('junction_box_R', UNK, '', 'M4', 'photo', plain_box, S, -5.20, -4.90, .46, .925, .56, .26, 1, 1, note='車体側面から離れた内寄り。' + DET)
+    D('ats_pt_R', 'ATS-PT 装置箱', 'ATS-PT', 'M6 (形状), M4 (位置)', 'photo', ats_pt, S, -4.72, -4.07, .235)
 
     def rhek(b):
         z0, z1, y0, y1, xf = -3.92, -3.46, .515, .915, 1.14
@@ -751,18 +825,16 @@ def kumoha(D):
             b.cyl((S * (xf - .11), .475, z + k * .024), .010, .085, 'x', ALU, 8)
     D('box_b_R', UNK, '', 'M4 (位置), M6 (形状)', 'photo', plain)
 
-    def tank_c(b):
-        x, y = S * .74, .842
-        reservoir(b, x, y, 3.50, 4.72, .155)
-        z = 4.06                                                # drain cock behind its guard plate
-        b.box((x - S * .03, .565, z), (.008, .165, .150), PAINT)
-        b.box((x + S * .012, .486, z), (.090, .008, .150), PAINT)
-        b.box((x - S * .03, .668, z), (.030, .060, .090), PAINT)
-        b.cyl((x + S * .010, .595, z + .015), .015, .130, 'y', CAST, 8)
-        b.cyl((x + S * .010, .600, z + .015), .024, .034, 'y', CAST, 6)
-        b.box((x + S * .034, .560, z + .015), (.012, .080, .016), CAST, .002, 1)
-        b.tube([(x + S * .010, .655, z + .015), (x + S * .010, .672, z + .015), (x, .690, z + .015)], .010, CAST, 8)
-    D('air_reservoir_R', '空気だめ', '', 'M6 (5618), M4 (範囲)', 'photo', tank_c, note='形が分かるのは 5618 (3次車) の写真のみ。径と奥行きは推定')
+    def box_c(b):                                              # M4 (K10): solid down to y about 0.46 with a pale inscription
+        z0, z1, y0, y1, xf = 3.42, 4.73, .46, .950, 1.04
+        cabinet(b, S, xf, .40, y0, y1, z0, z1, cables=((3.7, .70), (4.4, .70)))
+        zm = 4.06
+        for a, c in ((z0 + .008, zm - .006), (zm + .006, z1 - .008)):
+            door(b, S, xf, y0 + .010, y1 - .080, a, c, (a + .11, c - .11), (a + .11, c - .11), .50, strap=.09)
+        for z, w in ((4.13, .075), (4.235, .085)):             # the inscription itself cannot be read
+            plate(b, S, xf + .017, .775, z, w, .034, 'mat_paint_aircon')
+        b.box((S * (xf - .28), y0 - .030, 3.80), (.22, .060, .50), PAINT, .006, 1)
+    D('box_c_R', UNK, '', 'M4 (K10)', 'photo', box_c, note='空気だめに見える 5618 (3両編成) の写真ではなく、同じ4両編成の K10 に合わせた。表記は判読不能。' + DET)
 
     def coupling(b):                                            # signal cable joint between bogie bracket and ATS-PT cabinet
         x = S * 1.045
@@ -773,23 +845,30 @@ def kumoha(D):
         b.cyl((x, .960, -5.045), .023, .018, 'z', ALU, 6)
         b.cyl((S * 1.082, .907, -4.732), .018, .018, 'z', CAST, 8)
     D('cable_joint_R', '車上信号ケーブルの中継部 (推定)', '', 'M6 (PT-code)', 'photo', coupling)
-    D('cradle_R', '吊り枠 (用途未確認)', '', 'M4', 'photo', cradle, S, 4.34, 4.79, (.335,), note=CRADLE)
+    D('cradle_R', '吊り枠 (用途未確認)', '', 'M4', 'photo', cradle, S, 4.43, 4.88, (.335,), note=CRADLE)
     D('ats_conduit_R', 'ATS-PT 配線管', 'ATS-PT', 'M6, M4, M1 (K1)', 'photo', conduit, S, -4.86, 3.90)
 
     k20 = 'I1 (K20 本人の山側)'
     D('box_d_L', UNK, '', k20, 'photo', plain_box, M, 3.68, 4.50, .33, .945, 1.06, .28, 1, 2, material=GRID, cables=2, note=DET)
 
+    def strips(b):                                              # two pale upright parts ahead of box d
+        for z, w in ((4.62, .060), (4.86, .055)):
+            b.box((M * 1.05, .690, z), (.018, .36, w), LIGHT, .003, 1)
+            b.box((M * 1.02, .955, z), (.045, .17, .035), PAINT, .003, 1)
+    D('strips_L', '縦長の明るい部材 (用途未確認)', '', k20, 'photo', strips, note='2本見える事だけが写真。寸法は推定')
+
     def mesh_box(b):
         z0, z1, y0, y1, xf = 1.50, 3.09, .31, .945, 1.06
         cabinet(b, M, xf - .03, .28, y0, y1, z0, z1, cables=((1.8, .80), (2.2, .80), (2.8, .80)))
         zs = 2.56                                              # mesh toward the middle door, plain panel toward the cab
-        frame(b, M, xf - .004, y0, y1 - .02, z0, zs, [(y0 + .05, y1 - .10, z0 + .05, zs - .05)], PAINT)
+        DG = 'mat_paint_darkgrey'                              # about half as bright as the boxes beside it
+        frame(b, M, xf - .004, y0, y1 - .02, z0, zs, [(y0 + .05, y1 - .10, z0 + .05, zs - .05)], DG)
         b.box((M * (xf - .027), (y0 + y1) / 2 - .02, (z0 + zs) / 2), (.010, y1 - y0 - .10, zs - z0 - .06), DARK)
-        lattice(b, M, xf - .006, y0 + .05, y1 - .10, z0 + .05, zs - .05, 20, 44, PAINT)
+        lattice(b, M, xf - .006, y0 + .05, y1 - .10, z0 + .05, zs - .05, 20, 44, DG)
         for i in range(1, 6):
-            b.box((M * (xf + .002), (y0 + y1) / 2 - .025, z0 + .05 + (zs - z0 - .10) * i / 6), (.010, y1 - y0 - .15, .014), PAINT)
-        x = door(b, M, xf - .030, y0 + .006, y1 - .16, zs + .008, z1 - .006, (zs + .10, z1 - .10), (zs + .10, z1 - .10), .55, t=.022, strap=.10)
-        b.box((M * (xf - .015), y1 - .080, (zs + z1) / 2), (.028, .105, z1 - zs - .016), PAINT, .003, 1)
+            b.box((M * (xf + .002), (y0 + y1) / 2 - .025, z0 + .05 + (zs - z0 - .10) * i / 6), (.010, y1 - y0 - .15, .014), DG)
+        x = door(b, M, xf - .030, y0 + .006, y1 - .16, zs + .008, z1 - .006, (zs + .10, z1 - .10), (zs + .10, z1 - .10), .55, material=DG, t=.022, strap=.10)
+        b.box((M * (xf - .015), y1 - .080, (zs + z1) / 2), (.028, .105, z1 - zs - .016), DG, .003, 1)
         plate(b, M, xf, y1 - .080, (zs + z1) / 2 + .08, .17, .055)
     D('mesh_box_L', '通風網付き機器箱 (名称未確認)', '', k20, 'photo', mesh_box, note='網の目の寸法は推定')
     D('box_e_L', UNK, '', k20, 'photo', plain_box, M, -.94, 1.15, .315, .945, 1.06, .28, 4, 2, material=GRID, tag=False, cables=3, note='扉の枚数は不鮮明。' + DET)
@@ -805,6 +884,8 @@ def moha(D):
     D('underframe_C', '床下横梁', '', 'M4', 'assumed', underframe, 1, note='梁の間隔と寸法は推定')
     D('floor_pipes_C', '床下配管・電線ダクト', '', '-', 'assumed', floor_pipes,
       [(.17, .019, -5.10, 5.10, PAINT), (.105, .015, -5.05, 5.05, PAINT), (-.20, .012, -4.4, 4.6, 'mat_copper')], (-.05, .16, -5.05, 5.05), note='経路は推定')
+    _ends(D, (1, -1), 'クモハの M4 からの類推', 'assumed')
+    _ducts(D, 'クモハの M4 からの類推 (同じ C-DT56)', 'assumed')
     D(f'converter_{R}', '補助電源装置 (DC-DCコンバータ)', 'C-SC25', row, 'photo', converter, s)
     D(f'louvre_box_{R}', 'ルーバー付き機器箱 (名称未確認)', '', row, 'photo', louvre_box, s)
     D(f'compressor_box_{R}', 'コンプ制御装置 (空気圧縮機の制御箱)', '', row, 'photo', control_box, s, dz=.21)
@@ -833,6 +914,7 @@ def saha(D):
     D('underframe_C', '床下横梁', '', 'M4', 'assumed', underframe, 1, note='梁の間隔と寸法は推定')
     D('floor_pipes_C', '床下配管', '', '-', 'assumed', floor_pipes,
       [(.12, .019, -5.10, 5.10, PAINT), (.05, .015, -5.05, 5.05, PAINT), (-.03, .015, -5.0, 5.0, CAST)], note='経路は推定')
+    _ends(D, (1, -1), 'クモハの M4 からの類推', 'assumed')
     D('brake_box_R', '機器箱 (ブレーキ制御装置と推定)', '', 'M1 (K1, 10cars), I1 (k17)', 'photo', plain_box, -1, -.45, .45, .32, .945, 1.07, .55, 2, 2, note=DET)
 
     def tanks(b):
@@ -860,6 +942,7 @@ def kuha(D):
     D('underframe_C', '床下横梁', '', 'M5', 'assumed', underframe, 1, note='梁の間隔と寸法は推定')
     D('floor_pipes_C', '床下配管', '', '-', 'assumed', floor_pipes,
       [(-.16, .019, -5.10, 5.10, PAINT), (-.09, .015, -5.05, 5.05, PAINT), (.02, .012, -5.0, 3.0, 'mat_copper')], note='経路は推定')
+    _ends(D, (1,), 'M5 (別のクハ)', 'photo')
     D('cradle_R', '吊り枠 (用途未確認)', '', sil, 'photo', cradle, S, -5.34, -4.87, (.64,), .21, note=CRADLE)
 
     def box_a(b):                                              # body hung low on tall end brackets, sky visible above it

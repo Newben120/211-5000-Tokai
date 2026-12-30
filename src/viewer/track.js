@@ -8,6 +8,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 // Plain ballasted track, separate from the vehicle. Rail top is y = 0 and the gauge is measured between the rail heads.
 
 const GAUGE = 1.067;
+const RAIL_STEP = 3;
 const HEAD = 0.065; // 50 kg/m rail
 const RAIL_HEIGHT = 0.153;
 const PITCH = 0.6; // sleeper spacing
@@ -195,7 +196,8 @@ function railGeometry() {
     [0.0635, -0.141], [0.0635, -RAIL_HEIGHT], [-0.0635, -RAIL_HEIGHT], [-0.0635, -0.141], [-0.0085, -0.122],
     [-0.0075, -0.075], [-0.0085, -0.046], [-h, -0.034], [-h, -0.009], [-h + 0.003, -0.002], [-0.024, 0],
   ];
-  return { head: flat(extrude(top)), body: flat(extrude(rest)) };
+  // Short pieces: the 3 mm wide faces shine through the cars as a dotted line when they run the whole length.
+  return { head: flat(extrude(top, { zStep: RAIL_STEP })), body: flat(extrude(rest, { zStep: RAIL_STEP })) };
 }
 
 function sleeperGeometry() {

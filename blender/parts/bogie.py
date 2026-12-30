@@ -290,7 +290,7 @@ def side_frame(b):
         b.box((FACE + .026, .661, s * za), (.034, .036, .030), BOLT, .003, 1)
     # riveted type plate on the outer half
     zc = .798 + (WB - 2.1) / 2
-    b.box((FACE + .002, .681, zc), (.004, .050, .126), 'mat_copper', .001, 1)
+    b.box((FACE + .002, .681, zc), (.004, .050, .126), 'mat_plate_tan', .001, 1)
     for k in range(3):
         b.box((FACE + .0045, .695 - .013 * k, zc + (.012 if k else 0)), (.0014, .0045, .100 - .024 * bool(k)), CAST)
 
@@ -579,7 +579,7 @@ def tread_brake(b, kind):
 def guard(b):
     """Rail guard on the end of the frame next to the cab (PT-cathcher, 5044)."""
     ze = WB / 2 + .432
-    b.box((FACE + .002, .690, WB / 2 + .150), (.004, .036, .118), 'mat_copper', .001, 1)      # maker's plate, PT-cathcher
+    b.box((FACE + .002, .690, WB / 2 + .150), (.004, .036, .118), 'mat_plate_tan', .001, 1)      # maker's plate, PT-cathcher
     b.box((.800, .670, ze - .018), (.150, .115, .050), PAINT, .004, 1)
     b.box((.800, .505, ze + .016), (.150, .470, .012), PAINT, .003, 1)
     b.box((.872, .505, ze + .053), (.012, .470, .080), PAINT, .003, 1)

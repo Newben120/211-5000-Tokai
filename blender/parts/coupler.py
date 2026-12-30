@@ -21,8 +21,9 @@ from bogie import plate, revolve, merge, rpoly, rect, circle, arc, spline, bolt,
 FACE_Z = 10.0
 HEIGHT = 0.88                 # provisional
 PIVOT = 1.05                  # face to pivot pin, assumed
-PAINT, HEAD, CAST, RUB, BOLT = 'mat_paint_bogie', 'mat_steel_wheel', 'mat_steel_cast', 'mat_rubber', 'mat_stainless_dull'
+PAINT, HEAD, CAST, RUB, BOLT = 'mat_paint_bogie', 'mat_coupler_worn', 'mat_steel_cast', 'mat_rubber', 'mat_stainless_dull'
 DUSTY = 'mat_rubber_grey'
+K = .90                       # head and electric coupler were drawn 10 % too large (M3, M1)
 
 
 def _pivot(name, parent, z, facing):
@@ -46,6 +47,14 @@ def head_front():
     plate(b, rpoly(face), 'z', -.030, 0, HEAD, holes, .004)
     hull = [(-.172, -.146, .02), (-.104, -.184, .02), (.060, -.184, .02), (.056, -.090, .02), (.140, -.086, .02), (.172, -.056, .02), (.172, .146, .02), (.096, .177, .02), (-.096, .177, .02), (-.172, .146, .02)]
     plate(b, rpoly(hull), 'z', -.300, -.030, PAINT, [pocket], .008)
+    # rust shows along the upper rim only; the rest is worn to a grey brown (M3)
+    mi = b._mi('mat_coupler_rust')
+    for y in (.118,):
+        bmesh.ops.bisect_plane(b.bm, geom=[*b.bm.verts, *b.bm.edges, *b.bm.faces], dist=1e-5, plane_co=(0, y, 0), plane_no=(0, 1, 0))
+    for f in b.bm.faces:
+        c = f.calc_center_median()
+        if c.y > .118 and c.z > -.031:
+            f.material_index = mi
     b.box((-.063, .012, -.262), (.150, .190, .020), CAST)                                   # pocket floor
     for x in (.098, -.098):
         b.cyl((x, .137, -.026), .0245, .006, 'z', 'mat_mesh_dark', 16)
@@ -73,7 +82,7 @@ def head_front():
         revolve(b, [(.0275, -.002), (.0275, .004), (.0235, .006), (.019, .006), (.018, .002), (.0145, .002), (.013, .005), (.0105, .005), (.010, -.012), (0, -.012)], (x, y, 0), 'z', BOLT, 18)
     b.box((-.100, -.125, .004), (.130, .070, .010), HEAD, .004, 1)                            # lower wear block, right in F-9
     # side gear: lock lever housing on the cone side, release cylinder on the other
-    b.box((.205, -.030, -.060), (.044, .170, .080), PAINT, .008, 1)
+    b.box((.205, -.030, -.060), (.044, .170, .080), HEAD, .008, 1)
     b.box((.200, .010, -.150), (.050, .100, .110), PAINT, .010, 1)
     b.box((-.192, .015, -.052), (.018, .230, .034), BOLT, .004, 1)
     b.cyl((-.196, -.030, -.082), .026, .030, 'x', PAINT, 12)
@@ -83,6 +92,7 @@ def head_front():
             b.cyl((x * 1.02, y, -.105), .015, .020, 'x', BOLT, 6)
     # lug under the head from which the electric coupler hangs
     b.box((0, -.196, -.085), (.300, .024, .130), PAINT, .006, 1)
+    b.bm.transform(Matrix.Diagonal((K, K, .95, 1)))
     return b
 
 
@@ -93,13 +103,13 @@ def electric():
     for s in (1, -1):
         # side plate with inspection window; its front edge carries a forward-facing flange
         P = rpoly([(q[0], yc + q[1], *q[2:]) for q in ((-.155, -.124, .006), (-.030, -.124, .006), (-.026, -.050, .01), (-.008, -.036, .008), (-.008, .066, .01), (-.062, .100, .01), (-.212, .100, .01), (-.180, -.020, .01))])
-        plate(b, P, 'x', *sorted((s * .190, s * .204)), PAINT, [rect(-.110, yc - .003, .056, .046, .008)], .003)
+        plate(b, P, 'x', *sorted((s * .190, s * .204)), HEAD, [rect(-.110, yc - .003, .056, .046, .008)], .003)
         b.box((s * .188, yc - .003, -.110), (.006, .066, .076), 'mat_mesh_dark')
         ax = 'x' if s > 0 else '-x'
         for z, y in ((-.140, yc - .066), (-.084, yc - .066), (-.124, yc - .096), (-.066, yc - .096)):
             bolt(b, (s * .204, y, z), ax, .008, .007, False)
-        b.box((s * .220, yc + .022, -.013), (.048, .078, .010), PAINT, .002, 1)
-        b.box((s * .218, yc - .094, -.040), (.044, .054, .024), PAINT, .004, 1)
+        b.box((s * .220, yc + .022, -.013), (.048, .078, .010), HEAD, .002, 1)
+        b.box((s * .218, yc - .094, -.040), (.044, .054, .024), HEAD, .004, 1)
         # spring and hanging bolt to the lug above
         b.box((s * .170, yc + .112, -.085), (.080, .018, .110), PAINT, .004, 1)
         for z in (-.112, -.058):
@@ -129,6 +139,7 @@ def electric():
     # frame that ties the box to the shank
     for s in (1, -1):
         plate(b, _strap((-.085, yc + .125), (-.300, yc + .235), .018), 'x', *sorted((s * .118, s * .130)), PAINT, (), .002)
+    b.bm.transform(Matrix.Diagonal((K, K, .95, 1)))
     return b
 
 
@@ -201,12 +212,6 @@ def jumpers(L):
             b.cyl((s * x, base - .012, -.250), r * 1.55, .070, 'y', CAST, 12)
             b.cyl((s * x, base - .052, -.250), r * 1.25, .022, 'y', BOLT, 8)
             b.tube(spline([(s * x, base - .060, -.250), (s * x, base - .170, -.246), (s * x, base - .330, -.226), (s * x, y + .170, -.196), (s * x, y + .070, -.135), (s * x, y + .017, -.068), (s * x, y + .002, -.020)], 3) + [(s * x, y, -.008), (s * x, y, 0)], r, DUSTY, 8, cap=False)
-    # loop that stays under this car, from the carrier back to the underframe
-    for x, low, r in ((.24, .300, .021), (-.24, .345, .021)):
-        y = low - HEIGHT
-        b.cyl((x, base - .012, -.300), r * 1.5, .070, 'y', CAST, 12)
-        b.tube(spline([(x, base - .040, -.300), (x, base - .200, -.306), (x, y + .150, -.330), (x, y + .035, -.385), (x, y, -.455), (x, y + .045, -.530), (x, y + .180, -.590), (x, base - .160, -.612), (x, base + .050, -.615)], 4), r, DUSTY, 8)
-        b.cyl((x, base + .040, -.615), r * 1.5, .040, 'y', CAST, 12)
     b.bm.transform(Matrix.Translation((0, 0, L)))
     return b
 

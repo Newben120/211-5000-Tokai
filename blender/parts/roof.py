@@ -42,12 +42,12 @@ VENTS = {
 
 AIRCON = 'mat_paint_aircon'
 DARK = 'mat_mesh_dark'
-GREY = 'mat_paint_underfloor'
-FRAME = 'mat_paint_underfloor'
+GREY = 'mat_paint_roofgear'                                 # dark warm grey on K20 and K1 (M3, M1)
+FRAME = 'mat_paint_roofgear'
 CAST = 'mat_steel_cast'
 RUST = 'mat_steel_wheel'
 STEEL = 'mat_stainless_dull'
-WHITE = 'mat_porcelain'
+WHITE = 'mat_insulator'
 
 
 def roof_y(x):
@@ -386,7 +386,7 @@ def set_pantograph(node, t):
 def make_post(b):
     """Support insulator, origin on the roof at x = +-0.58. Steel pedestal, porcelain, cap bolt [M4][K5]."""
     b.lathe([(0, 0.0), (0.082, 0.0), (0.082, 0.010), (0.066, 0.016), (0.052, 0.060), (0.046, 0.120), (0.052, 0.140),
-             (0.052, 0.156), (0, 0.156)], (0, 0, 0), 'y', 'mat_paint_bogie', seg=20)
+             (0.052, 0.156), (0, 0.156)], (0, 0, 0), 'y', GREY, seg=20)
     b.lathe([(0.030, 0.154), (0.044, 0.157), (0.062, 0.166), (0.064, 0.172), (0.060, 0.177), (0.043, 0.184), (0.042, 0.192),
              (0.060, 0.202), (0.063, 0.208), (0.059, 0.213), (0.042, 0.221), (0.041, 0.229), (0.055, 0.239), (0.058, 0.246),
              (0.053, 0.253), (0.036, 0.262), (0.028, 0.264)], (0, 0, 0), 'y', WHITE, seg=24)
@@ -442,12 +442,12 @@ def make_panto_base(b):
     zc0, zc1 = 0.365, 0.785
     x0, x1 = -0.265, -0.125
     cover = [(zc0, 3.826), (zc1, 3.826), (zc1, 3.972), (zc1 - 0.018, 3.980), (zc0 + 0.02, 3.936), (zc0, 3.920)]
-    b.prism(cover, 'x', x0, x1, 'mat_paint_skirt', bevel=0.005)
+    b.prism(cover, 'x', x0, x1, GREY, bevel=0.005)
     b.box((-0.195, 3.900, zc1 + 0.006), (0.150, 0.158, 0.014), CAST, bevel=0.004, seg=1)      # dark end plate
     for x in (-0.250, -0.140):
         for y in (3.842, 3.955):
             bolt(b, (x, y, zc1 + 0.013), 0.007, 0.006, 'z')
-    b.cyl((-0.195, 3.878, 0.270), 0.036, 0.22, 'z', 'mat_paint_skirt', seg=28, bevel=0.004)
+    b.cyl((-0.195, 3.878, 0.270), 0.036, 0.22, 'z', GREY, seg=28, bevel=0.004)
     for z in (0.170, 0.352):
         b.cyl((-0.195, 3.878, z), 0.041, 0.018, 'z', CAST, seg=28)
     b.rod((-0.195, 3.880, 0.17), (-0.195, 3.882, 0.050), 0.013, STEEL, seg=16)
@@ -509,15 +509,15 @@ def make_panto_lower(b):
     b.cyl((0, 0, 0), 0.056, 0.150, 'x', CAST, seg=28, bevel=0.004)
     for x in (-0.052, 0.052):
         b.cyl((x, 0, 0), 0.062, 0.022, 'x', CAST, seg=28, bevel=0.003)
-    b.lathe([(0.0, 0.030), (0.032, 0.030), (0.0305, 0.20), (0.0255, L - 0.10), (0.0255, L - 0.045), (0, L - 0.045)], (0, 0, 0), 'z', CAST, seg=20)
+    b.lathe([(0.0, 0.030), (0.0275, 0.030), (0.0265, 0.20), (0.0210, L - 0.10), (0.0210, L - 0.045), (0, L - 0.045)], (0, 0, 0), 'z', CAST, seg=20)
     b.lathe([(0.040, 0.045), (0.040, 0.085), (0.031, 0.110)], (0, 0, 0), 'z', CAST, seg=20)
     # fork head at the knee
     b.box((0, 0, L - 0.045), (0.074, 0.054, 0.085), CAST, bevel=0.010)
     b.cyl((0, 0, L), 0.036, 0.058, 'x', CAST, seg=24)
     b.cyl((0, 0, L), 0.015, 0.205, 'x', STEEL, seg=16)
     for z in (0.075, L - 0.12):                                                               # cable clips, ASSUMED
-        b.cyl((0, 0, z), 0.0425 if z < 0.5 else 0.029, 0.016, 'z', STEEL, seg=20)
-    b.tube([(0.0, 0.0340, 0.080), (0.0, 0.0365, 0.14), (0.0, 0.0350, 0.30), (0.0, 0.031, L - 0.125)], 0.0055, 'mat_rubber', seg=6)
+        b.cyl((0, 0, z), 0.0425 if z < 0.5 else 0.0245, 0.016, 'z', STEEL, seg=20)
+    b.tube([(0.0, 0.0340, 0.080), (0.0, 0.0330, 0.14), (0.0, 0.0315, 0.30), (0.0, 0.0262, L - 0.125)], 0.0055, 'mat_rubber', seg=6)
 
 
 def make_panto_upper(b):
@@ -544,17 +544,19 @@ def make_panto_upper(b):
     # head bearing
     b.cyl((0, 0, -L), 0.030, 0.110, 'x', CAST, seg=24, bevel=0.003)
     b.box((0, 0, -L + 0.045), (0.056, 0.052, 0.070), CAST, bevel=0.008)
-    # balance rod on the +x side, slightly below the arm [F9][M4]. Fixed to the arm here: its small
-    # rotation relative to the arm is not modelled.
-    b.tube([(0.066, -0.052, -0.060), (0.066, -0.060, -0.130), (0.066, -0.036, -0.90), (0.066, -0.028, -L + 0.060), (0.066, -0.012, -L + 0.012)], 0.0085, RUST, seg=8, bend=0.03)
-    b.box((0.062, -0.034, -0.058), (0.014, 0.050, 0.030), CAST, bevel=0.003, seg=1)
-    b.cyl((0.064, -0.012, -L + 0.004), 0.016, 0.020, 'x', CAST, seg=16)
+    # two thin rods under the arm from the knee to about its middle [M4 K10]. Fixed to the arm here:
+    # their small movement relative to the arm is not modelled.
+    ze = -0.47 * L
+    for x in (-0.030, 0.030):
+        b.tube([(x, -0.036, -0.050), (x, -0.040, -0.100), (x, 0.004, ze)], 0.0050, RUST, seg=8, bend=0.02)
+        b.cyl((x, 0.004, ze), 0.0085, 0.012, 'x', STEEL, seg=12)
+    b.box((0, 0.012, ze), (0.052, 0.034, 0.030), CAST, bevel=0.003, seg=1)
 
 
 def make_panto_rod(b):
     """Control rod along local +z from its base bearing."""
     L = ARM['rod']
-    b.rod((0, 0, 0.040), (0, 0, L - 0.040), 0.0095, RUST, seg=12)
+    b.rod((0, 0, 0.040), (0, 0, L - 0.040), 0.0068, RUST, seg=12)
     for z in (0.0, L):
         b.cyl((0, 0, z), 0.0165, 0.018, 'x', CAST, seg=20)
         s = 1 if z == 0 else -1
