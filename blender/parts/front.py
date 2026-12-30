@@ -93,9 +93,11 @@ def build_windows(cx):
     # destination sign glass and frame; the sign surface itself is a separate display node
     w, h = FRONT['display']['size']
     yc = FRONT['display']['yCentre']
-    for m, bm in sheet(rrect(0, yc, w, h, .05), -.010, mats=('mat_glass_display',)).items():
+    for m, bm in sheet(rrect(0, yc, w, h, FRONT['display']['radius']), -.010, mats=('mat_glass_display',)).items():
         g.add(bm, m)
-    loop_strip(t, [on(rrect(0, yc, w + .02, h + .02, .06), .001), on(rrect(0, yc, w + .016, h + .016, .058), .004), on(rrect(0, yc, w - .016, h - .016, .045), .003), on(rrect(0, yc, w - .016, h - .016, .045), -.05)], 'mat_rubber')
+    rad, rim = FRONT['display']['radius'], FRONT['display']['rim']      # only a thin dark edge shows on the real window (S6)
+    ring = lambda o: rrect(0, yc, w + 2 * o, h + 2 * o, rad + o)
+    loop_strip(t, [on(ring(.001), -.002), on(ring(.0005), .0015), on(ring(-rim + .001), .001), on(ring(-rim), -.0005), on(ring(-rim), -.05)], 'mat_rubber')
     # wipers: arm, blade and pivot (M3)
     for px, py, ex, ey, bl in ((.875, 2.33, .575, 2.68, .42), (-.90, 2.05, -.545, 2.36, .42)):
         z = lambda x, y, o: zface(x, y) + o
@@ -433,12 +435,12 @@ def build_displays(cx):
     b, g = Build(), Build()
     for s, z, w, h in body.display_slots(cx.car):
         x, r = s * (HALF - .024), -s
-        y = 3.165
+        y = body.SIGN_Y
         o = display_plane(cx, f"display_side_{'L' if s * cx.s > 0 else 'R'}", [(x, y - h / 2, z - r * w / 2), (x, y - h / 2, z + r * w / 2), (x, y + h / 2, z + r * w / 2), (x, y + h / 2, z - r * w / 2)])
         o['display'] = cx.car['sideDisplay']
-        rad = h * .42 if h < .2 else .06
-        body.ring_frame(b, s, z, y, w, h, rad, .014, .005, 'mat_stainless_body', .002)
-        body.ring_frame(b, s, z, y, w - .004, h - .004, rad, .001, -.004, 'mat_rubber', .008)
+        rad = body.SIDE['display']['radius']            # a plain opening with a thin dark edge, no raised frame (S4, I1)
+        body.ring_frame(b, s, z, y, w, h, rad, .003, .0012, 'mat_stainless_body', .001)
+        body.ring_frame(b, s, z, y, w - .002, h - .002, rad, .001, -.003, 'mat_rubber', .003)
         g.prism(rrect(z, y, w, h, rad), 'x', *sorted((s * (HALF - .010), s * (HALF - .014))), 'mat_glass_display')
     if cx.car['cab']:
         w, h = FRONT['display']['size']

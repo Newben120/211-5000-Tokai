@@ -158,6 +158,7 @@ def windows(car):
 
 TOILET_SIDE = 1     # position 3 in cab-forward axes; see KNOWN_ISSUES
 CREW_Z = DOORS[-1] + SIDE['crewDoor']['offsetFromDoor']
+SIGN_Y = SIDE['display']['yCentre']               # signs, intake grilles and the upper band share one centre line
 
 
 def display_slots(car):
@@ -249,14 +250,14 @@ def cutters_for(car, lining=False):
             cs.append(side_prism(side, rrect(CREW_Z, 2.07, 0.60, 1.86, 0.03)))
     if not lining:
         for side, z, w, h in display_slots(car):
-            cs.append(side_prism(side, rrect(z, 3.165, w, h, h * .42 if h < .2 else .06)))
+            cs.append(side_prism(side, rrect(z, SIGN_Y, w, h, SIDE['display']['radius'])))
         for side, z in intakes(car):
-            cs.append(side_prism(side, rrect(z, 3.165, SIDE['speakerGrille']['width'], SIDE['speakerGrille']['height'], .008)))
+            cs.append(side_prism(side, rrect(z, SIGN_Y, SIDE['speakerGrille']['width'], SIDE['speakerGrille']['height'], .008)))
     if car['cab']:
         if not lining:
             for s in (1, -1):
                 cs.append(prism_bm(front_window(s), 'z', 9.5, 10.1))
-            cs.append(prism_bm(rrect(0, FRONT['display']['yCentre'], *FRONT['display']['size'], .05), 'z', 9.5, 10.1))
+            cs.append(prism_bm(rrect(0, FRONT['display']['yCentre'], *FRONT['display']['size'], FRONT['display']['radius']), 'z', 9.5, 10.1))
             cs.append(prism_bm([(-.46, .9), (.46, .9), (.46, 3.17), (-.46, 3.17)], 'z', 9.5, 10.1))
             for s in (1, -1):
                 lc = FRONT['lampCase']
@@ -287,7 +288,7 @@ class Ctx:
 
 # ---- shell --------------------------------------------------------------------------------
 def upper_band_gaps(car):
-    g = [(s, z - w / 2 - .035, z + w / 2 + .035) for s, z, w, _ in display_slots(car)]
+    g = [(s, z - w / 2 - SIDE['display']['gapToBand'], z + w / 2 + SIDE['display']['gapToBand']) for s, z, w, _ in display_slots(car)]
     return g + [(s, z - .2, z + .2) for s, z in intakes(car)]
 
 
@@ -412,7 +413,13 @@ def build_sides(cx):
     for side in (1, -1):
         g0, g1 = REAR_Z + .012, (CAB_Z - .30 if cab else MID_Z - .012)
         tr.prism([(side * (HALF - .01), 3.278), (side * (HALF + .008), 3.284), (side * (HALF + .008), 3.302), (side * (HALF + .003), 3.302), (side * (HALF - .01), 3.292)], 'z', g0, g1, 'mat_stainless_dull')
-        tr.box((side * (HALF + .002), 3.068, (REAR_Z + end) / 2), (.006, .008, end - REAR_Z - .1), 'mat_stainless_body')
+        tr.box((side * (HALF + .002), 3.012, (REAR_Z + end) / 2), (.006, .008, end - REAR_Z - .1), 'mat_stainless_body')
+        ub, bead, z = SIDE['bandUpper']['orange'], SIDE['bandUpper']['bead'], REAR_Z + .06
+        for a, c in sorted((a, c) for s, a, c in upper_band_gaps(car) if s == side) + [(end - .06, 99)]:   # beads edging the band
+            for y in (ub[0] - bead['height'] / 2, ub[1] + bead['height'] / 2):
+                if a - z > .05:
+                    strip(tr, side, y, z, a, bead['height'], bead['depth'], 'mat_stainless_body')
+            z = c
         breaks = [(d - .715, d + .715) for d in DOORS] + ([(CREW_Z - .36, 99)] if cab else [])
         spans, z = [], REAR_Z + .05
         for a, c in sorted(breaks):
@@ -453,9 +460,9 @@ def build_sides(cx):
             tr.prism(leaf_section(Y0 + .003, yb - .024, -.003, .005, side), 'z', d - .705, d + .705, 'mat_stainless_body')
     for side, z in intakes(car):
         w, h = SIDE['speakerGrille']['width'], SIDE['speakerGrille']['height']
-        ring_frame(tr, side, z, 3.165, w, h, .008, .015, .004, 'mat_stainless_dull')
-        tr.box((side * (HALF - .055), 3.165, z), (.01, h, w), 'mat_mesh_dark')
-        tr.louvre((side * (HALF - .008), 3.165, z), w, h, 7, 'x' if side > 0 else '-x', 'mat_stainless_dull', .022)
+        ring_frame(tr, side, z, SIGN_Y, w, h, .008, .015, .004, 'mat_stainless_dull')
+        tr.box((side * (HALF - .055), SIGN_Y, z), (.01, h, w), 'mat_mesh_dark')
+        tr.louvre((side * (HALF - .008), SIGN_Y, z), w, h, 7, 'x' if side > 0 else '-x', 'mat_stainless_dull', .022)
     cx.out(fr, 'window_frames')
     cx.out(gl, 'window_glass')
     cx.out(tr, 'side_trim')

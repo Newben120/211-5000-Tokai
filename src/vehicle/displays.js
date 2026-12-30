@@ -1,5 +1,5 @@
 import { CanvasTexture, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial, SRGBColorSpace } from 'three';
-import { LED_KANJI, LED_LATIN, LED_SMALL, LED_WORDS, STROKES, STROKE_WIDTH } from './glyphs.js';
+import { GLYPHS, LATIN, LATIN_STROKE, LED_KANJI, LED_LATIN, LED_SMALL, LED_WORDS } from './glyphs.js';
 
 // Destination signs drawn on canvas textures. One texture is kept per sign type and shared by every
 // sign of that type, so the whole set always shows the same thing.
@@ -16,29 +16,58 @@ function defaultCreateCanvas(width, height) {
 }
 
 const paths = new Map();
-function kanji(ctx, char, cx, cy, size, color, oblique) {
-  const d = STROKES[char];
-  if (!d) return;
-  if (!paths.has(char)) paths.set(char, new Path2D(d));
+const path = (d) => paths.get(d) ?? paths.set(d, new Path2D(d)).get(d);
+
+/** Fill a kanji so that its ink exactly covers the box [x0, y0, x1, y1] in pixels. */
+function kanji(ctx, char, [x0, y0, x1, y1], color) {
+  const glyph = GLYPHS[char];
+  if (!glyph) throw new RangeError(`glyphs.js has no outline for ${char}`);
+  const [bx0, by0, bx1, by1] = glyph.box;
   ctx.save();
-  ctx.translate(cx, cy);
-  if (oblique) ctx.transform(1, 0, -0.2, 1, 0, 0);
-  ctx.scale(size / 100, size / 100);
-  ctx.translate(-50, -50);
-  ctx.lineWidth = oblique ? STROKE_WIDTH * 1.12 : STROKE_WIDTH;
-  ctx.lineJoin = 'miter';
-  ctx.lineCap = 'butt';
-  ctx.strokeStyle = color;
-  ctx.stroke(paths.get(char));
+  ctx.translate(x0, y0);
+  ctx.scale((x1 - x0) / (bx1 - bx0), (y1 - y0) / (by1 - by0));
+  ctx.translate(-bx0, -by0);
+  ctx.fillStyle = color;
+  for (const d of glyph.paths) ctx.fill(path(d), 'evenodd');
   ctx.restore();
 }
 
-function latin(ctx, text, cx, cy, size, color) {
+/** Kanji of a destination: equal cells centred on the given positions. */
+function cells(ctx, text, centres, y, width, height, color) {
+  [...text].forEach((c, i) => {
+    const [ew, eh] = GLYPHS[c]?.em ?? [1, 1];
+    kanji(ctx, c, [centres[i] - (width * ew) / 2, y - (height * eh) / 2, centres[i] + (width * ew) / 2, y + (height * eh) / 2], color);
+  });
+}
+
+/** Romaji centred on x, with its baseline on y. stretch: horizontal scale of the letters. tracking: extra space between them. */
+function latin(ctx, text, x, y, { capHeight, stretch, tracking }, color) {
+  const gap = (i) => tracking + (text[i - 1] === 'T' ? -8 : 0);
+  let end = 0;
+  const pens = [...text].map((c, i) => {
+    const l = LATIN[c];
+    if (!l) throw new RangeError(`glyphs.js has no letter ${c}`);
+    const pen = i ? end + l.left + gap(i) : 0;
+    end = pen + l.width + (i < text.length - 1 ? l.right : 0);
+    return pen;
+  });
+  ctx.save();
+  ctx.translate(x, y - capHeight);
+  ctx.scale((capHeight / 100) * stretch, capHeight / 100);
+  ctx.translate(-end / 2, 0);
   ctx.fillStyle = color;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.font = `500 ${size}px Frutiger, "Segoe UI", "Noto Sans", Roboto, "Helvetica Neue", Arial, sans-serif`;
-  ctx.fillText(text, cx, cy);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = LATIN_STROKE;
+  ctx.lineCap = 'butt';
+  ctx.lineJoin = 'round';
+  [...text].forEach((c, i) => {
+    ctx.save();
+    ctx.translate(pens[i], 0);
+    if (LATIN[c].fill) ctx.fill(path(LATIN[c].fill));
+    else ctx.stroke(path(LATIN[c].stroke));
+    ctx.restore();
+  });
+  ctx.restore();
 }
 
 /** Common part of both sign kinds: textures and a backlit material. */
@@ -88,9 +117,10 @@ class Sign {
 /** Roll sign: a film of frames that scrolls vertically and may rest between two frames. */
 class RollSign extends Sign {
   constructor(type, frames, drawFrame, { framesPerSecond, createCanvas }) {
-    const width = 1024;
+    const width = 1536;
     const height = Math.round((width * type.size[1]) / type.size[0]);
     super(width, height, createCanvas);
+    this.type = type;
     this.createCanvas = createCanvas;
     this.frames = frames;
     this.drawFrame = drawFrame;
@@ -123,20 +153,17 @@ class RollSign extends Sign {
     ctx.drawImage(this.#frame(first), 0, -margin - offset);
     if (offset > 0) ctx.drawImage(this.#frame(Math.min(first + 1, this.frames.length - 1)), 0, pitch - margin - offset);
     // The film is lit from behind and falls off slightly toward the window edge.
-    const v = ctx.createLinearGradient(0, 0, 0, height);
-    v.addColorStop(0, 'rgba(20,24,20,.22)');
-    v.addColorStop(0.16, 'rgba(20,24,20,0)');
-    v.addColorStop(0.9, 'rgba(20,24,20,0)');
-    v.addColorStop(1, 'rgba(20,24,20,.12)');
-    ctx.fillStyle = v;
-    ctx.fillRect(0, 0, width, height);
-    const h = ctx.createLinearGradient(0, 0, width, 0);
-    h.addColorStop(0, 'rgba(20,24,20,.2)');
-    h.addColorStop(0.07, 'rgba(20,24,20,0)');
-    h.addColorStop(0.93, 'rgba(20,24,20,0)');
-    h.addColorStop(1, 'rgba(20,24,20,.2)');
-    ctx.fillStyle = h;
-    ctx.fillRect(0, 0, width, height);
+    const { color, top, bottom, side, reach } = this.type.edge;
+    const fade = (x0, y0, x1, y1, alpha) => {
+      const g = ctx.createLinearGradient(x0, y0, x1, y1);
+      for (const t of [0, 0.25, 0.5, 0.75, 1]) g.addColorStop(t, `rgba(${color},${(alpha * (1 - t) ** 2).toFixed(3)})`);
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, width, height);
+    };
+    fade(0, 0, 0, height * reach[1], top);
+    fade(0, height, 0, height * (1 - reach[1]), bottom);
+    fade(0, 0, width * reach[0], 0, side);
+    fade(width, 0, width * (1 - reach[0]), 0, side);
     this.changed();
   }
 
@@ -209,8 +236,8 @@ class LedSign extends Sign {
       [...service.ja].forEach((c, i) => LedSign.#put(cells, LED_SMALL[c], 5 + i * 12, 3, service.led.color));
       from = 34;
     } else {
-      from = 10;
-      to = n - 10;
+      from = 8;                                       // positions read off S3 (Kumoha 211-5001)
+      to = n - 8;
     }
     const gap = chars.length > 1 ? (to - from - 18 * chars.length) / (chars.length - 1) : 0;
     chars.forEach((c, i) => LedSign.#put(cells, LED_KANJI[c], Math.round(from + i * (18 + gap)), 0, service.led.destinationColor));
@@ -327,6 +354,21 @@ export class DisplaySet {
     return this.signs.get(typeId);
   }
 
+  /** Service name: every kanji has its own measured ink box, given as fractions of the window. */
+  #service(type, ctx, service, w, h, top, color) {
+    const boxes = type.layout.service[service.id];
+    [...service.ja].forEach((c, i) => {
+      const [x0, y0, x1, y1] = boxes[i];
+      kanji(ctx, c, [x0 * w, top + y0 * h, x1 * w, top + y1 * h], color);
+    });
+  }
+
+  #destination(type, ctx, destination, centres, w, h, top, color) {
+    const { y, cell, romaji } = type.layout.destination;
+    cells(ctx, destination.ja, centres.map((x) => x * w), top + y * h, cell[0] * w, cell[1] * h, color);
+    if (destination.latin) latin(ctx, destination.latin, ((centres[0] + centres.at(-1)) / 2) * w, top + romaji.baseline * h, { ...romaji, capHeight: romaji.capHeight * h }, color);
+  }
+
   #sideFrame(type, ctx, [serviceId, destinationId], w, h, film) {
     const service = this.#find('services', serviceId);
     const destination = this.#find('destinations', destinationId);
@@ -335,29 +377,22 @@ export class DisplaySet {
     const { cream, ink } = this.data.colors;
     ctx.fillStyle = cream;
     ctx.fillRect(0, 0, w, film);
-    ctx.fillStyle = service.side.background;
-    ctx.fillRect(0, 0, w * l.split, film);
-    [...service.ja].forEach((c, i) => kanji(ctx, c, w * l.serviceX[i], top + h * l.serviceY, h * l.serviceSize, service.side.text, service.oblique));
-    [...destination.ja].forEach((c, i) => kanji(ctx, c, w * l.destinationX[i], top + h * l.destinationY, h * l.destinationSize, ink));
-    if (destination.latin) latin(ctx, destination.latin, w * l.destinationX[1], top + h * l.latinY, h * l.latinSize, ink);
+    if (!service.side.destinationOnly) {
+      ctx.fillStyle = service.side.background;
+      ctx.fillRect(0, 0, w * l.split, film);
+      this.#service(type, ctx, service, w, h, top, service.side.text);
+    }
+    this.#destination(type, ctx, destination, service.side.destinationOnly ? l.destination.alone : l.destination.x, w, h, top, ink);
   }
 
   #frontFrame(type, ctx, id, w, h, film) {
-    const l = type.layout;
     const top = (film - h) / 2;
     const service = this.data.services.find((s) => s.id === id);
-    if (service) {
-      ctx.fillStyle = service.front.background;
-      ctx.fillRect(0, 0, w, film);
-      [...service.ja].forEach((c, i) => kanji(ctx, c, w * l.serviceX[i], top + h * l.serviceY, h * l.serviceSize, service.front.text, service.oblique));
-      return;
-    }
-    const destination = this.#find('destinations', id);
     const { frontGround, frontInk } = this.data.colors;
-    ctx.fillStyle = frontGround;
+    ctx.fillStyle = service ? service.front.background : frontGround;
     ctx.fillRect(0, 0, w, film);
-    [...destination.ja].forEach((c, i) => kanji(ctx, c, w * l.destinationX[i], top + h * l.destinationY, h * l.destinationSize, frontInk));
-    if (destination.latin) latin(ctx, destination.latin, w * l.destinationX[1], top + h * l.latinY, h * l.latinSize, frontInk);
+    if (service) this.#service(type, ctx, service, w, h, top, service.front.text);
+    else this.#destination(type, ctx, this.#find('destinations', id), type.layout.destination.x, w, h, top, frontInk);
   }
 
   #show(typeId, sign, animate) {

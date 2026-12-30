@@ -6,7 +6,7 @@
     "frameCount": "幕の総コマ数は未確認。収録数は実車のコマ数ではない。",
     "rollSpeed": "幕の巻取り速度は未確認。",
     "ledInterval": "LED式の日本語・英語の切替間隔は未確認。",
-    "localSide": "側面での「普通」の表示方法は未確認。"
+    "plainLayout": "側面で行先だけを出すコマの文字の大きさと間隔は未確認。LED (S3) の間隔から推定。"
   },
   "default": { "service": "rapid", "destination": "tajimi", "frontMode": "service" },
   "services": [
@@ -14,8 +14,7 @@
       "id": "rapid",
       "ja": "快速",
       "latin": "Rapid",
-      "oblique": true,
-      "front": { "background": "#1f6fbb", "text": "#eef0ec", "status": "confirmed", "ref": "M3 (K20 本人)" },
+      "front": { "background": "#1768b9", "text": "#f0f0ec", "status": "confirmed", "ref": "S6 (K20 本人)。色味は U2 の図" },
       "side": { "background": "#1a549b", "text": "#e9ece6", "status": "confirmed", "ref": "M2" },
       "led": { "frame": true, "color": "red", "destinationColor": "orange", "status": "confirmed", "ref": "I1, M2" }
     },
@@ -23,10 +22,9 @@
       "id": "local",
       "ja": "普通",
       "latin": null,
-      "oblique": false,
-      "front": { "background": "#dfe4e2", "text": "#2c3c66", "status": "confirmed", "ref": "M1 (K1)" },
-      "side": { "background": "#dfe4e2", "text": "#2c3c66", "status": "inferred", "ref": "前面の「普通」と同じ配色と仮定" },
-      "led": { "frame": false, "color": null, "destinationColor": "red", "status": "inferred", "ref": "M4, M5 (3文字だけを等間隔に表示。文字は判読できない)" }
+      "front": { "background": "#e6eae8", "text": "#1a3462", "status": "confirmed", "ref": "M1 (K1)。字形は U2 の図" },
+      "side": { "destinationOnly": true, "status": "confirmed", "ref": "S1 (K101 の設定表は 26〜29、65 などが行先だけのコマ)、S3 (LED も行先だけ)" },
+      "led": { "frame": false, "color": null, "destinationColor": "red", "status": "confirmed", "ref": "S3 (クモハ211-5001 の「高蔵寺」)" }
     }
   ],
   "destinations": [
@@ -53,15 +51,27 @@
   },
   "types": {
     "roll-narrow": {
-      "kind": "roll", "label": "細長い幕式", "size": [0.72, 0.155], "ref": "M2",
-      "layout": { "split": 0.41, "serviceX": [0.165, 0.325], "serviceY": 0.55, "serviceSize": 0.5, "destinationX": [0.51, 0.685, 0.86], "destinationY": 0.42, "destinationSize": 0.54, "latinY": 0.83, "latinSize": 0.2 }
+      "kind": "roll", "label": "細長い幕式", "size": [0.715, 0.148], "ref": "M2",
+      "edge": { "color": "20,24,20", "top": 0.45, "bottom": 0.15, "side": 0.4, "reach": [0.08, 0.2] },
+      "layout": {
+        "split": 0.45,
+        "service": { "rapid": [[0.127, 0.298, 0.237, 0.764], [0.287, 0.289, 0.421, 0.751]] },
+        "destination": { "x": [0.545, 0.71, 0.872], "alone": [0.19, 0.5, 0.81], "y": 0.41, "cell": [0.12, 0.49], "romaji": { "baseline": 0.824, "capHeight": 0.137, "stretch": 0.81, "tracking": 12 } },
+        "status": "measured", "ref": "S4 (sabo-s) を正面に補正して実測。alone は未確認の推定"
+      }
     },
     "roll-large": {
-      "kind": "roll", "label": "大型幕式", "size": [0.8, 0.225], "ref": "M2",
-      "layout": { "split": 0.385, "serviceX": [0.135, 0.29], "serviceY": 0.54, "serviceSize": 0.45, "destinationX": [0.485, 0.675, 0.865], "destinationY": 0.42, "destinationSize": 0.5, "latinY": 0.84, "latinSize": 0.17 }
+      "kind": "roll", "label": "大型幕式", "size": [0.715, 0.2], "ref": "M2",
+      "edge": { "color": "20,24,20", "top": 0.45, "bottom": 0.15, "side": 0.4, "reach": [0.08, 0.2] },
+      "layout": {
+        "split": 0.39,
+        "service": { "rapid": [[0.067, 0.312, 0.179, 0.752], [0.224, 0.316, 0.361, 0.754]] },
+        "destination": { "x": [0.49, 0.677, 0.867], "alone": [0.19, 0.5, 0.81], "y": 0.427, "cell": [0.158, 0.475], "romaji": { "baseline": 0.893, "capHeight": 0.125, "stretch": 0.81, "tracking": 12 } },
+        "status": "measured", "ref": "S4 (sabo-l) を正面に補正して実測。alone は未確認の推定"
+      }
     },
     "led-3color": {
-      "kind": "led", "label": "3色LED式", "size": [0.72, 0.155], "ref": "I1, M2",
+      "kind": "led", "label": "3色LED式", "size": [0.715, 0.148], "ref": "I1, M2, S3, M4",
       "matrix": { "columns": 112, "rows": 16, "status": "measured", "ref": "I1 の写真で素子の間隔を実測" },
       "area": [0.915, 0.78],
       "intervalSeconds": 3.5,
@@ -69,7 +79,15 @@
     },
     "front": {
       "kind": "roll", "label": "前面幕", "size": [0.62, 0.265], "ref": "M3",
-      "layout": { "serviceX": [0.275, 0.715], "serviceY": 0.5, "serviceSize": 0.56, "destinationX": [0.2, 0.505, 0.81], "destinationY": 0.38, "destinationSize": 0.53, "latinY": 0.82, "latinSize": 0.2 }
+      "edge": { "color": "112,112,116", "top": 0.6, "bottom": 0.5, "side": 0.6, "reach": [0.1, 0.2], "ref": "S6 (K20 の快速の幕は縁に向かって灰色に沈む)" },
+      "layout": {
+        "service": {
+          "rapid": [[0.139, 0.236, 0.412, 0.766], [0.542, 0.24, 0.891, 0.772]],
+          "local": [[0.115, 0.247, 0.395, 0.786], [0.605, 0.247, 0.884, 0.803]]
+        },
+        "destination": { "x": [0.195, 0.508, 0.813], "y": 0.365, "cell": [0.295, 0.53], "romaji": { "baseline": 0.909, "capHeight": 0.2, "stretch": 0.99, "tracking": 0 } },
+        "status": "measured", "ref": "S6 (K20 の快速、K3 の名古屋)、M1 (K1 の普通) を正面に補正して実測"
+      }
     }
   }
 }

@@ -158,7 +158,7 @@ export function createUi({ viewer, formation, stage, placeholder }) {
       group('行先', destination.root),
       has.displayFront ? group('前面の表示', front.root) : null,
       group('幕の動き', stop),
-      h('p', { class: 'hint', text: '収録しているのは写真で確認できた表示だけです。幕のコマ順とコマ数、側面での「普通」の表示方法は未確認です。' }),
+      h('p', { class: 'hint', text: '収録しているのは写真で確認できた表示だけです。側面の「普通」は実車と同じく行先だけを表示します。幕のコマ順とコマ数は未確認です。' }),
     ];
   }
 
