@@ -1,7 +1,7 @@
 {
   "updated": "2026-12-30",
   "phase": 1,
-  "state": "phase1_done_awaiting_publish_approval",
+  "state": "phase1_done_publish_blocked",
   "set": "K20",
   "repository": {
     "url": "https://github.com/Newben120/211-5000-Tokai",
@@ -45,7 +45,7 @@
     "clone からの復元、ビルド、操作試験の確認"
   ],
   "next": [
-    "サイト公開の承認を得る",
+    "所有者が github-pages 環境で作業ブランチからの公開を許可した後、site.yml を deploy: true で再実行 (公開は承認済み。手順は RECOVERY.md)",
     "Phase 2 (内装) は利用者の指示を待つ"
   ],
   "checkpoint": "git log -1 で確認",
