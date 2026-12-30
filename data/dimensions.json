@@ -204,7 +204,15 @@
     "height": 0.078
    },
    "jrMarkY": 1.325,
-   "jrMarkHeight": 0.11
+   "jrMarkHeight": 0.11,
+   "jrMarkPlace": "クモハの海側とクハの山側の連結面寄りだけ (R1、R2-402、R2-405。中間車には無い)",
+   "accessMarks": {
+    "ref": "位置と大きさは R1。車いすマークは同じ3次車の 5320 (R2-402) と 5312 (I1 k17) でも確認。ベビーカーマークは R1 からの推定",
+    "fromCentreTowardCab": 5.61,
+    "accessY": 2.7,
+    "pramY": 2.503,
+    "size": 0.18
+   }
   },
   "hatch": {
    "ref": "M3, M6",

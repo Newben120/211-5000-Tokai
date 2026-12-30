@@ -271,6 +271,34 @@ def corner_mark(n, scale=1.0):
     return p.mask()
 
 
+def access_mark(scale=1.0):
+    """Wheelchair user facing right (the international symbol), drawn from its general shape. 100 units square."""
+    p = Pen(100, 100, scale, rounding=.6)
+    p.dot(41, 15.5, 6.6)
+    p.stroke([(41.5, 24), (44.5, 55.5)], 9.4)
+    p.stroke([(42.5, 37), (64, 37)], 6.4)
+    p.stroke([(41, 55), (65, 55), (74, 78)], 8.6)
+    p.stroke([(71.5, 78.5), (81.5, 74.5)], 6.6)
+    p.stroke([(48 + 22.5 * math.cos(math.radians(a)), 64.5 + 22.5 * math.sin(math.radians(a))) for a in range(28, 239, 5)], 6.4)
+    return p.mask()
+
+
+def pram_mark(scale=1.0):
+    """Person pushing a pram toward the left (Japanese pram mark), simplified. 100 units square."""
+    p = Pen(100, 100, scale, rounding=.6)
+    p.dot(66, 17, 7)
+    p.poly([(60, 26), (72, 26), (79, 40), (80, 64), (75, 64), (77, 88), (69, 88), (66, 66), (61, 88), (53, 88), (59, 60)])
+    p.stroke([(63, 32), (56, 47), (43, 50)], 5.4, caps=True)
+    p.dot(29, 38, 5.4)
+    p.stroke([(45, 48), (41, 66), (24, 66)], 4.6, caps=True)
+    p.poly([(16, 50), (37, 50), (37, 65), (25, 65)])
+    p.stroke([(38, 66), (24, 80)], 3.6)
+    p.stroke([(25, 66), (39, 80)], 3.6)
+    for x in (22, 41):
+        p.dot(x, 83, 5.2)
+    return p.mask()
+
+
 def depot(scale=1.0):
     """海シン, 310 units = 0.065 m high, read off the enlarged photograph (M6)."""
     p = Pen(860, 350, scale, rounding=1.5)

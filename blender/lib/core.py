@@ -19,8 +19,8 @@ MATS = {
     'mat_paint_black':     ((0.012, 0.012, 0.013), 0.0, 0.35, {}),
     'mat_paint_roof':      ((0.10, 0.11, 0.125), 0.0, 0.78, {}),
     'mat_paint_aircon':    ((0.33, 0.33, 0.32), 0.3, 0.55, {}),
-    'mat_paint_underfloor':((0.17, 0.175, 0.18), 0.1, 0.62, {}),
-    'mat_paint_bogie':     ((0.22, 0.23, 0.24), 0.1, 0.55, {}),
+    'mat_paint_underfloor':((0.185, 0.172, 0.155), 0.1, 0.68, {}),      # one dusty grey-brown over boxes, tanks and bogies (M2, I1 k20, R1, R2)
+    'mat_paint_bogie':     ((0.212, 0.200, 0.184), 0.1, 0.62, {}),
     'mat_paint_skirt':     ((0.36, 0.38, 0.41), 0.0, 0.5, {}),
     'mat_paint_skirt_low': ((0.182, 0.178, 0.170), 0.0, 0.72, {}),       # lower strip, weathered (M3, M1)
     'mat_paint_roofgear':  ((0.165, 0.145, 0.118), 0.1, 0.65, {}),

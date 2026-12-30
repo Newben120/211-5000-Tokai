@@ -94,8 +94,11 @@ export class Shading {
       return;
     }
     patch(material, 'shade-under', this.uniforms, 'uniform float underStrength;', /* glsl */ `
-      float inside = smoothstep(1.62, 0.7, abs(vShadeWorld.x)) * smoothstep(1.18, 0.98, vShadeWorld.y);
-      float shade = 1.0 - underStrength * inside;`);
+      // The overhang hides the blue upper sky, light from the ground remains; only parts far inside get dark.
+      float below = smoothstep(1.18, 0.98, vShadeWorld.y);
+      float overhang = smoothstep(1.62, 0.95, abs(vShadeWorld.x)) * below;
+      float inside = smoothstep(1.25, 0.25, abs(vShadeWorld.x)) * below;
+      vec3 shade = mix(vec3(1.0), vec3(1.08, 1.0, 0.94), overhang) * (1.0 - underStrength * inside);`);
   }
 
   /**

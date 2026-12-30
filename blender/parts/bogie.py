@@ -4,6 +4,8 @@ Sources
   I1  211n / 211o   side views of C-DT56 and C-TR241: outline, spring heights, brackets, cables
   M6  PT-code, PT-cathcher, PT-truck   close-ups: axlebox covers, clips, guard, sensor (sister
       bogies; the yaw damper in PT-truck is absent on 211-5000, only its brackets are modelled)
+  R1  211ll17a / 211ll17b   true side views of 5041, the same 2nd batch as Kumoha and Moha 5046:
+      which axle carries which cover, the leads of the covers, the damper fork, the motor leads
 Side-view numbers come from a camera solved on I1 (wheels, axle ends, door opening, body edge);
 the same part measured on both photos agrees within about 0.01 m. Parts the photos do not show
 (motors, gear cases, centre pin, links, discs, pipes on the cross beams) are assumptions.
@@ -29,6 +31,11 @@ FACE_IN, FACE = 0.71, 0.90              # side frame inner and outer face (x)
 SPR_X, SPR_T = 0.80, 0.281              # conical spring: lateral position, distance from the axle
 PIPE_Z, PIPE_Y, PIPE_R = 0.225, 0.587, 0.083     # tubular cross beams
 AIR_X = 0.92
+# Covers that differ from the plain round one, read axle by axle on R1. Keys: car type, end of the
+# bogie (+1 = z > 0), side (+1 = mountain side, x > 0), axle within the bogie (+1 = toward +z).
+# 'earth' = earthing-brush box, 'gen' = speed generator. R1 has no Saha: all plain there, unconfirmed.
+COVERS = {'kumoha': {(1, 1, 1): 'gen', (-1, -1, 1): 'earth', (-1, -1, -1): 'earth'}, 'moha': {}, 'saha': {},
+          'kuha': {(-1, -1, -1): 'gen', (1, -1, 1): 'earth', (1, -1, -1): 'earth'}}
 PAINT, CAST, RUB, BOLT = 'mat_paint_bogie', 'mat_steel_cast', 'mat_rubber', 'mat_stainless_dull'
 DUSTY, GEAR = 'mat_rubber_grey', 'mat_paint_underfloor'      # weathered bellows and leads; brake rigging
 
@@ -240,7 +247,8 @@ def wheel(b, s):
     revolve(b, [(r, BACK + w) for r, w, m in P], (0, AXLE_Y, 0), 'x' if s > 0 else '-x', [m for r, w, m in P], 40, True)
 
 
-def wheelset(kind, sensor_side=0):
+def wheelset(kind, covered=()):
+    """covered = sides (x sign) whose cover hides the turning bearing cap."""
     b = Build()
     for s in (1, -1):
         wheel(b, s)
@@ -248,8 +256,8 @@ def wheelset(kind, sensor_side=0):
         # wheel seat, collar and journal; the journal ends inside the axlebox
         revolve(b, [(.0825, 0), (.0825, .455), (.090, .475), (.0905, .640), (.084, .645), (.080, .690), (.066, .70), (.066, .87)],
                 (0, AXLE_Y, 0), ax, 'mat_steel_wheel', 16)
-        if kind == 'C-TR241' and s != sensor_side:
-            # bearing end cap seen in the open cover of 211o; it turns with the axle
+        if s not in covered:
+            # bearing end cap seen in the open cover (211o, R1); it turns with the axle
             revolve(b, [(.091, .845), (.091, .898), (.084, .907), (.060, .909), (.057, .922), (.042, .925), (.039, .918), (0, .918)],
                     (0, AXLE_Y, 0), ax, CAST, 28)
             for k in range(3):
@@ -313,7 +321,7 @@ def spring(b, z, inner, hand):
     b.cyl((SPR_X + .112, y - .008, z + t * .066), .0075, .062, 'y', BOLT, 6)
 
 
-def axlebox(b, kind, s, sensor=False):
+def axlebox(b, kind, s, cover='plain'):
     """Axlebox at s*WB/2; t runs outward from the axle, away from the bogie centre."""
     za, powered = s * WB / 2, kind == 'C-DT56'
     Z = lambda P: [(za + s * p[0], *p[1:]) for p in P]
@@ -330,7 +338,7 @@ def axlebox(b, kind, s, sensor=False):
         b.cyl((SPR_X + .0625, (seat + foot) / 2 - .010, zc - s * math.copysign(.030, t)), .006, .05, 'y', PAINT, 6)
     # bearing housing
     c = (0, AXLE_Y, za)
-    if powered:
+    if cover == 'earth':
         revolve(b, [(.100, .700), (.150, .708), (.150, .905), (.144, .913), (.110, .914)], c, 'x', PAINT, 28)
         powered_cover(b, s, za, Z)
     else:
@@ -343,12 +351,12 @@ def axlebox(b, kind, s, sensor=False):
         b.cyl((FACE + .008, .588, za), .0125, .004, 'x', 'mat_mesh_dark', 12)
         for t in (-.063, .063):
             bolt(b, (FACE + .028, .575, za + t), 'x', .0125, .010)
-        if sensor:
+        if cover == 'gen':
             sensor_cover(b, s, za)
 
 
 def powered_cover(b, s, za, Z):
-    """Earthing-brush housing of C-DT56 (211n, PT-code): stepped cover, yoke straps, cable lugs."""
+    """Earthing-brush housing (211n, PT-code, R1): stepped cover, yoke straps, cable lugs."""
     def shape(w, y0, y1, r, fl=.012):
         a1, a0 = math.degrees(math.asin((y1 - AXLE_Y) / r)), math.degrees(math.asin((y0 - AXLE_Y) / r))
         return rpoly([(w, y0, .013), (w, y1, .013)] + [(r * math.cos(math.radians(a)) + fl * (j == 0), AXLE_Y + r * math.sin(math.radians(a))) for j, a in enumerate([a1 + (180 - 2 * a1) * k / 10 for k in range(11)])]
@@ -393,7 +401,7 @@ def _strap(p, q, w, n=4):
 
 
 def sensor_cover(b, s, za):
-    """Speed-sensor cover on the axle nearest the cab (PT-cathcher)."""
+    """Speed-generator cover on the axle nearest the cab (PT-cathcher); its lead runs as on R1."""
     c = (0, AXLE_Y, za)
     ears = []
     for a in (45, 135, 225, 315):
@@ -412,22 +420,17 @@ def sensor_cover(b, s, za):
         b.cyl((1.0425, AXLE_Y + .060 * math.sin(a), za + .060 * math.cos(a)), .005, .005, 'x', 'mat_copper', 6)
         bolt(b, (.973, AXLE_Y + .097 * math.sin(a), za + .097 * math.cos(a)), 'x', .008, .007, False, 'mat_copper')
     plate(b, star, 'x', 1.0400, 1.0424, 'mat_paint_skirt')
-    # pickup, clamp and lead toward the bogie centre
-    d = Vector((0, -.32, -s)).normalized()
-    p = Vector((1.006, AXLE_Y - .010, za)) + d * .075
-    b.cyl(p + d * .040, .030, .080, d, PAINT, 16, .022)
-    b.cyl(p + d * .088, .018, .030, d, PAINT, 12)
-    q = p + d * .118
-    b.box(q, (.030, .064, .042), PAINT, .004, 1, Matrix.Rotation(s * .31, 3, 'X'))
-    for dy in (-.021, .021):
-        for dz in (-.011, .011):
-            bolt(b, q + Vector((.015, dy + .31 * dz * 0, dz)), 'x', .006, .005, False)
-    c0 = WB / 2
-    b.tube(spline([q, q + d * .05, (.985, .366, s * (c0 - .250)), (.965, .392, s * (c0 - .315)), (.950, .485, s * (c0 - .342)), (.922, .610, s * (c0 - .348)),
-                   (.915, .722, s * (c0 - .338)), (.880, .752, s * (c0 - .290)), (.80, .757, s * (c0 - .10)), (.78, .765, s * (c0 + .15)), (.78, .840, s * (c0 + .33)), (.80, .960, s * (c0 + .42)), (.80, 1.018, s * (c0 + .43))], 2),
-           .0085, DUSTY, 6)
-    for z, y, x in ((c0 - .347, .592, .915), (c0 - .345, .680, .908)):
-        clip(b, (x + .012, y, s * z), 'y')
+    # pickup on the upper car-end side; the lead drops beside the cover, crosses the guard and rises to the body
+    d = Vector((0, .60, s * .80))
+    p = Vector((.985, AXLE_Y, za)) + d * .100
+    b.cyl(p + d * .012, .021, .030, d, PAINT, 14)
+    b.cyl(p + d * .034, .014, .022, d, BOLT, 6)
+    Z = lambda P: [(x, y, za + s * t) for x, y, t in P]
+    b.tube(spline(Z([(.985, .515, .116), (.985, .535, .142), (.985, .505, .163), (.982, .420, .176), (.978, .340, .206), (.972, .302, .262), (.968, .308, .330),
+                     (.968, .345, .400), (.968, .392, .470), (.972, .420, .555), (.985, .452, .635), (.995, .530, .680), (1.00, .640, .682), (1.00, .760, .640),
+                     (1.00, .880, .575), (1.00, .985, .530), (1.00, 1.028, .528)]), 2), .0100, DUSTY, 8)
+    clip(b, (.972, .306, za + s * .296), 'z')
+    clip(b, (.948, .404, za + s * .515), 'z')
 
 
 def clip(b, p, run='z'):
@@ -443,12 +446,19 @@ def clip(b, p, run='z'):
         b.cyl((x + .002, y, z - .030), .007, .014, 'x', BOLT, 6)
 
 
-def earth_cables(b):
-    """Earthing leads of C-DT56 with their real slack: loop under the cover, over the frame, to the body."""
+def earth_cables(b, kind):
+    """Leads of the earthing brushes with their slack. C-DT56 (211n, R1): under the cover, over the
+    frame, to the body. C-TR241 (R1): a narrow upright loop on the bogie-centre side, over the frame."""
     h = WB / 2
     for s in (1, -1):
         Z = lambda t: s * (h + t)
-        if s > 0:       # car-end axle, 211n left
+        if kind == 'C-TR241':
+            path = [(.945, .272, -.160), (.955, .236, -.192), (.965, .210, -.238), (.970, .212, -.290), (.970, .245, -.335), (.965, .320, -.358), (.960, .430, -.364), (.955, .540, -.354),
+                    (.935, .620, -.325), (.925, .672, -.262), (.922, .697, -.150), (.922, .708, .000), (.922, .702, .130), (.925, .682, .225), (.930, .645, .325)]
+            path += ([(.945, .600, .420), (.960, .568, .500), (.975, .566, .580), (.980, .620, .645), (.975, .740, .668), (.965, .880, .672), (.960, 1.028, .672)] if s < 0 else
+                     [(.945, .625, .420), (.960, .630, .520), (1.12, .648, .585), (1.215, .665, .640), (1.228, .780, .676), (1.225, .900, .690), (1.225, 1.028, .692)])
+            clips = [((.930, .612, -.330), 'y'), ((.924, .703, .115), 'z')]
+        elif s > 0:     # car-end axle, 211n left
             path = [(.945, .283, .205), (.950, .235, .190), (.955, .186, .110), (.958, .173, .035), (.958, .184, -.055), (.957, .235, -.130), (.955, .300, -.195), (.955, .395, -.272), (.955, .505, -.325),
                     (.950, .590, -.318), (.935, .640, -.290), (.925, .672, -.215), (.922, .697, -.120), (.922, .714, .000), (.922, .722, .110), (.925, .720, .175), (.935, .690, .240), (.955, .630, .320),
                     (.985, .570, .400), (1.02, .553, .490), (1.07, .592, .555), (1.12, .690, .582), (1.15, .830, .572), (1.15, .960, .555), (1.15, 1.028, .552)]
@@ -461,9 +471,13 @@ def earth_cables(b):
         b.tube(spline([(x, y, Z(t)) for x, y, t in path], 2), .0115, DUSTY, 6)
         for (x, y, t), run in clips:
             clip(b, (x, y, Z(t)), run)
+        if kind == 'C-TR241':
+            continue
         bx = Vector((.945, .300, Z(.196)))
         b.cyl(bx, .015, .030, 'y', BOLT, 8)
         b.box((.957, .262, Z(-.158)), (.030, .040, .022), BOLT, .003, 1)
+    if kind == 'C-TR241':
+        return
     # hanger under the body edge that takes the car-centre lead (211n right, PT-code)
     z = -(h + .648)
     b.box((1.17, .915, z), (.008, .225, .046), 'mat_stainless_dull', .002, 1)
@@ -471,7 +485,7 @@ def earth_cables(b):
     b.box((1.140, 1.022, z), (.066, .010, .046), 'mat_stainless_dull', .002, 1)
 
 
-def centre_bracket(b, kind):
+def centre_bracket(b, fork):
     """Box outside the frame that joins the tube ends and carries air spring and damper mount."""
     half = [(.245, .467, .010), (.302, .552, .050), (.306, .610, .050), (.222, .735, .010)]
     P = rpoly(half + [(-z, y, r) for z, y, r in half[::-1]], 4)
@@ -492,8 +506,8 @@ def centre_bracket(b, kind):
     plate(b, rpoly([(-.0155, .650), (.0155, .650), (.0155, .784, .004), (-.0155, .784, .004)]), 'x', 1.079, 1.093, PAINT, (), .002)
     for y in (.672, .716):
         bolt(b, (1.093, y, 0), 'x', .010, .009)
-    if kind == 'C-TR241':
-        # fork for the damper rod end next to the flange (211o right of the flange)
+    if fork:
+        # fork for the damper rod end beside the flange (211o; R1: one side of every bogie, motor bogies too)
         zf = .134
         b.box((1.106, .656, zf), (.058, .012, .152), BOLT, .003, 1)
         b.box((1.094, .640, zf), (.030, .024, .120), PAINT, .004, 1)
@@ -564,12 +578,19 @@ def tread_brake(b, kind):
             b.box((x, .286, s * .212), (.100, .010, .092), GEAR, .003, 1)
             b.box((x, .390, s * .196), (.080, .220, .014), GEAR, .003, 1)
         else:
-            # compact tread brake unit bolted to the cross beam
-            z0 = zs - .225
-            b.box((x - .030, .365, s * z0), (.120, .140, .130), GEAR, .024, 2)
-            b.cyl((x - .030, .345, s * (z0 + .080)), .042, .050, 'z', GEAR, 16)
-            b.rod((x - .010, .335, s * (z0 + .09)), (x - .010, .322, s * (zs - .02)), .015, CAST, 8)
-            b.box((x - .030, .465, s * (z0 - .030)), (.090, .110, .090), GEAR, .008, 1)
+            # brake unit under the cross beam: the round-bottomed outline with its pin and pipe loop is read
+            # on the silhouettes of R1 (both sides alike); which part is which is not known
+            low = [(.470, .318, .02), (.400, .296), (.320, .284), (.240, .281), (.160, .284), (.085, .296), (.035, .312, .02)]
+            plate(b, [(s * p, q) for p, q in rpoly([(.050, .500, .02), (.455, .500, .02)] + low, 3)], 'x', x - .090, x + .030, GEAR, (), .008)
+            b.cyl((x - .030, .372, s * .478), .050, .050, 'z', GEAR, 16)
+            b.rod((x - .020, .350, s * .490), (x - .020, .322, s * (zs - .02)), .017, CAST, 8)
+            b.cyl((x - .030, .250, s * .285), .010, .085, 'y', CAST, 8)
+            b.cyl((x - .030, .212, s * .285), .016, .014, 'y', BOLT, 6)
+            b.tube([(x + .050, .345, s * .070), (x + .050, .268, s * .090), (x + .050, .262, s * .270), (x + .050, .330, s * .300)], .009, CAST, 8, .03)
+            for z in (.120, .400):
+                bolt(b, (x + .030, .420, s * z), 'x', .011, .009)
+            # brake head reaching down beside the wheel
+            plate(b, [(s * p, q) for p, q in rpoly([(.520, .345, .01), (.640, .345, .01), (.690, .222, .01), (.600, .218, .02), (.545, .262, .02)], 3)], 'x', x - .030, x + .030, GEAR, (), .005)
     if kind == 'C-DT56':
         revolve(b, [(0, -.256), (.029, -.252), (.029, .252), (0, .256)], (x, .200, 0), 'z', GEAR, 16)
         for z in (-.12, .12):
@@ -595,20 +616,25 @@ def guard(b):
         bolt(b, (x, y, ze + .060), 'z', .010, .009)
 
 
-def side(kind, hand, sensor=False, cab=False):
-    """Everything outside the wheels for x > 0; hand -1 = left side, +1 = to be mirrored to the right."""
+def side(kind, hand, covers, cab=False):
+    """Everything outside the wheels for x > 0; hand -1 = left side, +1 = to be mirrored to the right.
+    covers = {+1: car-end axle, -1: car-centre axle}. The mirrored side carries the damper fork."""
     b = Build()
     side_frame(b)
     for s in (1, -1):
         spring(b, s * (WB / 2 + SPR_T), False, hand)
         spring(b, s * (WB / 2 - SPR_T), True, hand)
-        axlebox(b, kind, s, sensor and s > 0)
-    centre_bracket(b, kind)
+        axlebox(b, kind, s, covers[s])
+    centre_bracket(b, hand > 0)
     air_spring(b)
     levelling_rod(b)
     tread_brake(b, kind)
-    if kind == 'C-DT56':
-        earth_cables(b)
+    if covers[1] == covers[-1] == 'earth':
+        earth_cables(b, kind)
+    if kind == 'C-TR241':
+        # brake hose from the body down to the frame beside the bracket, car-centre side (R1, both sides)
+        b.tube(spline([(.86, 1.028, -.985), (.86, .960, -.950), (.86, .880, -.880), (.86, .815, -.760), (.86, .792, -.620), (.86, .790, -.500), (.86, .768, -.400), (.86, .735, -.350)], 3), .0145, RUB, 8)
+        b.cyl((.86, .737, -.349), .021, .030, 'y', BOLT, 6)
     if cab:
         guard(b)
     return b
@@ -649,14 +675,28 @@ def middle(kind):
             b.box((s * .695, .690, s * z), (.034, .030, .020), BOLT, .003, 1)
         b.tube(spline([(s * .47, 1.02, s * .02), (s * .47, .93, s * .04), (s * .49, .80, s * .085), (s * .50, .705, s * .10)], 3), .014, DUSTY, 8)
         b.cyl((s * .47, 1.005, s * .02), .019, .03, 'y', BOLT, 6)
-    drive = Build()
-    (motor if kind == 'C-DT56' else disc_calliper)(drive)
-    merge(b, drive)
-    merge(b, drive, Matrix.Rotation(math.pi, 4, 'Y'))
+    if kind == 'C-TR241':
+        drive = Build()
+        disc_calliper(drive)
+        merge(b, drive)
+        merge(b, drive, Matrix.Rotation(math.pi, 4, 'Y'))
+        return b
+    end, centre = Build(), Build()
+    motor(end)
+    motor(centre, False)
+    merge(b, end)
+    merge(b, centre, Matrix.Rotation(math.pi, 4, 'Y'))
+    # leads of the car-centre motor hang in two depths between the axle and the body (R1); x assumed
+    zm = -(WB / 2 - .325)
+    for x, low, out in ((.265, .400, 0), (.205, .405, .030), (.140, .495, -.040), (.085, .500, -.075)):
+        b.tube(spline([(x, .650, zm), (x, .715, zm - .02), (x, .728, zm - .14), (x, .690, zm - .32), (x, .600, zm - .50), (x, low + .045, zm - .64), (x, low, zm - .735), (x, low + .035, zm - .825 - out / 2),
+                       (x, low + .150, zm - .890 - out), (x, .760, zm - .935 - out), (x, .900, zm - .950 - out), (x, 1.022, zm - .955 - out)], 2), .0135, DUSTY, 6)
+        b.cyl((x, .690, zm - .006), .018, .030, 'y', BOLT, 8)
+        b.cyl((x, 1.006, zm - .955 - out), .019, .032, 'y', BOLT, 8)
     return b
 
 
-def motor(b):
+def motor(b, leads=True):
     """C-MT61A and gear case for the axle at +z: parallel Cardan drive, 16:83 (W1); outlines assumed."""
     za = WB / 2
     d = .325                                   # shaft distance, about 99 teeth of module 6 over two
@@ -691,7 +731,7 @@ def motor(b):
         b.box((x, .600, (zm - .19 + PIPE_Z + .05) / 2), (.070, .120, zm - .19 - PIPE_Z), PAINT, .010, 1)
         b.box((x, .420, zm - .245), (.090, .100, .060), PAINT, .008, 1)
     # motor leads to the body
-    for k in range(3):
+    for k in range(3 if leads else 0):
         x = -.27 + .055 * k
         b.tube(spline([(x, .640, zm + .02), (x, .735, zm + .02), (x - .01, .80, zm - .03), (x - .015, .880, zm - .13), (x - .010, .960, zm - .17), (x, 1.022, zm - .17)], 2), .0135, DUSTY, 5)
         b.cyl((x, .690, zm + .02), .018, .030, 'y', BOLT, 8)
@@ -712,27 +752,27 @@ def disc_calliper(b):
 
 
 # ---- public -------------------------------------------------------------------------------------
-def build_bogie(parent, kind, name, z, end=None):
-    """kind 'C-DT56' or 'C-TR241'; pivot `name` at (0, 0, z); end='cab' next to the cab."""
+def build_bogie(parent, kind, name, z, end=None, car=''):
+    """kind 'C-DT56' or 'C-TR241'; pivot `name` at (0, 0, z); end='cab' next to the cab; car = car type."""
     assert kind in ('C-DT56', 'C-TR241'), kind
-    cab = end == 'cab'
-    sensor = cab and kind == 'C-TR241'        # photographed on the trailer cab car only
+    cab, turn = end == 'cab', z < 0
     root = node(name, parent, (0, 0, z))
     root['bogieType'] = kind
-    turn = z < 0
+    f = -1 if turn else 1                       # the authoring frame is turned for the bogie at negative z
+    cover = {(x, s): COVERS[car].get((f, f * x, f * s), 'plain') for x in (1, -1) for s in (1, -1)}
 
     def frame():
         b = middle(kind)
-        merge(b, side(kind, -1, sensor, cab))
-        merge(b, side(kind, 1, False, cab), Matrix.Scale(-1, 4, (1, 0, 0)))
+        merge(b, side(kind, -1, {s: cover[1, s] for s in (1, -1)}, cab))
+        merge(b, side(kind, 1, {s: cover[-1, s] for s in (1, -1)}, cab), Matrix.Scale(-1, 4, (1, 0, 0)))
         return b
-    tag = f"{kind}{'_cab' if cab else ''}"
+    tag = f"{kind}{'_cab' if cab else ''}_" + ''.join(v[0] for v in cover.values())
     place(name + '_frame', cached('bogie_' + tag, frame), root, turn)
     for i, s in ((1, 1), (2, -1)):
         ax = node(f'axle_{i}', root, (0, AXLE_Y, s * WB / 2))
         ax['role'] = f'axle_{i}'                 # Blender adds a suffix to the second bogie's names
-        lead = sensor and (s > 0) != turn     # axle next to the cab
-        me = cached(f"wheelset_{kind}{'_sensor' if lead else ''}", lambda: _at_axle(wheelset(kind, 1 if lead else 0)))
+        hid = tuple(x for x in (1, -1) if cover[x, f * s] != 'plain')
+        me = cached(f"wheelset_{kind}_{len(hid)}{sum(hid)}", lambda: _at_axle(wheelset(kind, hid)))
         place(f'{name}_wheelset_{i}', me, ax, turn)
     return root
 

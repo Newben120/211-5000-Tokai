@@ -30,6 +30,13 @@ def plate(num, name):
     im.save(os.path.join(OUT, name + '.png'), optimize=True)
 
 
+def sticker(mask, name):
+    """White symbol on a blue square film."""
+    im = Image.new('RGB', mask.size, (30, 62, 122))
+    im.paste(Image.new('RGB', mask.size, (236, 238, 238)), (0, 0), mask)
+    im.save(os.path.join(OUT, name + '.png'), optimize=True)
+
+
 def signs():
     """Sign images for the offline renders only; the web viewer draws its own."""
     f = lambda z: ImageFont.truetype(IPA, z)
@@ -102,6 +109,8 @@ if __name__ == '__main__':
     ink(lettering.jr_mark(1.8), 'jr_orange', (214, 92, 30))
     ink(lettering.set_mark(.6), 'set_k20', (238, 238, 234))
     ink(lettering.depot(.6), 'depot')
+    sticker(lettering.access_mark(2.56), 'mark_access')
+    sticker(lettering.pram_mark(2.56), 'mark_pram')
     ink(lettering.ats_mark(1.6), 'mark_atspt')
     ink(lettering.corner_mark(1, 1.6), 'mark_1')
     ink(lettering.corner_mark(2, 1.6), 'mark_2')

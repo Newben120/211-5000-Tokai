@@ -35,7 +35,7 @@ def build_car(car, only_body=False):
     import bogie, coupler, roof, underfloor
     cab = {'front': 1, 'rear': 2}.get(car['cab'])
     for i, z in ((1, 6.9), (2, -6.9)):
-        bogie.build_bogie(root, car['bogie'], f'bogie_{i}', z, end='cab' if cab == i else None)
+        bogie.build_bogie(root, car['bogie'], f'bogie_{i}', z, 'cab' if cab == i else None, car['id'].split('2')[0])
     for name, z, f in (('coupler_front', 10.0, 1), ('coupler_rear', -10.0, -1)):
         lead = (car['cab'] == 'front' and f > 0) or (car['cab'] == 'rear' and f < 0)
         (coupler.build_coupler_front if lead else coupler.build_coupler_mid)(root, name, z, f)

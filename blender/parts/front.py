@@ -481,7 +481,13 @@ def decals(cx):
         # depot letters stand at the left end; the crew door moves them inward when the cab is on the left
         left = REAR_Z if s < 0 else (CREW_Z - .345 if cab else MID_Z)
         side('depot', s, left + r * ((L['depotCentreFromCrewDoorFrame'] if cab and s > 0 else L['depotCentreFromEnd']) - .039), L['depotY'], hd, 'l')
-        side('jr_orange', s, REAR_Z + L['jrMarkFromEnd'] if cab or s < 0 else MID_Z - L['jrMarkFromEnd'], L['jrMarkY'], L['jrMarkHeight'])
+        # JR mark: only at the coupling end of the two cab cars, on the side where that end is at the left
+        if cab and s < 0:
+            side('jr_orange', s, REAR_Z + L['jrMarkFromEnd'], L['jrMarkY'], L['jrMarkHeight'])
+        if num == 'num_kuha':
+            A = L['accessMarks']
+            side('mark_access', s, A['fromCentreTowardCab'], A['accessY'], A['size'])
+            side('mark_pram', s, A['fromCentreTowardCab'], A['pramY'], A['size'])
         if cab:
             a, c = L['atsMark'], L['cornerMark']
             side('mark_atspt', s, MASK_Z - a['centreFromMaskEdge'], a['y'], a['height'])
