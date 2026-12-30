@@ -3,8 +3,6 @@
 2. `npm install`。モデル生成用に Python 3.13 の venv を作り `pip install bpy==5.3.1 pillow fonttools`。
 3. `STATUS.json` の `next` から再開する。
 
-GitHub Pages はリポジトリ側で有効 (`has_pages: true`) だが、公開元の設定は未確認。2026-12-27 時点で https://newben120.github.io/211-5000-Tokai/ は 404。
-
 ## 現在の状態 (2026-12-30)
 - 次の作業は `STATUS.json` の `next`、残る不一致は `KNOWN_ISSUES.md`。
 - ビューアの起動: `npm install` の後 `npm run dev`。モデル (`assets/web/*.glb`) は保存済みなので Blender は不要。
@@ -12,8 +10,10 @@ GitHub Pages はリポジトリ側で有効 (`has_pages: true`) だが、公開�
 - 確認: `python blender/check.py <車両ID>` (形状と干渉)、`npm run build` の後に `node scripts/test_viewer.cjs desk` / `sign` / `phone` (操作)。
 - 検証画像: `python blender/render.py <視点名>`。視点名は同ファイルの `PRESETS`。
 - 空のリポジトリへ最初に push したため、GitHub の既定ブランチは `main` ではなく作業ブランチになっている。
-- サイトは未公開。公開は 2026-12-30 に利用者が承認済み。GitHub Actions の `site.yml` を `deploy: true` で手動実行する。
-- 2026-12-30 の実行 (52854632399) はビルドに成功、公開で失敗。環境 `github-pages` の保護ルールが作業ブランチからの公開を許可していないため。所有者が Settings → Environments → github-pages → Deployment branches and tags に `claude/determined-feynman-72qov8` を加え、Settings → Pages の Source が GitHub Actions であることを確かめてから、もう一度実行する。
+- サイトは公開済み: https://newben120.github.io/211-5000-Tokai/ (2026-12-30、利用者の承認による。実行 52855218156、コミット `5a45ad5`)。
+- 公開の更新は自動ではない。push ではビルドの確認だけを行う。公開内容を変えるときは、利用者の承認を得てから GitHub Actions の `site.yml` を `deploy: true` で手動実行する。
+- 公開できるのは、環境 `github-pages` の Deployment branches and tags に登録したブランチだけ (作業ブランチは登録済み)。
+- 公開したサイトの確認: `SITE=https://newben120.github.io/211-5000-Tokai/ node scripts/test_viewer.cjs desk` (`sign`、`phone` も)。
 - 復元の確認: 2026-12-30 に `88abbb4` を新しい場所へ clone し、`npm ci`、`npm run build`、操作試験3種類の合格を確認した。
 - 比較画像の作り直し: `npm run build` の後に `node scripts/capture.cjs docs/qa/final`。オフライン描画は `python blender/render.py <視点名> --mode day --out docs/renders` (1枚1分前後)。
 
