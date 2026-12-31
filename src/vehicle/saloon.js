@@ -158,6 +158,17 @@ irradiance += PI * baked;
 }
 #endif`;
 
+// The tone curve takes a little off every colour, up to 0.04. Outside that makes up for the gloss of the sky on everything. In the cab,
+// where most things are black, it swallows them and leaves only their tint: this gives back what the curve is about to take from the dark end.
+const DARK_END = /* glsl */ `#if defined( CAB_DARK ) && defined( TONE_MAPPING )
+{
+  float dark = max(min(gl_FragColor.r, min(gl_FragColor.g, gl_FragColor.b)) * toneMappingExposure, 0.0);
+  float want = mix(dark < 0.08 ? 6.25 * dark * dark : dark - 0.04, dark, CAB_DARK * (1.0 - smoothstep(0.05, 0.3, dark)));
+  gl_FragColor.rgb += ((want < 0.04 ? sqrt(want / 6.25) : want + 0.04) - dark) / toneMappingExposure;
+}
+#endif
+#include <tonemapping_fragment>`;
+
 const PRINTED = /^im_(print|decal|map|cab_print|cab_lit|cab_dial)$/;   // the first texture coordinates are those of a picture
 const PICTURED = /^(saloon_lit|saloon_seat|cab_lit|partition_door|driver_door|((gangway_|front_gangway_|crew_)?door_.*|front_gangway_door)_in)$/;   // surfaces whose light is a picture
 const SHADE = new Matrix4();
@@ -335,6 +346,7 @@ export class Saloon {
     m.defines = { ...m.defines };
     if (picture) m.defines.LIGHT_PICTURE = 1;
     m.defines.PALE = zoneName === 'cab' ? '0.85' : '0.0';       // the dark desk must not take on the blue of the sky
+    if (zoneName === 'cab') m.defines.CAB_DARK = '0.85';
     if (tile) {
       m.defines.DETAIL = 1;
       m.defines.TONE_MEAN = tile.mean.toFixed(4);
@@ -368,7 +380,8 @@ export class Saloon {
         .replace('#include <color_fragment>', DETAIL_COLOR)
         .replace('#include <roughnessmap_fragment>', DETAIL_ROUGH)
         .replace('#include <normal_fragment_maps>', DETAIL_NORMAL)
-        .replace('#include <lights_fragment_maps>', LIGHT);
+        .replace('#include <lights_fragment_maps>', LIGHT)
+        .replace('#include <tonemapping_fragment>', DARK_END);
     };
     m.customProgramCacheKey = () => 'saloon';
     m.needsUpdate = true;
