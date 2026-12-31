@@ -4,6 +4,8 @@ import { readPantograph } from './pantograph.js';
 const DOOR = /^door_([LR])(\d)_([ab])$/;
 const LAMP = /^(head|tail)light_(front|rear)_([LR])/;
 const DOOR_TRAVEL = 0.62;
+const SIDE_LAMP = /^side_lamp_([LR])/;
+const SIDE_LAMP_GLOW = new Color(1, 0.035, 0.015);
 
 // Emissive colours of a lit lens. The head lamps are incandescent sealed beams, the tail lamps red behind a clear lens.
 const LAMPS = {
@@ -26,6 +28,9 @@ export class Car {
     this.root.removeFromParent();
     this.materials = new Set();
     this.doors = [];
+    this.opening = new Map();            // 'L1' .. 'R3' -> 0..1
+    this.sideLamps = { L: [], R: [] };
+    this.saloon = null;                  // see setSaloon
     this.axles = [];
     this.lamps = { head: null, tail: null };
     this.displays = { side: [], front: [] };
@@ -72,10 +77,20 @@ export class Car {
     }
     const door = DOOR.exec(o.name);
     if (door) {
-      this.doors.push({ node: o, side: door[1], closed: o.position.z, direction: door[3] === 'a' ? 1 : -1 });
+      this.doors.push({ node: o, name: o.name, side: door[1], number: Number(door[2]), closed: o.position.z, direction: door[3] === 'a' ? 1 : -1 });
+      this.opening.set(door[1] + door[2], 0);
     }
     const lamp = LAMP.exec(o.name);
     if (lamp && !LAMP.test(o.parent?.name ?? '')) this.#bindLamp(o, lamp[1], lamp[2]);
+    const sideLamp = SIDE_LAMP.exec(o.name);
+    if (sideLamp) {
+      for (const mesh of this.#meshes(o)) {
+        mesh.material = mesh.material.clone();
+        this.materials.add(mesh.material);
+        this.sideLamps[sideLamp[1]].push(mesh.material);
+      }
+      this.#sideLamp(sideLamp[1]);
+    }
     if (/^display_side_[LR]$/.test(o.name)) this.displays.side.push(...this.#meshes(o));
     if (/^display_front_(front|rear)$/.test(o.name)) this.displays.front.push(...this.#meshes(o));
   }
@@ -120,10 +135,62 @@ export class Car {
     this.beamPower = 60;
   }
 
-  /** @param {'L' | 'R'} side @param {number} open 0..1 */
+  /** All doors of one side. @param {'L' | 'R'} side @param {number} open 0..1 */
   setDoors(side, open) {
-    const t = MathUtils.clamp(open, 0, 1) * DOOR_TRAVEL;
-    for (const d of this.doors) if (d.side === side) d.node.position.z = d.closed + d.direction * t;
+    for (const key of this.opening.keys()) if (key[0] === side) this.setDoor(side, Number(key[1]), open);
+  }
+
+  /** One door; its two leaves always move together. @param {'L' | 'R'} side @param {number} number 1..3 from the 中津川 end */
+  setDoor(side, number, open) {
+    const v = MathUtils.clamp(open, 0, 1);
+    this.opening.set(side + number, v);
+    for (const d of this.doors) if (d.side === side && d.number === number) d.node.position.z = d.closed + d.direction * v * DOOR_TRAVEL;
+    this.saloon?.moveLeaves();
+    this.#sideLamp(side);
+  }
+
+  /** The red lamp on the side of the car is lit from the first movement until the last door of that side is shut. */
+  #sideLamp(side) {
+    const on = [...this.opening].some(([key, v]) => key[0] === side && v > 0);
+    for (const m of this.sideLamps[side]) {
+      m.emissive.copy(SIDE_LAMP_GLOW);
+      m.emissiveIntensity = on ? 1.15 : 0;
+    }
+  }
+
+  /** Furnish the car with a loaded saloon, or take it out again with null. */
+  setSaloon(saloon) {
+    this.saloon?.root.removeFromParent();
+    this.saloon = saloon;
+    this.showSaloon(true);
+    if (!saloon) return;
+    this.root.add(saloon.root);
+    saloon.place();
+    saloon.moveLeaves();
+  }
+
+  /** From afar the plain interior of the body does, at a fraction of the cost. @param {boolean} near show the furnished saloon */
+  showSaloon(near) {
+    const furnished = Boolean(this.saloon) && near;
+    if (this.saloon) this.saloon.root.visible = furnished;
+    this.root.getObjectByName('interior_provisional')?.traverse((o) => {
+      if (o.isMesh && (/^mat_interior_/.test(o.material.name) || o.material.name === 'mat_paint_cab_panel')) o.visible = !furnished;
+    });
+  }
+
+  /** Roller blind between cab and saloon; kept for the time the saloon is loaded. @param {'driver' | 'door'} name @param {number} down 1 = lowered */
+  setCabBlind(name, down) {
+    this.saloon?.setBlind(name, down);
+  }
+
+  /** The panes of the body are tinted for the view from outside; somebody inside looks through one of them only. */
+  setInside(inside) {
+    for (const m of this.materials) {
+      if (m.name !== 'mat_glass_window') continue;
+      m.userData.outside ??= m.opacity;
+      m.opacity = inside ? 0.05 : m.userData.outside;
+      m.envMapIntensity = inside ? 0.3 : 1;
+    }
   }
 
   /** @param {number} raise 0 = folded, 1 = raised */
@@ -185,6 +252,7 @@ export class Car {
   }
 
   dispose() {
+    this.saloon?.dispose();
     this.root.removeFromParent();
     this.root.traverse((o) => {
       o.geometry?.dispose();

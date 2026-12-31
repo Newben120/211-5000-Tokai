@@ -55,28 +55,45 @@
 寸法と配置の定義元は `data/interior.json`。配置図は `python scripts/draw_interior.py <出力先>` で同じデータから描く (`docs/interior/`)。★ は試作 (クハ210-5315 の車端1区画) で確かめてから確定する。
 
 ### 構成 ★
-- 内装は車両ごとに別の GLB (`<carId>_interior.glb`) とし、車内へ入る時に読み込む。外から見る時は、車体の GLB に入れた簡易な内装を表示する。
+- 内装は車両ごとに別の GLB (`<carId>_interior.glb`) とし、車内へ入る時に読み込む。車両から 10 m より遠い時は、車体の GLB に入れた簡易な内装 (`interior_provisional`) を表示する (`Car.showSaloon`)。
 - 外から見える乗務員室の内張りと、前面窓の外端の淡色の箱は、Phase 1 と同じ見え方を保つ。
-- 座席、つり革など同じ形のものは、1つの形を複数の位置に置く (インスタンス描画)。
-- 性能: 車内にいる時も、描画する三角形と命令の数は Phase 1 の上限 (120万、1,000回) を超えない。画質は 低・中・高・最高・自動。基準の端末は iPhone 17 Pro。
+- つり革は1つの形を複数の位置に置く (インスタンス描画)。
+- 性能: 車内にいる時も、描画する三角形と命令の数は Phase 1 の上限 (120万、1,000回) を超えない。影を描き直す瞬間だけは、影の分が加わる。画質は 低・中・高・最高・自動 (未実装)。基準の端末は iPhone 17 Pro。
+- 作成の順序: `python blender/interior_art.py` (印刷物の画像) と `python blender/interior_tex.py` (細かい凹凸と座席の布の画像) → `python blender/bake_interior.py <車両ID> --size 2048` → `node scripts/pack.mjs <車両ID>_interior`。画像は `assets/web/interior/`。
 
-### ノード名 ★
+### ノード名 ★ (試作で作ったもの)
 ```
-<carId>_interior
-├─ saloon                       壁、床、天井、荷棚、手すり
-├─ gangway_door_<front|rear>    車両間の貫通扉 (引戸)
-├─ blind_<L|R>_<n>              日よけ
-├─ side_lamp_<L|R>              車側灯のレンズ (車体側)
+<carId>_interior                extras.light = 光の画像の倍率 [蛍光灯, 昼光]
+├─ saloon_lit                   大きな面 (壁、床、天井)。光は画像
+├─ saloon_seat                  座席の布。1組目の UV は布の絵、2組目は光の画像
+├─ saloon_fine                  細かい部品。光は頂点の UV に入れた値
+├─ saloon_glass / saloon_lamp / saloon_print      ガラス / 蛍光灯 / 印刷物
+├─ straps                       つり革。extras.places = [x, y, z, 棒の向き, 色] の並び、extras.light = 光
+│  ├─ strap_grey
+│  └─ strap_orange
+├─ door_<L|R><1..3>_<a|b>_in    戸の内側 (_fine、_print を子に持つ)。車体側の同名の戸に付いて動く
 ├─ cutout_lamp_<L|R>_<1|3>      締切灯
-├─ saloon_lamp_<n>              客室の蛍光灯
-└─ cab                          先頭車のみ
-   ├─ partition_door            客室との仕切り扉
-   ├─ crew_door_<L|R>           乗務員室扉
-   ├─ front_gangway_door        前面貫通扉 (開閉のみ。幌の接続は Phase 3)
-   ├─ master_controller / brake_valve / reverser     ハンドル
-   ├─ gauge_speed / gauge_pressure / gauge_voltage   計器の針
-   └─ lamp_doors_closed         戸閉灯
+└─ cab_blind_<driver|door>      乗務員室との仕切りの遮光幕。原点は上端。cab_blind_<名前>_rail = 下端の棒
 ```
+車側灯のレンズは車体側の `side_lamp_<L|R>`。クモハだけにあるもう1つの灯は `side_lamp_other_<L|R>` (用途未確認、点灯しない)。
+
+### ノード名の予定 (手順3以降)
+```
+gangway_door_<front|rear>    車両間の貫通扉 (引戸)
+blind_<L|R>_<n>              日よけ
+cab                          先頭車のみ
+├─ partition_door            客室との仕切り扉
+├─ crew_door_<L|R>           乗務員室扉
+├─ front_gangway_door        前面貫通扉 (開閉のみ。幌の接続は Phase 3)
+├─ master_controller / brake_valve / reverser     ハンドル
+├─ gauge_speed / gauge_pressure / gauge_voltage   計器の針
+└─ lamp_doors_closed         戸閉灯
+```
+
+### 車内の光 ★
+- 蛍光灯の光と昼光を、別々に Blender (Cycles) で計算して画像にする (`<車両ID>_lamp.webp`、`_day.webp`)。値は平方根で入れてある。倍率 `light` を掛けると、中央値の面の明るさが 1 になる。
+- ビューアは時間帯ごとの強さ (`src/viewer/lighting.js` の `inside`) を掛けて足す。蛍光灯を消すと蛍光灯の画像だけが 0 になる。
+- 直射日光は計算済みの画像に含めず、ビューアの影で描く。映り込みは、扉の前の3か所で客室を撮って使う。
 
 ### 扉と車側灯
 - 開閉は `data/interior.json` の `doorway.motion` の曲線で動かす。1つの扉の左右の戸はそろって動く。
@@ -84,6 +101,13 @@
 - 車側灯は車両と側ごと。その側の扉が1つでも開いている間は点灯し、最後の扉が閉まり終わった時に消える。両先頭車の戸閉灯は、編成の全部の扉が閉まった時に点灯する。
 - 一部締切では中央の扉だけを開け、締切灯を点ける。
 - 通知 (音響や運転シミュレーター用、音は鳴らさない): `door:start`、`door:end`、`doors:allClosed`。内容は車両ID、側、扉番号、開閉の向き。
+
+### つり革と揺れ
+- つり革は1本ずつ、棒を軸にした振り子として計算する (`src/vehicle/straps.js`)。揺れは切り替えられる。
+- 車体の加速度は `Viewer.setMotion({lateral, longitudinal, vertical})` (m/s²) か、`Formation.update(dt, { speed, motion })` で渡す。渡さない時は、速度の変化と車体の揺れをビューアが作る (`src/viewer/ride.js`)。
+
+### 遮光幕
+- `Viewer.drawBlind(car, 'driver' | 'door', down)` で動かして上げ下げする。`Car.setCabBlind(name, 0..1)` は位置を直接決める (1 = 下りた状態、初期値)。
 
 ### 視点とホーム
 - 車内の視点は歩行。壁、座席、閉じた扉を通り抜けない。乗務員室へ入り、運転席に座る視点を持つ。

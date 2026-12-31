@@ -1,6 +1,7 @@
 import formationData from '../data/formation.json';
 import dimensions from '../data/dimensions.json';
 import displays from '../data/displays.json';
+import interior from '../data/interior.json';
 import { loadFormation } from './vehicle/index.js';
 import { Viewer } from './viewer/viewer.js';
 import { createFatal, createLoadError, createProgress } from './ui/messages.js';
@@ -10,6 +11,7 @@ import './ui/style.css';
 
 const placeholder = new URLSearchParams(location.search).get('placeholder') === '1';
 const folder = placeholder ? 'placeholder/' : '';
+const models = `${import.meta.env.BASE_URL}${folder}`;
 
 const canvas = h('canvas', {
   tabindex: 0, role: 'application', 'aria-label': '211系5000番台 K20編成の3D表示。矢印キーで視点を回転します。',
@@ -23,6 +25,8 @@ function start() {
       canvas,
       compact: Math.min(screen.width, screen.height) < 600,
       reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+      models,
+      interior,
     });
   } catch (error) {
     console.warn(error);
@@ -45,7 +49,8 @@ async function main() {
     formation: formationData,
     dimensions,
     displays,
-    resolveUrl: (car) => `${import.meta.env.BASE_URL}${folder}${car.id}.glb`,
+    interior,
+    resolveUrl: (car) => `${models}${car.id}.glb`,
     onProgress: progress.update,
   });
   progress.root.remove();

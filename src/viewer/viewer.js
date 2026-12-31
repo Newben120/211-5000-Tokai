@@ -4,18 +4,25 @@ import {
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { FlyControls } from './fly.js';
 import { Halos } from './halos.js';
+import { Inside } from './inside.js';
 import { Lighting, LIGHTING } from './lighting.js';
+import { Ride } from './ride.js';
 import { Shading } from './shading.js';
 import { Track } from './track.js';
 import { resolveView } from './views.js';
+import { WalkControls } from './walk.js';
 
 const FOV = 28;
+const FOV_INSIDE = { wide: 58, tall: 76 }; // vertical, for a landscape and for a portrait screen
 const BED_Y = -0.2; // below this the camera is under the track bed and the bed is hidden
 
 /** Scene, camera and on-demand rendering around a Formation. */
 export class Viewer {
-  /** @param {{canvas: HTMLCanvasElement, compact: boolean, reducedMotion: boolean}} options compact = phone-sized device */
-  constructor({ canvas, compact, reducedMotion }) {
+  /**
+   * @param {{canvas: HTMLCanvasElement, compact: boolean, reducedMotion: boolean, models: string, interior: object}} options
+   *   compact = phone-sized device; models = folder of the car models; interior = data/interior.json
+   */
+  constructor({ canvas, compact, reducedMotion, models, interior }) {
     this.canvas = canvas;
     this.reducedMotion = reducedMotion;
     this.maxPixelRatio = compact ? 1.5 : 2;
@@ -44,6 +51,12 @@ export class Viewer {
     this.orbit.addEventListener('change', () => this.invalidate());
     this.orbit.addEventListener('start', () => this.#takeOver());
     this.fly = new FlyControls(this.camera, canvas, () => this.invalidate());
+    this.walk = new WalkControls(this.camera, canvas, () => this.invalidate());
+    this.inside = new Inside({ renderer: this.renderer, scene: this.scene, base: models, interior });
+    this.ride = new Ride();
+    this.blinds = new Map();             // 'carId/name' -> blind in the hand of the visitor
+    this.swayOn = !reducedMotion;
+    this.motion = null;                  // acceleration given from outside, see setMotion
     this.mode = 'orbit';
 
     this.formation = null;
@@ -100,6 +113,7 @@ export class Viewer {
     this.lightingId = id;
     this.lighting.set(id);
     this.formation?.setEmission(LIGHTING[id].emission);
+    this.inside.setLevel(LIGHTING[id].inside);
     this.halos.strength = LIGHTING[id].emission.halo;
     this.invalidate();
   }
@@ -107,6 +121,71 @@ export class Viewer {
   /** @param {number} speed m/s */
   setSpeed(speed) {
     this.speed = speed;
+    this.invalidate();
+  }
+
+  // ---- Saloon ----
+
+  /**
+   * Stand in a saloon; it is loaded on the first visit.
+   * @param {import('../vehicle/index.js').Car} car
+   * @param {{x: number, z: number, yaw: number, pitch?: number, posture?: 'stand' | 'sit'}} place in the frame of the car
+   */
+  async enterSaloon(car, place, onProgress) {
+    await this.loadSaloon(car, onProgress);
+    this.setCameraMode('walk');
+    this.onModeChange?.('walk');
+    if (this.inside.car !== car) this.inside.enter(car, this.formation.cars);
+    this.lighting.setInside(true);
+    this.walk.enter({ space: this.inside.space(car), origin: car.root.position, ...place });
+    this.ride.jump(this.speed);
+    this.#updateLens();
+    this.vehicleChanged();
+  }
+
+  /** Load the furnished saloon of a car, so that it is there when a door opens. */
+  async loadSaloon(car, onProgress) {
+    const had = Boolean(car.saloon);
+    await this.inside.ensure(car, onProgress);
+    if (!had) this.vehicleChanged();
+  }
+
+  setSaloonLamps(on) {
+    this.inside.setLamps(on);
+    this.invalidate();
+  }
+
+  /** Draw a blind between cab and saloon up or down, at the pace of a hand. @param {'driver' | 'door'} name @param {boolean} down */
+  drawBlind(car, name, down) {
+    const now = this.blinds.get(`${car.id}/${name}`)?.at ?? 1;
+    this.blinds.set(`${car.id}/${name}`, { car, name, at: now, to: down ? 1 : 0 });
+    this.invalidate();
+  }
+
+  #stepBlinds(dt) {
+    let moving = false;
+    for (const b of this.blinds.values()) {
+      if (b.at === b.to) continue;
+      const step = dt / (b.to ? 1.3 : 1.0);
+      b.at = b.at < b.to ? Math.min(b.at + step, b.to) : Math.max(b.at - step, b.to);
+      b.car.setCabBlind(b.name, b.at);
+      moving = true;
+      if (b.at !== b.to) continue;
+      this.inside.forgetProbes();
+      this.vehicleChanged();
+    }
+    return moving;
+  }
+
+  /** Straps swing with the ride, or hang still. */
+  setSway(on) {
+    this.swayOn = on;
+    this.invalidate();
+  }
+
+  /** Acceleration of the cars from a driving simulator in m/s² (+x, +z, +y); null returns to the viewer's own ride. */
+  setMotion(motion) {
+    this.motion = motion;
     this.invalidate();
   }
 
@@ -134,8 +213,15 @@ export class Viewer {
 
   setCameraMode(mode) {
     if (mode === this.mode) return;
+    const wasInside = this.mode === 'walk';
     this.mode = mode;
     this.#takeOver();
+    if (wasInside) {
+      this.inside.enter(null);
+      this.lighting.setInside(false);
+      this.#updateLens();
+      this.vehicleChanged();
+    }
     if (mode === 'orbit') {
       // Continue around the point the camera is looking at.
       const ahead = this.camera.getWorldDirection(new Vector3());
@@ -144,6 +230,7 @@ export class Viewer {
     }
     this.orbit.enabled = mode === 'orbit';
     this.fly.setEnabled(mode === 'fly');
+    this.walk.setEnabled(mode === 'walk');
     if (mode === 'orbit') this.orbit.update();
     this.invalidate();
   }
@@ -159,7 +246,7 @@ export class Viewer {
     const free = this.#free();
     const view = this.formation && resolveView(id, this.formation, car, { portrait: free.w < free.h });
     if (!view) return false;
-    if (this.mode === 'fly') this.#leaveFlyForView();
+    if (this.mode !== 'orbit') this.#leaveFlyForView();
     this.preset = { id, car };
     const target = view.box.getCenter(new Vector3());
     const right = new Vector3(0, 1, 0).cross(view.dir).normalize();
@@ -272,9 +359,14 @@ export class Viewer {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.maxPixelRatio) * this.scale);
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
-    this.#updateProjection();
+    this.#updateLens();
     // A resized canvas is blank until the next frame, so draw at once.
     this.#render();
+  }
+
+  #updateLens() {
+    this.camera.fov = this.mode !== 'walk' ? FOV : this.camera.aspect < 1 ? FOV_INSIDE.tall : FOV_INSIDE.wide;
+    this.#updateProjection();
   }
 
   #updateProjection() {
@@ -301,14 +393,26 @@ export class Viewer {
       this.#stepFlight(step);
       active = true;
     } else if (this.mode === 'orbit' && this.orbit.enableDamping) this.orbit.update();
-    active = this.fly.update(step) || active;
+    active = this.fly.update(step) || this.walk.update(step) || this.#stepBlinds(step) || active;
 
     let nextIn = Infinity;
     if (this.formation) {
       // The signs keep real time; the wheels follow the shortened step, like the track, when frames are far apart.
-      const r = this.formation.update(dt, { speed: dt > 0 ? this.speed * (step / dt) : 0 });
-      if (this.speed) {
-        if (!this.reducedMotion) this.track.scroll(this.speed * step);
+      // Inside, the set gathers and loses speed like a train, because the straps show it.
+      const riding = this.mode === 'walk' && this.ride.update(step, this.speed);
+      if (this.mode !== 'walk') this.ride.jump(this.speed);
+      const { speed } = this.ride;
+      const motion = this.swayOn ? this.motion ?? this.ride.motion : undefined;
+      const r = this.formation.update(dt, { speed: dt > 0 ? speed * (step / dt) : 0, motion });
+      if (r.doors) this.renderer.shadowMap.needsUpdate = true;
+      else if (this.doorsMoved && this.mode === 'walk') {       // the open doorway shows in the reflections
+        this.inside.forgetProbes();
+        this.dirty = true;
+      }
+      this.doorsMoved = r.doors;
+      active ||= riding;
+      if (speed) {
+        if (!this.reducedMotion) this.track.scroll(speed * step);
         active = true;
       }
       active ||= r.active;
@@ -348,7 +452,8 @@ export class Viewer {
     const p = camera.position;
     // Near plane from the distance to the nearest surface, so depth precision follows the viewing distance.
     const gap = this.box.isEmpty() ? 10 : this.box.distanceToPoint(p);
-    camera.near = MathUtils.clamp(Math.min(gap, Math.abs(p.y)) * 0.4, 0.02, 4);
+    const walking = this.mode === 'walk';
+    camera.near = walking ? 0.04 : MathUtils.clamp(Math.min(gap, Math.abs(p.y)) * 0.4, 0.02, 4);
     camera.far = 420 + camera.near;
     camera.updateProjectionMatrix();
     // From below the track there is nothing to shade the floor, and the ground's light is brought up for inspection.
@@ -360,9 +465,11 @@ export class Viewer {
     this.halos.update(camera);
     const reach = this.mode === 'orbit' ? p.distanceTo(this.orbit.target) : gap;
     const focus = this.mode === 'orbit' ? this.orbit.target.z : p.z;
-    if (reach < 22) lighting.setFocus(MathUtils.clamp(focus, -40, 40), 13);
+    if (walking) lighting.setFocus(this.inside.car.root.position.z, 10.5);
+    else if (reach < 22) lighting.setFocus(MathUtils.clamp(focus, -40, 40), 13);
     else lighting.setFocus(0, 42);
     track.setDetail(reach < 22 ? focus : null);
+    this.inside.prepare(camera);
     this.renderer.render(this.scene, camera);
   }
 
@@ -402,6 +509,8 @@ export class Viewer {
     this.resizeObserver.disconnect();
     this.orbit.dispose();
     this.fly.dispose();
+    this.walk.dispose();
+    this.inside.dispose();
     this.formation?.dispose();
     this.halos.dispose();
     this.track.dispose();

@@ -153,7 +153,7 @@
   "displayBox": {"value": [0.68, 0.82, 3.132, 3.393], "confidence": "measured", "ref": "N4-08, N5-11", "note": "黒い窓。用途は未確認"},
   "upperRight": {"value": [0.835, 1.319, 3.113, 3.394], "confidence": "measured", "ref": "N4-08"},
   "speaker": {"value": [0.959, 3.181], "confidence": "measured", "ref": "N4-08"},
-  "numberPlate": {"value": [0.62, 0.97, 3.41, 3.45], "confidence": "measured", "ref": "N4-08"},
+  "numberPlate": {"value": [0.644, 0.97, 3.41, 3.45], "confidence": "measured", "ref": "N4-08", "note": "文字の範囲。札の形 (両端をねじ止めした細い板) は モハ210-5049 の写真 (N10) から"},
   "sosSign": {"value": [0.55, 0.66, 2.96, 3.09], "confidence": "measured", "ref": "N5-11"}
  },
  "strapRule": {
@@ -431,13 +431,14 @@
     }
    ],
    "ceiling": {
-    "ads": [-6.5, -4.333, -2.167, 0.0, 2.167, 4.333, 6.5],
+    "ads": [-4.333, -2.167, 0.0, 2.167, 4.333, 6.5],
     "lamps": [-6.5, -4.875, -3.25, -1.625, 0.0, 1.625, 3.25, 4.875, 6.5, 8.125],
     "shortLamps": [
      {"side": "both", "z": [-8.0, -7.55], "confidence": "measured", "ref": "N4-08", "note": "乗務員室の手前だけ短い管。長さは読み 0.45 m で、管の規格は未確認"},
      {"side": "mountain", "z": [7.55, 8.0], "confidence": "estimated", "note": "便所の壁が天井まであるため、山側の端も短い管と推定。海側は通常の管"}
     ],
     "grilles": [[6.5, 8.667], [4.333, 6.5], [0, 2.167], [-2.167, 0], [-6.5, -4.333], [-8.25, -6.5]],
+    "adsNote": "乗務員室寄りの扉中心 (z=-6.5) には、同形車の写真で中吊りが見えない (N4-08)",
     "confidence": {"ads": "measured", "lamps": "measured", "grilles": "estimated"},
     "lampException": "クハの z=8.125 は海側だけ",
     "note": "グリルの区間は、写真で見えた区間と補助送風機6台 (W1) からの推定。冷房装置の真下 (扉1-2間、2-3間の中ほど) は平らな板と考えた"

@@ -522,8 +522,19 @@ def build_sides(cx):
             tr.cyl((side * (HALF + .004), y, z), Q['radius'], .03, 'x', 'mat_paint_black', 24, bevel=.006)
             if z > 0 or car['id'].startswith('kumoha'):
                 y = Q['yInBand']
-                tr.cyl((side * (HALF + .002), y, z), Q['radius'] + .004, .012, 'x', 'mat_stainless_dull', 24, bevel=.002)
-                tr.cyl((side * (HALF + .006), y, z), Q['radius'], .03, 'x', 'mat_glass_frit', 24, bevel=.010)
+                if car['id'].startswith('saha'):              # first series: upright lens that reaches below the band (V1)
+                    w, h, y = *Q['capsule']['size'], Q['capsule']['yCentre']
+                    pts = lambda g: rrect(z, y, w + 2 * g, h + 2 * g, w / 2 + g, 10)
+                    X = sorted((side * (HALF - .004), side * (HALF + .008)))
+                    tr.prism(pts(0), 'x', *X, 'mat_stainless_dull', .003)
+                    lens = lambda b: b.prism(pts(-.006), 'x', *sorted((side * HALF, side * (HALF + .030))), 'mat_lens_side_clear', .012)
+                else:
+                    tr.cyl((side * (HALF + .002), y, z), Q['radius'] + .004, .012, 'x', 'mat_stainless_dull', 24, bevel=.002)
+                    lens = lambda b: b.cyl((side * (HALF + .006), y, z), Q['radius'], .03, 'x', 'mat_lens_side_red', 24, bevel=.010)
+                b = Build()
+                lens(b)
+                # the lamp towards the cab (or Nakatsugawa) is lit while a door of its side is open
+                cx.out(b, ('side_lamp_' if z > 0 else 'side_lamp_other_') + ('L' if side * cx.s > 0 else 'R'), loc=(side * HALF, y, z))
         for d, q in ((DOORS[0], -1), (DOORS[-1], 1)):        # door cut-out indicators beside the end doors
             P = SIDE['cutoutPlate']
             zz, X = d + q * (.65 + .055 + P['size'][0] / 2 + .003), side * HALF
@@ -691,7 +702,7 @@ def build_interior(cx):
     car, cab = cx.car, bool(cx.car['cab'])
     n = node('interior_provisional', cx.parent)
     n['provisional'] = True
-    zf = 8.15 if cab else MID_Z - .05
+    zf = 8.26 if cab else MID_Z - .05                             # just behind the partition of the finished saloon
     o = _obj(shell_bm(zf, inset=.085, bottom=1.14, rear=REAR_Z + .05), '_lin')
     cut(o, [shell_bm(zf - .02, inset=.10, bottom=1.18, rear=REAR_Z + .07)])
     cut(o, [c for c in cutters_for(car, lining=True)])

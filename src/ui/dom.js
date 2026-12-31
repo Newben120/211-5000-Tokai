@@ -48,7 +48,14 @@ export function slider({ label, min = 0, max = 100, step = 1, value = 0, format,
       oninput(n);
     },
   });
-  return h('div', { class: 'slider' }, h('label', { for: id, text: label }), output, input);
+  const root = h('div', { class: 'slider' }, h('label', { for: id, text: label }), output, input);
+  /** Show another value without calling oninput. */
+  root.set = (n) => {
+    input.value = n;
+    output.textContent = format(n);
+    input.setAttribute('aria-valuetext', format(n));
+  };
+  return root;
 }
 
 const ICONS = {

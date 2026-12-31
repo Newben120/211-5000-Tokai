@@ -23,4 +23,6 @@
 - 配置図の作り直し: `python scripts/draw_interior.py <出力先>` で SVG を書き出し、Chromium で画像にする。
 - いま窓の奥に見えるのは、`blender/parts/body.py` の `build_interior()` が作る仮の内装 (`interior_provisional`)。ここを実車どおりの内装に置き換える。
 - 運転室の内張りと、前面窓の外端の淡色の箱は、外から見える部分として Phase 1 で写真に合わせてある。内装を作るときもこの見え方を保つ。
+- 内装の再生成: `python blender/interior_art.py`、`python blender/interior_tex.py`、`python blender/bake_interior.py kuha210-5315 --size 2048 --samples 40 --part-samples 48` (4コアで10分以上)、`node scripts/pack.mjs kuha210-5315_interior` の順。形や色だけを見るなら `--size 1024 --samples 16 --part-samples 16` (約2分)。
+- 内装の確認: `npm run build` の後に `node scripts/test_viewer.cjs inside`。
 - 車体の外形と窓の開口は `data/dimensions.json` と `CONTRACT.md` に従う。

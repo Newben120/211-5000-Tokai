@@ -125,7 +125,7 @@ exports.sign = async ({ page, click, option, tab, settle, shot, ok }) => {
 
 /** Phone layout and touch. */
 exports.phone = async ({ page, tab, settle, shot, camera, ok }) => {
-  const TABS = ['視点', '照明', '表示器', '機器'];
+  const TABS = ['視点', '車内', '照明', '表示器', '機器'];
   await shot('start');
   const fit = await state(page, () => ({ w: document.documentElement.scrollWidth, i: innerWidth }));
   ok('no sideways scroll', fit.w <= fit.i, JSON.stringify(fit));
@@ -151,4 +151,100 @@ exports.phone = async ({ page, tab, settle, shot, camera, ok }) => {
   const c = await camera();
   ok('pinch zooms', b.join() !== c.join(), `${b} -> ${c}`);
   await shot('closed');
+};
+
+/** Saloon: going in, walking against walls, sitting, lamps, straps, doors with their side lamps, going out again. */
+exports.inside = async ({ page, click, tab, settle, shot, ok }) => {
+  const at = () => state(page, () => { const { viewer } = window.k20; return [...viewer.walk.at.toArray(), viewer.walk.euler.y].map((n) => +n.toFixed(2)); });
+  await tab('車内');
+  await page.getByRole('button', { name: 'クハ210-5315 乗務員室側に入る' }).click();
+  await page.waitForFunction(() => window.k20.viewer.mode === 'walk', null, { timeout: 60000 });
+  await settle();
+  const seen = await state(page, () => {
+    const { viewer, formation } = window.k20;
+    const car = formation.car('kuha210-5315');
+    return { fov: viewer.camera.fov, saloon: car.saloon?.root.name, bogie: car.root.getObjectByName('bogie_1').visible, places: car.saloon.sway?.straps.length };
+  });
+  ok('in the saloon', seen.fov > 40 && seen.saloon && !seen.bogie, JSON.stringify(seen));
+  await shot('bay');
+  // Steps of the walk are taken directly: frames are slow here.
+  const walk = (x, y, s) => state(page, ([a, b, t]) => { const w = window.k20.viewer.walk; w.setStick(a, b); for (let i = 0; i < t * 30; i++) w.update(1 / 30); w.setStick(0, 0); }, [x, y, s]);
+  const a = await at();
+  await page.locator('canvas').focus(); await page.keyboard.down('KeyW'); await page.waitForTimeout(700); await page.keyboard.up('KeyW');
+  const b = await at();
+  ok('W walks forward', b[2] < a[2] - 0.05, `${a} -> ${b}`);
+  await walk(0, -1, 12);
+  const c = await at();
+  ok('stops at the wall of the cab', c[2] > -8.15 && c[2] < -7.8, `${c}`);
+  await walk(1, 0, 4);
+  const d = await at();
+  ok('stops at the seat', Math.abs(d[0]) < 0.7 && Math.abs(d[0]) > 0.4, `${d}`);
+  await click('座席に座る');
+  const e = await at();
+  ok('sits down', Math.abs(e[0]) > 0.9 && await state(page, () => window.k20.viewer.walk.eye < 1.3), `${e}`);
+  await click('立つ');
+  const straps = () => state(page, () => { const { sway } = window.k20.formation.car('kuha210-5315').saloon; return Math.max(...sway.straps.map((s) => Math.abs(s.a))); });
+  ok('straps hang still', await straps() < 0.001);
+  const swing = await state(page, () => {
+    const { sway } = window.k20.formation.car('kuha210-5315').saloon;
+    let most = 0;
+    for (let i = 0; i < 300; i++) { sway.update(1 / 60, { lateral: Math.sin(i / 9) * 0.5, longitudinal: 0.3 }); most = Math.max(most, ...sway.straps.map((s) => Math.abs(s.a))); }
+    let still = 0;
+    while (sway.moving && still < 6000) { sway.update(1 / 60); still += 1; }
+    return { most, rest: still / 60 };
+  });
+  ok('straps swing and come to rest', swing.most > 0.03 && swing.most < 0.75 && swing.rest > 2 && swing.rest < 60, JSON.stringify(swing));
+  const light = () => state(page, () => window.k20.formation.car('kuha210-5315').saloon.uniforms.lampLevel.value.toArray());
+  const on = await light();
+  await page.getByRole('tabpanel', { name: '車内' }).getByRole('checkbox', { name: '客室の蛍光灯' }).click();
+  const off = await light();
+  ok('lamps go out', on[0] > 0.1 && off[0] < 0.01, `${on} -> ${off}`);
+  await page.getByRole('tabpanel', { name: '車内' }).getByRole('checkbox', { name: '客室の蛍光灯' }).click();
+
+  // Doors: driven by hand, because the timing of frames here says nothing.
+  const doors = await state(page, () => {
+    const { formation } = window.k20;
+    const events = [];
+    const stop = formation.doors.listen((type, x) => events.push([type, x.carId, x.door]));
+    const lamps = () => formation.cars.map((c) => +(c.sideLamps.R[0]?.emissiveIntensity > 0));
+    const open = () => formation.cars.map((c) => ['R1', 'R2', 'R3'].map((k) => +c.opening.get(k).toFixed(2)));
+    const run = (t) => { for (let i = 0; i < t * 60; i++) formation.update(1 / 60, { speed: 0 }); };
+    const r = { before: lamps() };
+    formation.openDoors('R'); run(0.6); r.half = open(); run(2.2); r.open = open(); r.lit = lamps();
+    r.leaf = formation.car('kuha210-5315').saloon.root.getObjectByName('door_R2_a_in')?.position.z;
+    formation.closeDoors('R'); run(2.4); r.closing = lamps(); run(1.2); r.closed = open(); r.out = lamps();
+    formation.openDoors('R', { centreOnly: true }); run(3); r.centre = open(); r.cutout = formation.doors.cutout.R; formation.closeDoors('R'); run(3.4); r.end = open();
+    stop();
+    r.events = events.filter((q) => q[0] === 'door:start').length; r.all = events.filter((q) => q[0] === 'doors:allClosed').length;
+    return r;
+  });
+  const flat = (l) => l.flat();
+  ok('doors open fully', flat(doors.open).every((v) => v === 1), JSON.stringify(doors.open));
+  ok('no two doors quite alike', new Set(flat(doors.half)).size > 2 && Math.max(...flat(doors.half)) - Math.min(...flat(doors.half)) < 0.12, JSON.stringify(doors.half));
+  ok('side lamps', !doors.before.some(Boolean) && doors.lit.every(Boolean) && doors.closing.every(Boolean) && !doors.out.some(Boolean), `${doors.before} | ${doors.lit} | ${doors.closing} | ${doors.out}`);
+  ok('doors shut', flat(doors.closed).every((v) => v === 0) && flat(doors.end).every((v) => v === 0));
+  ok('centre door only', doors.centre.every(([x, y, z]) => x === 0 && y === 1 && z === 0) && doors.cutout, JSON.stringify(doors.centre));
+  ok('door events', doors.events === 12 + 12 + 4 + 4 && doors.all === 2, `${doors.events} ${doors.all}`);
+  // Roller blinds between cab and saloon.
+  const blind = () => state(page, () => { const { root } = window.k20.formation.car('kuha210-5315').saloon; return ['driver', 'door'].map((n) => +root.getObjectByName(`cab_blind_${n}`).scale.y.toFixed(2)); });
+  const drawn = (v) => page.waitForFunction((x) => Math.abs(window.k20.formation.car('kuha210-5315').saloon.root.getObjectByName('cab_blind_door').scale.y - x) < 0.02, v, { timeout: 60000 });
+  const down = await blind();
+  await click('仕切り扉の窓の幕を上げる'); await drawn(0);
+  const up = await blind();
+  await shot('blind');
+  await click('仕切り扉の窓の幕を下げる'); await drawn(1);
+  const again = await blind();
+  ok('blind goes up and down', down[1] === 1 && up[1] < 0.05 && up[0] === down[0] && again[1] === 1, `${down} -> ${up} -> ${again}`);
+
+  await click('車外に出る');
+  await settle();
+  const out = await state(page, () => { const { viewer, formation } = window.k20; return [viewer.mode, viewer.camera.fov, formation.car('kuha210-5315').root.getObjectByName('bogie_1').visible]; });
+  ok('outside again', out[0] === 'orbit' && out[1] < 30 && out[2], out.join());
+  const seenFrom = (x) => state(page, (d) => {
+    const { viewer, formation } = window.k20; const car = formation.car('kuha210-5315');
+    viewer.camera.position.set(-d, 2.5, car.root.position.z); viewer.inside.prepare(viewer.camera);
+    return [car.saloon.root.visible, car.root.getObjectByName('interior_shell').children.some((o) => o.visible && /^mat_interior_/.test(o.material?.name))];
+  }, x);
+  const [near, far] = [await seenFrom(5), await seenFrom(30)];
+  ok('furnished saloon only close by', near[0] && !near[1] && !far[0] && far[1], `${near} | ${far}`);
 };

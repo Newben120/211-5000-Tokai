@@ -10,7 +10,8 @@
     "models": "python blender/build.py && node scripts/pack.mjs",
     "test:desk": "node scripts/test_viewer.cjs desk",
     "test:sign": "node scripts/test_viewer.cjs sign",
-    "test:phone": "node scripts/test_viewer.cjs phone"
+    "test:phone": "node scripts/test_viewer.cjs phone",
+    "test:inside": "node scripts/test_viewer.cjs inside"
   },
   "dependencies": {
     "three": "^0.188.0"

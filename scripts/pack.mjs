@@ -1,7 +1,7 @@
 // Turns the raw export (build/<id>.glb) into the web model (assets/web/<id>.glb).
 // No shape is removed: static neighbours that share a material are joined and the numbers are Draco coded.
-//   node scripts/pack.mjs [carId ...]
-import { statSync } from 'node:fs';
+//   node scripts/pack.mjs [carId ...]              also packs build/<id>_interior.glb where it exists
+import { existsSync, statSync } from 'node:fs';
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { dedup, draco, join, prune } from '@gltf-transform/functions';
@@ -14,8 +14,9 @@ const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies(
 const tris = (doc) => doc.getRoot().listNodes().reduce((n, o) => n + (o.getMesh()?.listPrimitives() ?? []).reduce((a, p) => a + (p.getIndices() ?? p.getAttribute('POSITION')).getCount() / 3, 0), 0);
 const draws = (doc) => doc.getRoot().listNodes().reduce((n, o) => n + (o.getMesh()?.listPrimitives().length ?? 0), 0);
 const ids = process.argv.slice(2);
-for (const { id } of formation.cars) {
-  if (ids.length && !ids.includes(id)) continue;
+for (const id of formation.cars.flatMap((c) => [c.id, `${c.id}_interior`])) {
+  if (ids.length && !ids.some((i) => id.startsWith(i))) continue;
+  if (id.endsWith('_interior') && !existsSync(`build/${id}.glb`)) continue;
   const from = `build/${id}.glb`, to = `assets/web/${id}.glb`;
   const doc = await io.read(from);
   const before = [tris(doc), draws(doc)];

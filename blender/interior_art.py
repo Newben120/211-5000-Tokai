@@ -372,7 +372,7 @@ def notice_manner():
 # ---- map of the stops over the doors ---------------------------------------------------------
 # "停車駅ご案内" (stops of each kind of train) in the Nagoya area, one line per kind of train. The arrangement (which line runs where, distances between
 # stations, places of title, legend, line names and notes) is measured from N2 (K9 set); colours of the kinds of train and stops
-# from W4, station numbers from W5. What the photograph does not show (Kansai line, small print) is a reconstruction.
+# from N12, station numbers from N11. What the photograph does not show (Kansai line, small print) is a reconstruction.
 KIND = {'t': ('特別快速', (244, 190, 20)), 's': ('新快速', (240, 120, 30)), 'k': ('快速', (30, 100, 190)), 'q': ('区間快速', (40, 150, 80)), 'f': ('普通', (44, 44, 48))}
 TOKAIDO = ('米原 醒ケ井 近江長岡 柏原 関ケ原 垂井 大垣 穂積 西岐阜 岐阜 木曽川 尾張一宮 稲沢 清洲 枇杷島 名古屋 尾頭橋 金山 熱田 笠寺 大高 南大高 共和 大府 逢妻 刈谷 野田新町 東刈谷 三河安城 安城 西岡崎 岡崎 相見 幸田 '
            '三ケ根 三河塩津 蒲郡 三河三谷 三河大塚 愛知御津 西小坂井 豊橋 二川 新所原 鷲津 新居町 弁天島 舞阪 高塚 浜松').split()

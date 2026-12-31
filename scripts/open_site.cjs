@@ -3,7 +3,7 @@ const http = require('http'), fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const ROOT = process.env.DIST || path.join(__dirname, '..', 'dist');
 const SITE = process.env.SITE;
-const TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.glb': 'model/gltf-binary', '.png': 'image/png', '.wasm': 'application/wasm' };
+const TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.glb': 'model/gltf-binary', '.png': 'image/png', '.webp': 'image/webp', '.wasm': 'application/wasm' };
 
 /** @returns {Promise<{page: import('playwright').Page, log: string[], close: () => Promise<void>}>} log: errors and warnings of the page */
 exports.openSite = async (contextOptions) => {
@@ -18,6 +18,10 @@ exports.openSite = async (contextOptions) => {
   page.on('pageerror', (e) => log.push(`pageerror ${e.message}`));
   page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall|swiftshader/i.test(m.text())) log.push(m.text().slice(0, 200)); });
   await page.goto(`${SITE || `http://localhost:${server.address().port}/`}?debug`);
-  await page.waitForFunction(() => window.k20, null, { timeout: 90000 });
+  // A script error before the page is ready ends the wait at once.
+  await Promise.race([
+    page.waitForFunction(() => window.k20, null, { timeout: 90000 }),
+    new Promise((_, no) => { const t = setInterval(() => { const e = log.find((l) => l.startsWith('pageerror')); if (e) { clearInterval(t); no(new Error(e)); } }, 300); t.unref(); }),
+  ]);
   return { page, log, close: async () => { await browser.close(); server.close(); } };
 };

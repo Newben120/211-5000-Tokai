@@ -2,6 +2,7 @@ import { BackSide, DirectionalLight, Group, Mesh, PMREMGenerator, Scene, ShaderM
 
 // Four lighting set-ups. Sky and reflections come from one procedural shader; nothing is downloaded.
 // Colours are linear radiance, so they are given as numbers and not as display colours.
+// inside: light on an average white surface in the saloon, from its lamps and from the sky, and the exposure for a view from there.
 
 const dir = (azimuth, elevation) => {
   const a = (azimuth * Math.PI) / 180;
@@ -17,6 +18,7 @@ export const LIGHTING = {
     boxes: 2.2, trees: 0.2, haze: 0, tree: [0.2, 0.2, 0.2],
     sun: dir(-58, 48), sunColor: [1, 1, 1], sunIntensity: 1.9, glow: 0,
     emission: { roll: 0.12, led: 1.1, beam: 25, cabin: 0, halo: 0.25 },
+    inside: { exposure: 1.5, lamp: 0.235, day: [0.145, 0.145, 0.145] },
   },
   day: {
     label: '昼間', exposure: 1.0, env: 1.0, under: 0.6,
@@ -24,6 +26,7 @@ export const LIGHTING = {
     boxes: 0, trees: 1, haze: 0.35, tree: [0.13, 0.145, 0.1],
     sun: dir(-62, 46), sunColor: [1, 0.945, 0.86], sunIntensity: 4.2, glow: 1,
     emission: { roll: 0.12, led: 1.3, beam: 25, cabin: 0.05, halo: 0.25 },
+    inside: { exposure: 1.6, lamp: 0.18, day: [0.165, 0.175, 0.19] },
   },
   dusk: {
     label: '夕暮れ', exposure: 1.25, env: 0.95, under: 0.58,
@@ -31,6 +34,7 @@ export const LIGHTING = {
     boxes: 0, trees: 1, haze: 1, tree: [0.035, 0.033, 0.036],
     sun: dir(-38, 7), sunColor: [1, 0.6, 0.32], sunIntensity: 2.6, glow: 1.5,
     emission: { roll: 0.6, led: 1.2, beam: 45, cabin: 0.5, halo: 0.6 },
+    inside: { exposure: 1.35, lamp: 0.34, day: [0.08, 0.071, 0.071] },
   },
   night: {
     label: '夜間', exposure: 1.5, env: 1.0, under: 0.5,
@@ -38,6 +42,7 @@ export const LIGHTING = {
     boxes: 0.5, trees: 1, haze: 0, tree: [0.004, 0.004, 0.005],
     sun: dir(-50, 62), sunColor: [0.82, 0.9, 1], sunIntensity: 0.42, glow: 0,
     emission: { roll: 0.85, led: 1.15, beam: 70, cabin: 0.75, halo: 1 },
+    inside: { exposure: 1.4, lamp: 0.32, day: [0.004, 0.0045, 0.006] },
   },
 };
 
@@ -162,11 +167,22 @@ export class Lighting {
     applySky(this.sky.material, mode);
     this.scene.environment = this.#environment(id);
     // three.js applies fog after tone mapping, so the fog colour has to be tone mapped here to meet the sky.
-    this.scene.fog.color.setRGB(...neutralToneMap(mode.horizon, mode.exposure));
-    this.renderer.toneMappingExposure = mode.exposure;
+    this.#expose();
     this.key.color.setRGB(...mode.sunColor);
     this.key.intensity = mode.sunIntensity;
     this.setFocus(this.focus.z, this.focus.half, true);
+  }
+
+  /** Expose for the saloon (the world outside gets brighter, as on a photograph) or for the train in the open. */
+  setInside(inside) {
+    this.isInside = inside;
+    this.#expose();
+  }
+
+  #expose() {
+    const exposure = this.isInside ? this.mode.inside.exposure : this.mode.exposure;
+    this.scene.fog.color.setRGB(...neutralToneMap(this.mode.horizon, exposure));
+    this.renderer.toneMappingExposure = exposure;
   }
 
   /** Fit the shadow map to a stretch of the train, so close views get finer shadows. */

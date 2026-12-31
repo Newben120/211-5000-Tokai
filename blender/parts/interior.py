@@ -6,6 +6,7 @@ stands at z = -1.40. Dimensions and layout come from data/interior.json; sources
 
 Output groups
     saloon_lit     large matt surfaces, lit by a light map (second UV set)
+    saloon_seat    seat covers, lit by the same map; first UV set = picture of the cover
     saloon_fine    tubes, metal and small parts, lit per vertex (second UV set = lamp, daylight)
     door_*_in      inner faces of the door leaves, attached to the outer leaves by the viewer
     strap_*        one strap of each kind; the places of all straps are listed on the node 'straps'
@@ -136,6 +137,18 @@ class FB(Build):
         self.line(x0, y0, x0, y1, z, w, material); self.line(x1, y0, x1, y1, z, w, material)
 
 
+class Lit(FB):
+    """Large matt surfaces for the light map; dark, thin and hidden parts go to the group lit per vertex."""
+    def __init__(self, fine):
+        super().__init__()
+        self.fine = fine
+
+    def add(self, bm, material, matrix=None):
+        if material in ('im_dark', 'im_seam', 'im_cab_back', 'im_grille', 'im_blind', 'im_grey'):
+            return Build.add(self.fine, bm, material, self.M @ matrix if matrix is not None else self.M)
+        return super().add(bm, material, matrix)
+
+
 def dense(pts, step=.35):
     """Extra points along straight runs, so that light per vertex has something to hold on to."""
     P = [Vector(pts[0])]
@@ -164,7 +177,9 @@ class Saloon:
         self.L = INT['cars'][car['id']]
         self.z0, self.z1 = self.L['interior']['z']
         self.cab = {'front': 1, 'rear': -1}.get(car['cab'], 0)
-        self.S, self.T, self.G, self.E = FB(), FB(), FB(), FB()     # lit by map, lit per vertex, glass, lamps
+        self.T, self.G, self.E = FB(), FB(), FB()                   # lit per vertex, glass, lamps
+        self.S = Lit(self.T)                                        # lit by map
+        self.Q = FB()                                               # seat covers, lit by map, with UVs of their own
         self.quads = []                                             # printed matter: (frame, x0, x1, y0, y1, z, name, bend)
         self.straps = []
         self.toilet = next((i for i in self.L['items'] if i['id'] == 'toilet'), None)
@@ -176,7 +191,7 @@ class Saloon:
     # ---- floor -------------------------------------------------------------------------
     def floor(self):
         S, T = self.S.at(Matrix.Identity(4)), self.T.at(Matrix.Identity(4))
-        a, b, z0, z1 = V(SEC['floorBandHalf']), lining(FLOOR) + .01, self.z0, self.z1
+        a, b, z0, z1 = V(SEC['floorBandHalf']), lining(FLOOR) + .01, self.z0 - .03, self.z1 + .03     # reaches under the recessed end doors
 
         def strip(x0, x1, za, zb, m, y=FLOOR):
             bm = bmesh.new()
@@ -411,7 +426,7 @@ class Saloon:
             for A, B in zip(R, R[1:]):
                 for i in range(len(sec) - 1):
                     f = (A[i], B[i], B[i + 1], A[i + 1])
-                    bm.faces.new(f if s < 0 else f[::-1])
+                    bm.faces.new(f if s > 0 else f[::-1])
             out.add(bm, m)
         for s in (1, -1):
             hi = toilet['z'][0] - .055 if toilet and s > 0 else z1
@@ -532,8 +547,8 @@ class Saloon:
         if end:
             q = 1 if self.outward(u) else -1
             for r, y, w in tubes:
-                T.lathe([(0, .013), (.45 * w * 1.25, .012), (w * 1.2, .006), (w * 1.35, 0), (w * 1.35, -.002)] if q > 0 else
-                        [(w * 1.35, .002), (w * 1.35, 0), (w * 1.2, -.006), (.45 * w * 1.25, -.012), (0, -.013)], (u + q * .0045, y, -r), 'x', 'im_cast', 14)
+                dome = [(w * 1.35 * math.sin(math.radians(t)), .012 * math.cos(math.radians(t))) for t in (0, 22, 45, 68, 90)]
+                T.lathe([*dome, (w * 1.35, -.002)] if q > 0 else [(w * 1.35, .002), *[(r_, -x_) for r_, x_ in dome[::-1]]], (u + q * .0045, y, -r), 'x', 'im_cast', 14)
 
     def outward(self, u):
         """True when the nearest doorway lies on the +x side of the local coordinate u."""
@@ -645,8 +660,9 @@ class Saloon:
     # ---- seats -------------------------------------------------------------------------
     def bench(self, M, n, groups, L, m, dx=0.0):
         """Bucket bench of n places along local x, centred; the wall lies towards -z as in the side frames."""
-        S, T = self.S.at(M), self.T.at(M)
+        S, T, Q = self.S.at(M), self.T.at(M), self.Q.at(M)
         p = L / n
+        phase = round(M.translation.z * 7) + (1 if M.translation.x > 0 else 0)
         seams = [0]
         for g in groups:
             seams.append(seams[-1] + g)
@@ -664,9 +680,14 @@ class Saloon:
             w = e * p
             return (.013 if k in seams else .0045) * math.exp(-(w / (.007 if k in seams else .010)) ** 2) + (.004 * math.exp(-(w / .03) ** 2) if k in seams else 0)
 
-        def surface(prof, disp):
+        def surface(prof, disp, part):
+            """UV: four different covers side by side (interior_tex.seat_covers), back in the upper half, cushion in the lower."""
             bm = bmesh.new()
-            R = []
+            uv = bm.loops.layers.uv.new('Seat')
+            R, at = [], {}
+            run = [0]
+            for a, b in zip(prof, prof[1:]):
+                run.append(run[-1] + math.dist(a, b))
             for x, i, f in xs:
                 row = []
                 for j, (d, y) in enumerate(prof):
@@ -676,6 +697,7 @@ class Saloon:
                     h = disp(i, f, d, y)
                     q = Vector((d, y)) + nrm * h
                     row.append(bm.verts.new((x - L / 2, q.y, -q.x + dx)))
+                    at[row[-1]] = (i + f, (y - 1.50) / .47 if part == 0 else run[j] / run[-1])
                 R.append(row)
             for A, B in zip(R, R[1:]):
                 for j in range(len(prof) - 1):
@@ -683,7 +705,12 @@ class Saloon:
             for row, flip in ((R[0], False), (R[-1], True)):
                 bm.faces.new(row if flip else row[::-1])
             bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-            S.add(bm, m)
+            for fc in bm.faces:
+                place = math.floor(sum(at[v][0] for v in fc.verts) / len(fc.verts)) if len(fc.verts) == 4 else 0
+                for lp in fc.loops:
+                    u, v = at[lp.vert]
+                    lp[uv].uv = (((place + phase) % 4 + min(max(u - place, 0), 1)) / 4, 1 - (part + min(max(v, .004), .996)) / 2)
+            Q.add(bm, m)
         bump = lambda f, a, b, k=.06: 1 / (1 + math.exp(-(f - a) / k * 4)) * 1 / (1 + math.exp((f - b) / k * 4))
 
         def d_back(i, f, d, y):                                # hollow for the shoulders, stitched line at 1.84 m
@@ -698,8 +725,8 @@ class Saloon:
             hollow = -.011 * math.cos((f - .5) * math.pi) ** 1.5 * math.exp(-((d - 1.03) / .13) ** 2) if 0 < f < 1 else 0
             crease = -.0065 * bump(f, .22, .78) * math.exp(-((d - 1.105 - .05 * (2 * f - 1) ** 2) / .010) ** 2)
             return hollow + crease - groove(i, f)
-        surface(back, d_back)
-        surface(seat, d_seat)
+        surface(back, d_back, 0)
+        surface(seat, d_seat, 1)
         # perforated front plate in its frame, leaning inwards to the floor
         top, foot = (.872, 1.436), (.974, FLOOR + .012)
         t = (Vector(foot) - Vector(top))
@@ -790,6 +817,23 @@ class Saloon:
         arc = [(XW - r + r * math.cos(t), yc + r * math.sin(t)) for t in (math.pi / 2 * i / 8 for i in range(9))]
         return [(XW, 3.05), *arc, *[(-x, y) for x, y in arc[::-1]], (-XW, 3.05)]
 
+    def blind(self, F, name, x0, x1, y0, y1, z):
+        """Roller blind on the cab side of a window. The cloth hangs from y1, the origin of its node; its lower rail is a part of its own."""
+        cloth, rail, up = FB(), FB(), Matrix.Translation((0, -y1, 0))
+        nx, ny = 6, max(2, round((y1 - y0) / .12))
+        for M, k in ((up @ F, z), (up @ F @ Matrix.Rotation(math.pi, 4, 'Y'), -z + .0015)):
+            bm = bmesh.new()
+            g = [[bm.verts.new(((x0 + (x1 - x0) * i / nx) * (1 if k == z else -1), y0 + (y1 - y0) * j / ny, k)) for i in range(nx + 1)] for j in range(ny + 1)]
+            for j in range(ny):
+                for i in range(nx):
+                    q = (g[j][i], g[j][i + 1], g[j + 1][i + 1], g[j + 1][i])
+                    bm.faces.new(q if k == z else q[::-1])
+            cloth.at(M).add(bm, 'im_blind')
+        rail.at(Matrix.Translation((0, -y0, 0)) @ F).box(((x0 + x1) / 2, y0, z), (x1 - x0, .016, .009), 'im_steel_dark', .003)
+        self.T.at(F).cyl(((x0 + x1) / 2, y1 + .012, z - .006), .017, x1 - x0 + .02, 'x', 'im_grey', 16)
+        self.T.at(F)
+        self.blinds.append((name, cloth, rail, y0, y1))
+
     def cab_wall(self):
         z = -8.25 if self.cab < 0 else 8.25
         F = end_frame(z, -self.cab)
@@ -835,10 +879,11 @@ class Saloon:
         # panes; the blinds of the driver's window and of the door are down, as in N4-08
         G.sheet(rrect(*W1), -.010, 'im_glass'); G.sheet(door_window(k0, ay0, ay1), -.018, 'im_glass')
         G.sheet([(k1, ay0), *arc_corner(ax1, ay0, .075, 0)[::-1], *arc_corner(ax1, ay1, .075, 1)[::-1], (k1, ay1)], -.010, 'im_glass')
-        S.sheet(rrect(*W1), -.030, 'im_blind'); S.sheet(door_window(k0, ay0, ay1), -.036, 'im_blind')
-        for M_, w_, z_ in ((F @ Matrix.Rotation(math.pi, 4, 'Y'), [(-x, y) for x, y in rrect(*W1)][::-1], .032), (F @ Matrix.Rotation(math.pi, 4, 'Y'), [(-x, y) for x, y in [(d0, FLOOR + .015), (d1 - .004, FLOOR + .015), (d1 - .004, dy), (d0, dy)]][::-1], .040)):
-            self.S.at(M_).sheet(w_, z_, 'im_cab_back')
+        flip = lambda P: [(-x, y) for x, y in P][::-1]
+        self.S.at(F @ Matrix.Rotation(math.pi, 4, 'Y')).sheet(flip([(d0, FLOOR + .015), (d1 - .004, FLOOR + .015), (d1 - .004, dy), (d0, dy)]), .024, 'im_cab_back', [flip(door_window(k0, ay0, ay1))])
         S.at(F)
+        self.blind(F, 'driver', W1[0] - W1[2] / 2 - .02, W1[0] + W1[2] / 2 + .02, dw['y'][0] - .02, dw['y'][1] + .035, -.045)
+        self.blind(F, 'door', d0 + .012, k0 + .02, ay0 - .02, ay1 + .025, -.050)
         # rail across the door window, handle, key hole
         ry = V(CW['railY'])
         T.tube(dense([(-.188, ry, .032), (.425, ry, .032)], .2), .0085, 'im_chrome', 10)
@@ -898,6 +943,8 @@ class Saloon:
                 if i * i + j * j < 12 and (i + j) % 2 == 0:
                     T.cyl((x + .0062 * i, y + .0062 * j, .0065), .0030, .001, 'z', 'im_dark', 6)
         x0, x1, y0, y1 = V(CW['numberPlate'])
+        T.box(((x0 + x1) / 2, (y0 + y1) / 2, .001), (x1 - x0 + .036, y1 - y0 + .010, .0024), 'im_board', .0008)
+        T.screws([(x, (y0 + y1) / 2) for x in (x0 - .009, x1 + .009)], .003, .003)
         self.quad(F, x0, x1, y0, y1, .003, 'car_number_' + self.car['id'])
         x0, x1, y0, y1 = V(CW['sosSign'])
         self.quad(F, x0, x1, y0, y1, .0012, 'sos_sign')
@@ -958,7 +1005,7 @@ class Saloon:
 
     # ---- assembly ----------------------------------------------------------------------
     def build(self, parent):
-        self.lamps, self.leaves = [], []
+        self.lamps, self.leaves, self.blinds = [], [], []
         self.floor()
         for s in (1, -1):
             self.side(s)
@@ -976,11 +1023,15 @@ class Saloon:
                 self.end_wall(z, out)
         self.toilet_box()
         self.S.obj('saloon_lit', parent, smooth=40)
+        self.Q.obj('saloon_seat', parent, smooth=40)
         self.T.obj('saloon_fine', parent, smooth=40)
         self.G.obj('saloon_glass', parent)
         self.E.obj('saloon_lamp', parent)
         for name, k in self.lamps:
             k.obj(name, parent)
+        for name, cloth, rail, y0, y1 in self.blinds:
+            cloth.obj(f'cab_blind_{name}', parent, (0, y1, 0))
+            rail.obj(f'cab_blind_{name}_rail', parent, (0, y0, 0))
         printed(self.quads, 'saloon_print', parent)
         for name, d, b, t, F, Q in self.leaves:
             o = b.obj(name, parent, (0, 0, d))

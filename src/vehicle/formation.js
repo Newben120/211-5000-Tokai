@@ -1,10 +1,12 @@
 import { Group } from 'three';
 import { Car } from './car.js';
 import { DisplaySet } from './displays.js';
+import { DoorDriver } from './doors.js';
 import { loadCarModel, VehicleLoadError } from './glb.js';
 
-/** Control state handed to `update`. Only `speed` is used in phase 1; other modules such as sound may read the rest. */
-/** @typedef {{speed?: number, notch?: number, brake?: number, mainCircuit?: unknown}} DriveState */
+/** Control state handed to `update`. Only `speed` and `motion` are used here; other modules such as sound may read the rest. */
+/** @typedef {{lateral?: number, longitudinal?: number, vertical?: number}} Motion acceleration of the cars in m/s² (+x, +z, +y) */
+/** @typedef {{speed?: number, motion?: Motion, notch?: number, brake?: number, mainCircuit?: unknown}} DriveState */
 
 const ends = (state) => (typeof state === 'object' && state !== null ? state : { front: state, rear: state });
 
@@ -15,7 +17,7 @@ export class Formation {
    * @param {Car[]} cars loaded cars; may be fewer than the definition lists
    * @param {DisplaySet} displays
    */
-  constructor(definition, cars, displays, { carLength = 20 } = {}) {
+  constructor(definition, cars, displays, { carLength = 20, doorMotion } = {}) {
     this.definition = definition;
     this.cars = cars;
     this.displays = displays;
@@ -35,6 +37,7 @@ export class Formation {
       for (const mesh of car.displays.side) displays.attach(mesh, car.def.sideDisplay);
       for (const mesh of car.displays.front) displays.attach(mesh, 'front');
     }
+    this.doors = new DoorDriver(cars, doorMotion);
     const any = (key) => cars.some((c) => c.capabilities[key]);
     this.capabilities = {
       doors: { L: cars.some((c) => c.capabilities.doors.L), R: cars.some((c) => c.capabilities.doors.R) },
@@ -80,9 +83,22 @@ export class Formation {
     }
   }
 
-  /** @param {'L' | 'R' | 'both'} side L = +x, R = -x @param {number} open 0..1 */
+  /** Put the doors in a position at once. @param {'L' | 'R' | 'both'} side L = +x, R = -x @param {number} open 0..1 */
   setDoors(side, open) {
-    for (const car of this.cars) for (const s of side === 'both' ? ['L', 'R'] : [side]) car.setDoors(s, open);
+    for (const s of side === 'both' ? ['L', 'R'] : [side]) this.doors.set(s, open);
+  }
+
+  /**
+   * Work the doors like the conductor's switch. Events: see DoorDriver.
+   * @param {'L' | 'R'} side @param {{centreOnly?: boolean}} [options] centreOnly: 一部締切, only the middle door of each car opens
+   */
+  openDoors(side, options) {
+    this.doors.open(side, options);
+  }
+
+  /** @param {'L' | 'R'} side */
+  closeDoors(side) {
+    this.doors.close(side);
   }
 
   /** @param {number} raise 0 = folded, 1 = raised */
@@ -108,7 +124,11 @@ export class Formation {
     const speed = state.speed ?? 0;
     if (speed !== 0) for (const car of this.cars) car.roll(speed * dt);
     const d = this.displays.update(dt);
-    return { active: d.active || speed !== 0, changed: d.changed || speed !== 0, nextIn: d.nextIn };
+    const step = Math.min(dt, 0.1);                         // time without frames does not count for what moves
+    const doors = this.doors.update(step);
+    let sway = false;
+    for (const car of this.cars) if (car.saloon) sway = car.saloon.update(step, state.motion) || sway;
+    return { active: d.active || speed !== 0 || doors || sway, changed: d.changed || speed !== 0 || doors || sway, doors, nextIn: d.nextIn };
   }
 
   dispose() {
@@ -124,6 +144,7 @@ export class Formation {
  * @param {object} options.formation contents of data/formation.json
  * @param {object} options.displays contents of data/displays.json
  * @param {object} [options.dimensions] contents of data/dimensions.json
+ * @param {object} [options.interior] contents of data/interior.json; gives the motion of the doors
  * @param {(car: object) => string} options.resolveUrl URL of a car's GLB
  * @param {(p: {loaded: number, total: number, done: number, count: number}) => void} [options.onProgress]
  * @param {AbortSignal} [options.signal]
@@ -131,7 +152,7 @@ export class Formation {
  * @param {(loader: import('three/addons/loaders/GLTFLoader.js').GLTFLoader) => void} [options.configureLoader]
  * @returns {Promise<{formation: Formation, errors: VehicleLoadError[]}>}
  */
-export async function loadFormation({ formation: definition, displays, dimensions, resolveUrl, onProgress, signal, lampLights, configureLoader }) {
+export async function loadFormation({ formation: definition, displays, dimensions, interior, resolveUrl, onProgress, signal, lampLights, configureLoader }) {
   const count = definition.cars.length;
   const sizes = new Map();
   let done = 0;
@@ -165,6 +186,8 @@ export async function loadFormation({ formation: definition, displays, dimension
   const cars = results.filter((r) => r.status === 'fulfilled').map((r) => r.value);
   const errors = results.filter((r) => r.status === 'rejected')
     .map((r) => (r.reason instanceof VehicleLoadError ? r.reason : new VehicleLoadError('invalid', { cause: r.reason })));
-  const formation = new Formation(definition, cars, new DisplaySet(displays), { carLength: dimensions?.values?.carLength?.value });
+  const formation = new Formation(definition, cars, new DisplaySet(displays), {
+    carLength: dimensions?.values?.carLength?.value, doorMotion: interior?.doorway?.motion,
+  });
   return { formation, errors };
 }
