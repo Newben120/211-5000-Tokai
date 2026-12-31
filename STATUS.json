@@ -1,7 +1,7 @@
 {
   "updated": "2026-12-31",
   "phase": 2,
-  "state": "phase2_prototype_in_progress",
+  "state": "phase2_prototype_waiting_for_user",
   "set": "K20",
   "repository": {
     "url": "https://github.com/Newben120/211-5000-Tokai",
