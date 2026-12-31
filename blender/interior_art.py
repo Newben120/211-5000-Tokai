@@ -482,13 +482,24 @@ def route_map():
     return a
 
 
+def ad_frame():
+    a = sheet((252, 250, 246))
+    a.rect(0, 0, 515, 14, (222, 104, 60)); a.rect(0, 350, 515, 14, (222, 104, 60))
+    a.text(257, 66, '毎日の電車に、', 'M', 34, (60, 56, 52), 'mm'); a.text(257, 116, '街のお知らせを。', 'M', 42, (206, 84, 44), 'mm')
+    for i, (s, x, y) in enumerate((('中吊り', 92, 196), ('窓の上', 92, 262), ('車端の額', 422, 196), ('扉の横', 422, 262))):
+        a.rect(x - 62, y - 18, 124, 36, (255, 238, 226), 8, (222, 104, 60), 2); a.text(x, y, s, 'b', 18, (120, 60, 36), 'mm')
+    a.rect(182, 176, 150, 104, None, 14, (120, 116, 110), 4); a.rect(198, 194, 44, 40, (206, 224, 232), 4); a.rect(272, 194, 44, 40, (206, 224, 232), 4); a.rect(248, 190, 18, 88, (214, 210, 202)); a.rect(192, 250, 48, 18, (170, 60, 66), 4); a.rect(274, 250, 48, 18, (170, 60, 66), 4)
+    a.text(257, 316, '車内広告のご案内   中央ひだまり企画', 'b', 17, (70, 66, 62), 'mm')
+    return a
+
+
 # ---- stickers -----------------------------------------------------------------------------
 def clear(w, h, px):
     return Art(w, h, px, (255, 255, 255, 0))
 
 
 def small():
-    a = Art(96, 205, 220, (246, 244, 238, 255))                 # opening the doors by hand (N9, N1)
+    a = Art(96, 205, 190, (246, 244, 238, 255))                 # opening the doors by hand (N9, N1)
     a.rect(0, 0, 96, 56, (196, 24, 34)); a.text(36, 17, '非常用', 'k', 17, (255, 255, 255), 'mm'); a.text(36, 36, 'EMERGENCY EXIT', 'b', 6.4, (255, 255, 255), 'mm', width=62); a.text(36, 47, 'ドアコック', 'b', 8, (255, 255, 255), 'mm')
     a.line([(80, 10), (80, 40)], (255, 255, 255), 5); a.poly([(70, 34), (90, 34), (80, 48)], (255, 255, 255))
     for i, s in enumerate(('非常の場合は、', 'ふたをあけ、ハンドル', 'を手前に引けば、', 'ドアは手であけられ', 'ます。', '線路に降りるときは、', '他の列車にご注意', 'ください。')):
@@ -523,7 +534,7 @@ def small():
     a.rect(0, 0, 68, 65, Bl, 3)
     a.oval(44, 10, 5, fill=Wh); a.poly([(40, 17), (50, 17), (51, 38), (54, 57), (48, 57), (45, 41), (41, 57), (35, 57), (39, 38)], Wh); a.line([(41, 21), (33, 32), (25, 32)], Wh, 3.6)
     a.poly([(10, 26), (15, 26), (19, 38), (30, 38), (27, 46), (13, 46)], Wh); a.oval(18, 22, 4, fill=Wh); a.line([(25, 32), (29, 40)], Wh, 2.6); a.oval(14, 53, 4, line=Wh, lw=2.4); a.oval(26, 53, 4, line=Wh, lw=2.4); put('pram', a, True)
-    a = Art(210, 140, 430, (214, 236, 150, 255))                # escape ladder (N9, N5-03)
+    a = Art(210, 140, 330, (214, 236, 150, 255))                # escape ladder (N9, N5-03)
     a.text(105, 48, '避難用', 'b', 48, (30, 34, 30), 'mm', track=.08); a.text(105, 98, 'はしご', 'b', 48, (30, 34, 30), 'mm', track=.08); put('ladder', a)
     a = Art(135, 132, 280, (250, 250, 248, 255))                # no smoking (N4-08, N5-11)
     a.rect(1, 1, 133, 130, None, 0, (170, 40, 44), 1.6); a.oval(67, 52, 42, line=(206, 26, 36), lw=8.4); a.rect(40, 48, 46, 9, (30, 30, 32)); a.rect(88, 48, 7, 9, (206, 26, 36))
@@ -541,6 +552,63 @@ def small():
     a.rect(2, 2, 187, 51, None, 3, (70, 130, 110), 1.8); a.text(95, 19, '乗務員室につき 関係者以外の', 'b', 12.4, (40, 70, 62), 'mm'); a.text(95, 37, '立入りをお断りします', 'b', 12.4, (40, 70, 62), 'mm'); put('cab_notice', a)
 
 
+def ends():
+    """Small signs of the car ends and the toilet (N4-05, N4-07, N6-05). Wordings that cannot be read in the photographs are reconstructions."""
+    a = Art(107, 181, 240, (248, 247, 242, 255))                # record of cleaning in its holder
+    a.text(53, 14, '清 掃 記 入 表', 'b', 9.5, (50, 50, 54), 'mm')
+    for i in range(9):
+        a.line([(8, 30 + 16 * i), (99, 30 + 16 * i)], (150, 150, 152), .8)
+    for x in (8, 32, 56, 78, 99):
+        a.line([(x, 30), (x, 158)], (150, 150, 152), .8)
+    for i, s in enumerate(('月日', '作業', '時刻', '印')):
+        a.text((20, 44, 67, 88)[i], 38, s, 'n', 6.6, (60, 60, 64), 'mm')
+    r = random.Random(4)
+    for i in range(5):
+        for x in (20, 44, 67):
+            a.line([(x - 7 + 3 * k, 54 + 16 * i + r.uniform(-3, 3)) for k in range(5)], (60, 70, 120), .9)
+        a.oval(88, 54 + 16 * i, 4.6, line=(190, 50, 50), lw=.9)
+    put('record_card', a)
+    a = Art(71, 137, 180, (250, 248, 240, 255))                 # on the leaf of the gangway door
+    a.poly([(35.5, 5), (55, 37), (16, 37)], (30, 30, 30)); a.poly([(35.5, 10), (51, 35), (20, 35)], (250, 200, 20)); a.rect(34, 18, 3, 9, (30, 30, 30)); a.oval(35.5, 31, 1.8, fill=(30, 30, 30))
+    a.text(35.5, 49, '通行注意', 'k', 12.5, (206, 40, 36), 'mm'); a.text(35.5, 60, 'CAUTION', 'b', 6.4, (206, 40, 36), 'mm')
+    for i, s in enumerate(('走行中の車両間の', '通行は、ゆれますの', 'でご注意ください。', '扉は必ずお閉めくだ', 'さい。')):
+        a.text(6, 74 + 9 * i, s, 'n', 6.5, (50, 50, 50), 'lm')
+    for i in range(3):
+        a.rect(6, 117 + 5 * i, (58, 54, 34)[i], 1.6, (130, 128, 124))
+    put('end_door', a)
+    a = clear(120, 57, 240)                                     # pointer to the extinguisher
+    a.line([(26, 8), (26, 46)], (120, 34, 40), 4.4); a.line([(12, 32), (26, 48), (40, 32)], (120, 34, 40), 4.4)
+    a.rect(62, 2, 54, 53, (186, 26, 34), 2); a.rect(80, 18, 18, 31, (255, 255, 255), 5); a.rect(86, 10, 6, 9, (255, 255, 255)); a.line([(89, 12), (103, 8)], (255, 255, 255), 3); a.line([(84, 14), (74, 22), (73, 34)], (255, 255, 255), 2.4)
+    put('extinguisher_sign', a, True)
+    a = Art(118, 320, 150, (150, 20, 24, 255))                  # label round the extinguisher
+    a.rect(34, 6, 50, 34, (236, 240, 232), 1.5); a.rect(34, 6, 50, 9, (40, 140, 90), 1.5); a.text(59, 10.6, '合格', 'b', 6, (255, 255, 255), 'mm')
+    for i in range(4):
+        a.rect(38, 19 + 5 * i, (42, 36, 40, 26)[i], 1.8, (90, 110, 100))
+    a.oval(59, 112, 25, fill=(24, 24, 26)); a.text(59, 106, '粉末', 'k', 13, (240, 240, 240), 'mm'); a.text(59, 119, '10型', 'b', 9, (240, 240, 240), 'mm')
+    a.text(59, 156, '消火器', 'k', 22, (250, 246, 240), 'mm')
+    a.rect(22, 176, 74, 58, (246, 240, 234), 1.5); a.text(59, 184, '使 用 方 法', 'b', 7.4, (190, 30, 34), 'mm')
+    for i in range(3):
+        a.oval(35 + 24 * i, 208, 9.6, fill=(255, 255, 255), line=(190, 30, 34), lw=1.6); a.text(35 + 24 * i, 208, str(i + 1), 'b', 10, (60, 60, 60), 'mm'); a.rect(26 + 24 * i, 222, 18, 2, (130, 120, 118)); a.rect(26 + 24 * i, 227, 14, 2, (130, 120, 118))
+    a.rect(22, 238, 74, 20, (246, 206, 40), 1); a.text(59, 248, '火元に向ける', 'b', 8, (40, 40, 40), 'mm')
+    a.rect(22, 262, 74, 48, (246, 240, 234), 1.5)
+    for i in range(8):
+        a.rect(27, 267 + 5.2 * i, (62, 58, 64, 50, 60, 64, 46, 30)[i], 1.7, (140, 132, 130))
+    put('extinguisher_label', a)
+    a = Art(80, 85, 200, (24, 40, 84, 255))                     # toilet: man and woman in white on navy
+    Wh = (240, 242, 244)
+    a.oval(24, 18, 7, fill=Wh); a.rect(14, 28, 20, 26, Wh, 4); a.rect(16, 48, 7, 28, Wh); a.rect(25, 48, 7, 28, Wh)
+    a.oval(57, 18, 7, fill=Wh); a.poly([(51, 28), (63, 28), (71, 58), (43, 58)], Wh); a.rect(49, 56, 6.4, 20, Wh); a.rect(58.6, 56, 6.4, 20, Wh); a.rect(39.5, 10, 1.4, 66, Wh)
+    put('toilet_sign', a)
+    a = Art(110, 330, 160, (250, 249, 244, 255))
+    a.rect(0, 0, 110, 40, (228, 116, 50)); a.text(55, 20, 'お手洗い', 'k', 18, (255, 255, 255), 'mm')
+    a.text(55, 62, 'ご使用中は', 'k', 15.5, (204, 50, 40), 'mm'); a.text(55, 84, 'かならずカギを', 'k', 13.6, (204, 50, 40), 'mm'); a.text(55, 105, 'お掛けください', 'k', 13.6, (204, 50, 40), 'mm'); a.text(55, 121, 'PLEASE LOCK THE DOOR', 'b', 6.8, (120, 60, 50), 'mm')
+    a.line([(10, 134), (100, 134)], (160, 158, 150), 1)
+    for i, s in enumerate(('停車中のご使用は', 'ご遠慮ください。', '非常の時は、中の', 'ボタンを押して', 'ください。')):
+        a.text(12, 150 + 17 * i, s, 'n', 11.4, (50, 50, 52), 'lm')
+    a.oval(55, 268, 30, fill=(255, 255, 255), line=(206, 30, 36), lw=5); a.rect(36, 264, 30, 7, (40, 40, 42)); a.line([(35, 247), (76, 289)], (206, 30, 36), 5); a.text(55, 314, '便所内も禁煙です', 'b', 11, (50, 50, 52), 'mm')
+    put('toilet_notice', a)
+
+
 def car_number():
     """The number over the cab wall, in the outlines of the side numbers."""
     import lettering
@@ -548,15 +616,15 @@ def car_number():
         m = lettering.side_number(kana, num, scale=.5)
         m = m.crop(m.getbbox())
         m = m.resize((round(70 * m.width / m.height), 70), Image.LANCZOS)
-        im = Image.new('RGBA', (m.width + 8, 78), (34, 34, 38, 0))
-        im.putalpha(Image.new('L', im.size, 0)); im.paste(Image.new('RGBA', m.size, (34, 34, 38, 255)), (4, 4), m)
+        im = Image.new('RGBA', (m.width + 8, 78), (28, 32, 62, 0))
+        im.putalpha(Image.new('L', im.size, 0)); im.paste(Image.new('RGBA', m.size, (28, 32, 62, 255)), (4, 4), m)
         put('car_number_' + car, im, True)
 
 
 def pack():
     im = Image.new('RGBA', (W, H), (236, 232, 220, 0))
     at, sky = {}, [0] * (W // 4)                                # height already used, in columns of 4 pixels
-    for name, (p, alpha) in sorted(items.items(), key=lambda q: (-q[1][0].width * q[1][0].height, q[0])):
+    for name, (p, alpha) in sorted(items.items(), key=lambda q: (-q[1][0].height, -q[1][0].width, q[0])):
         n = math.ceil((p.width + 3) / 4)
         y, c = min((max(sky[i:i + n]), i) for i in range(len(sky) - n + 1))
         if y + p.height + 3 > H:
@@ -577,8 +645,9 @@ def pack():
 if __name__ == '__main__':
     for i, f in enumerate(ADS):
         put(f'ad_{i + 1}', f())
-    for f in (notice_ic, notice_area, notice_manner, route_map):
+    for f in (notice_ic, notice_area, notice_manner, route_map, ad_frame):
         put(f.__name__, f())
     small()
+    ends()
     car_number()
     pack()

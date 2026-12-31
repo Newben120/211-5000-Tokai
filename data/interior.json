@@ -127,7 +127,26 @@
   "windowHalf": {"value": 0.25, "confidence": "measured", "ref": "N4-05, N4-07"},
   "windowY": {"value": [2.1, 2.91], "confidence": "measured", "ref": "N4-05, N4-07", "note": "5000番台の短い窓。6000番台の長い窓とは違う"},
   "railY": {"value": 2.0, "confidence": "measured", "ref": "N4-05"},
-  "slidesToward": "妻面に向かって右 (N4-05、N4-07)"
+  "slidesToward": "妻面に向かって右 (N4-05、N4-07)",
+  "recess": {"value": 0.072, "confidence": "measured", "ref": "N4-05", "note": "壁の面から貫通扉の面まで。床際の線のずれから計算"},
+  "slide": {"value": 0.74, "confidence": "estimated", "ref": "N4-05", "note": "開いた時に戸が動く距離。戸の幅と戸袋の広さから"},
+  "warning": {"value": [-0.345, -0.274, 2.463, 2.6], "confidence": "measured", "ref": "N4-05", "note": "戸の注意書き"},
+  "cardHolder": {"value": [-0.363, -0.23, 3.12, 3.313], "confidence": "measured", "ref": "N4-05, N2", "note": "扉の上の紙入れ。紙は記入表"},
+  "mapLid": {"value": [-1.39, -0.482, 2.016, 2.89], "confidence": "measured", "ref": "N4-05", "note": "向かって左。路線図の額を付けた点検ぶた"},
+  "frame": {"value": [0.713, 1.26, 2.358, 2.748], "confidence": "measured", "ref": "N4-05", "note": "額の外形。向かって右が広告、左 (符号を反転) が路線図"},
+  "crossSeatFrame": {"value": [0.75, 1.3, 2.41, 2.8], "confidence": "measured", "ref": "N4-07", "note": "クロスシートの上の路線図の額"},
+  "niche": {"value": [0.497, 0.721, 1.28, 2.01], "depth": 0.066, "confidence": "measured", "ref": "N4-05", "note": "消火器の置き場。奥行きは、後ろを貫通扉が通ることからの推定"},
+  "smallLid": {"value": [0.747, 1.268, 1.516, 2.01], "confidence": "measured", "ref": "N4-05"},
+  "extinguisherSign": {"value": [0.58, 0.7, 2.69, 2.747], "confidence": "measured", "ref": "N4-05"},
+  "noSmoking": {"value": [0.713, 0.847, 3.208, 3.342], "confidence": "measured", "ref": "N4-05"},
+  "plate": {"value": [0.72, 0.845, 3.365, 3.465], "confidence": "measured", "ref": "N4-05, N6-05", "note": "角の丸いふた。用途は未確認"},
+  "numberPlate": {"value": [0.92, 1.245, 3.365, 3.405], "confidence": "measured", "ref": "N4-05"},
+  "switchBox": {"value": [-0.884, -0.805, 3.247, 3.358], "confidence": "measured", "ref": "N4-05, N4-07"},
+  "sensor": {"value": [-0.734, 3.305, 0.034], "confidence": "measured", "ref": "N4-05, N4-07", "note": "丸い部品 [x, y, 半径]。用途は未確認"},
+  "makerPlate": {"value": [-1.33, -1.195, 3.287, 3.326], "confidence": "measured", "ref": "N4-05, N4-07", "note": "銘板。文字は読めないため、模型では刻んだ線だけにする"},
+  "toiletSign": {"value": [-0.65, -0.57, 3.265, 3.35], "confidence": "measured", "ref": "N4-07"},
+  "callUnit": {"value": {"sosBox": [0.489, 0.678, 3.115, 3.394], "displayBox": [0.724, 0.872, 3.115, 3.394], "upperRight": [0.885, 1.346, 3.115, 3.394], "speaker": [1.01, 3.181], "numberPlate": [0.7, 1.02, 3.41, 3.45], "sosSign": [0.68, 0.8, 2.95, 3.07]}, "confidence": "measured", "ref": "N10 (モハ210-5049), N4-01", "note": "中間車の中津川方の妻面。非常通報の箱と点検ぶた"},
+  "signCover": {"value": {"half": 0.44, "off": 0.055}, "confidence": "measured", "ref": "N10, N4-05", "note": "側面表示器の内側の点検ぶた。妻面の隣 (向かって右) だけ。off = 内張りの面からの出"}
  },
  "cabWall": {
   "fromLastDoor": {"value": 1.75, "confidence": "measured", "ref": "N4-08"},
@@ -462,6 +481,7 @@
   "ref": "N9",
   "note": "小窓の枠板と、その上の日よけの箱"
  },
+ "blind": {"off": 0.04, "dropSpeed": 0.45, "confidence": "estimated", "ref": "N10, I1 (211e)", "note": "日よけ。灰紫色の細かい網目の布。止まる位置の段は未確認なので、どこでも止まるようにする"},
  "stickers": {
   "value": {"emergency": {"fromDoor": -0.93, "y": [2.67, 2.875], "width": 0.096}, "wheelchair": {"fromDoor": 1.73, "y": [2.5, 2.583], "pramY": [2.432, 2.497], "width": 0.082}},
   "confidence": "measured",

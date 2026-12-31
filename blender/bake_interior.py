@@ -17,6 +17,7 @@ from mathutils import Matrix, Vector
 import build
 from build import FORMATION, ROOT
 import body, front, interior
+import core
 from core import node, reset, export_glb, tris
 
 OUT = os.path.join(ROOT, 'assets', 'web', 'interior')
@@ -31,6 +32,13 @@ def shell(car):
     cx = body.Ctx(car, r)
     body.build_shell(cx); body.build_sides(cx); body.build_doors(cx); body.build_crew_doors(cx) if car['cab'] else None
     front.build(cx)
+    for o in list(r.children):
+        if o.name.startswith('gangway_door_'):                    # the leaf is a part of the saloon model
+            bpy.data.objects.remove(o, do_unlink=True)
+    b = core.Build()
+    for d in (1, -1):                                             # the next car stands before the end doors
+        b.box((0, 2.0, d * 10.02), (1.6, 2.4, .02), 'mat_interior_wall')
+    b.obj('_next', r)
     objs = [r, *r.children_recursive]
     for o in objs:
         if o.type == 'MESH':
@@ -324,25 +332,29 @@ if __name__ == '__main__':
     car = next(c for c in FORMATION['cars'] if c['id'] == a.car)
     root, sal = interior.build(car)
     mesh = [o for o in root.children_recursive if o.type == 'MESH']
-    big = [o for o in mesh if o.name in ('saloon_lit', 'saloon_seat') or (o.name.startswith('door_') and o.name.endswith('_in'))]
+    big = [o for o in mesh if o.name in ('saloon_lit', 'saloon_seat') or (o.name.startswith(('door_', 'gangway_door_')) and o.name.endswith('_in'))]
     small = [o for o in mesh if o.name == 'saloon_fine' or o.name.endswith('_fine') or o.name.endswith('_print') or o.name.startswith(('cutout_lamp', 'cab_blind'))]
     around = shell(car)
     drop_uv(mesh)
     unwrap(big)
     # one small cube at the ring of every strap measures the light there
-    P = bpy.data.objects['straps']['places']
+    P, W = bpy.data.objects['straps']['places'], bpy.data.objects['shades']['places']
     bm = bmesh.new()
     for i in range(0, len(P), 5):
         bmesh.ops.create_cube(bm, size=.02, matrix=Matrix.Translation((P[i], P[i + 1] - .16, P[i + 2])))
+    for i in range(0, len(W), 5):                                 # and one in front of every window blind
+        bmesh.ops.create_cube(bm, size=.02, matrix=Matrix.Translation((W[i] * 1.32, (W[i + 3] + W[i + 4]) / 2, W[i + 1])))
     me = bpy.data.meshes.new('_probe')
     bm.to_mesh(me); bm.free()
     probe = bpy.data.objects.new('_probe', me)
     bpy.context.scene.collection.objects.link(probe)
     me.materials.append(bpy.data.materials.new('_p'))
-    for o in bpy.data.objects['straps'].children:
+    for o in [*bpy.data.objects['straps'].children, *bpy.data.objects['shades'].children]:
         o.hide_render = True
     # hidden glass of the inner frames is thin enough to ignore
-    bpy.data.objects['saloon_glass'].hide_render = True
+    for o in mesh:
+        if o.name.endswith('_glass'):
+            o.hide_render = True
     sc = bpy.context.scene
     sc.render.engine = 'CYCLES'
     sc.cycles.samples, sc.cycles.use_adaptive_sampling = a.samples, False
@@ -381,9 +393,11 @@ if __name__ == '__main__':
         lay = o.data.uv_layers.new(name='Light')
         uv = np.stack([enc(light['lamp'][i], 'lamp'), 1 - enc(light['day'][i], 'day')], -1).astype(np.float32)
         lay.data.foreach_set('uv', uv.ravel())
-    n = len(P) // 5
+    n, w = len(P) // 5, len(W) // 5
     root['light'] = [round(factor['lamp'], 4), round(factor['day'], 4)]
-    bpy.data.objects['straps']['light'] = [round(float(v), 3) for p in zip(*(enc(light[k][-1].reshape(n, -1).mean(axis=1), k) for k in ('lamp', 'day'))) for v in p]
+    at = [enc(light[k][-1].reshape(n + w, -1).mean(axis=1), k) for k in ('lamp', 'day')]
+    every = [round(float(v), 3) for p in zip(*at) for v in p]
+    bpy.data.objects['straps']['light'], bpy.data.objects['shades']['light'] = every[:2 * n], every[2 * n:]
     for m in bpy.data.materials:
         if m.node_tree and m.node_tree.nodes.get('_bake'):
             m.node_tree.nodes.remove(m.node_tree.nodes['_bake'])

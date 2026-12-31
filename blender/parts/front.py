@@ -410,25 +410,11 @@ def build_skirt(cx):
 
 def build_end(cx, z, d):
     """Coupling end wall facing direction d (+1/-1): bellows, door, safety flaps, hoses, steps."""
-    b = Build()
-    zw = z
-    o = body._obj(body.prism_bm(rrect(0, 2.115, .795, 1.865, .06), 'z', *sorted((zw - d * .06, zw - d * .03))), '_e')
-    bpy.data.meshes.remove(o.data)
-    x0 = Build()
-    door_panel(x0, 0, .76, 1.19, 3.03, (0, 2.36, .50, .98, .05))
-    x0.bm.transform(Matrix.Translation((0, 0, zw - d * .06)) @ Matrix.Rotation(0 if d > 0 else math.pi, 4, 'Y'))
-    tmp = x0.obj('_x0')
-    bm = bmesh.new()
-    bm.from_mesh(tmp.data)
-    names = [m.name for m in tmp.data.materials]
-    for i, m in enumerate(names):
-        c = bm.copy()
-        bmesh.ops.delete(c, geom=[f for f in c.faces if f.material_index != i], context='FACES')
-        b.add(c, m)
-    bm.free()
-    dd = tmp.data
-    bpy.data.objects.remove(tmp)
-    bpy.data.meshes.remove(dd)
+    b, leaf, zw = Build(), Build(), z
+    k = 'front' if d * cx.s > 0 else 'rear'
+    door_panel(leaf, 0, .76, 1.19, 3.03, (0, 2.505, .50, .81, .07))        # a node of its own: the viewer puts the leaf of the saloon in its place
+    leaf.bm.transform(Matrix.Translation((0, 0, zw - d * .06)) @ Matrix.Rotation(0 if d > 0 else math.pi, 4, 'Y'))
+    cx.out(leaf, 'gangway_door_' + k)
     hood(b, zw - d * .005, zw + d * .235, 6)
     b.box((0, 1.075, zw + d * .13), (.78, .02, .26), 'mat_stainless_dull', .004)
     for s in (1, -1):                                          # anti-fall flaps at the corners (M3, since 2000)
@@ -443,7 +429,7 @@ def build_end(cx, z, d):
         for y in (1.62, 1.80, 1.98):                           # raised ribs of the end sheet
             b.box((s * .68, y, zw + d * .001), (.34, .022, .006), 'mat_stainless_body', .002)
         b.box((s * .80, .955, zw - d * .10), (.78, .13, .10), 'mat_paint_underfloor', .01)
-    cx.out(b, f"end_{'front' if d * cx.s > 0 else 'rear'}")
+    cx.out(b, 'end_' + k)
 
 
 # ---- lettering ----------------------------------------------------------------------------

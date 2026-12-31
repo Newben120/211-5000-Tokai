@@ -91,6 +91,16 @@ class FB(Build):
                 k += n
         return self.add(bm, material)
 
+    def sheet_x(self, x, z0, z1, y0, y1, facing, material):
+        """Upright strip at x that looks along +x or -x."""
+        bm = bmesh.new()
+        q = [bm.verts.new(p) for p in ((x, y0, z0), (x, y0, z1), (x, y1, z1), (x, y1, z0))]
+        f = bm.faces.new(q)
+        f.normal_update()
+        if f.normal.x * facing < 0:
+            f.normal_flip()
+        return self.add(bm, material)
+
     def loft(self, shape, prof, material, close=False):
         """Rings (grow, z) around shape = (x, y, w, h, r); used for frames, reveals and rims."""
         cx, cy, w, h, r = shape
@@ -267,7 +277,7 @@ class Saloon:
         T.screws([(u + a * (hw - .012), y) for a in (-1, 1) for y in (y0 + .16, y1 - .24)], -XW + .011)
         for a in (-1, 1):                                       # hinges at the foot of the frame plate
             T.box((u + a * (hw - .022), y0 + .055, -XW + .013), (.012, .036, .008), 'im_steel', .002)
-        self.blind_box(s, u, hw)
+        self.blind_box(s, u, hw, w['yBottom'])
 
     def pocket(self, s, u, w):
         """Dark lining between the inner and the outer pane, where the open door leaf stands."""
@@ -283,15 +293,14 @@ class Saloon:
         T.loft(shape, [(-.0155, -XW - .030), (-.028, -XW - .032), (-.030, -XW - .050)], 'im_rubber')
         S.loft((u, cy, w['width'] + .004, w['yTop'] - w['yBottom'] + .004, w['radius']), [(0, -XW - .060), (0, -XW - .030)], 'im_dark')
         T.box((u, w['yBottom'] - .010, -XW + .017), (gw + .02, .014, .022), 'im_steel', .003)
-        self.blind_box(s, u, gw / 2 + .036)
+        self.blind_box(s, u, gw / 2 + .036, w['yBottom'])
 
-    def blind_box(self, s, u, hw):
+    def blind_box(self, s, u, hw, sill):
         """Box of the roller blind above a window (N9, N3)."""
         S, T = self.S.at(side_frame(s)), self.T.at(side_frame(s))
         y0, y1 = V(INT['windowUnit'])['coverY']
         S.prism([(-(XW - .068), y0 + .012), (-(XW - .062), y0), (-XW, y0), (-XW, y1), (-(XW - .058), y1), (-(XW - .068), y1 - .010)], 'x', u - hw, u + hw, 'im_frame')
-        T.box((u, y0 - .006, -XW + .040), (2 * hw - .02, .010, .030), 'im_rubber', .003)      # hem bar of the rolled-up blind
-        T.box((u, y0 - .014, -XW + .040), (2 * hw - .03, .008, .012), 'im_steel', .002)
+        self.shades.append((s, s * u, 2 * hw - .024, sill + .010, y0 + .004))                # the blind itself: see shade_cloth
         T.screws([(u + a * (hw - .02), (y0 + y1) / 2) for a in (-1, 1)], -XW + .069)
 
     def doorway(self, s, d):
@@ -815,7 +824,8 @@ class Saloon:
         """Outline of the saloon seen facing an end wall, from the frieze joint upwards."""
         r, yc = COVE['radius'], COVE['yStart']
         arc = [(XW - r + r * math.cos(t), yc + r * math.sin(t)) for t in (math.pi / 2 * i / 8 for i in range(9))]
-        return [(XW, 3.05), *arc, *[(-x, y) for x, y in arc[::-1]], (-XW, 3.05)]
+        half = [(XW, 3.05), *arc, (1.0, CEIL + .012), (V(SEC['lampHousing'])[1], CEIL + .036)]       # ends hidden above the ceiling
+        return [*half, *[(-x, y) for x, y in half[::-1]]]
 
     def blind(self, F, name, x0, x1, y0, y1, z):
         """Roller blind on the cab side of a window. The cloth hangs from y1, the origin of its node; its lower rail is a part of its own."""
@@ -906,11 +916,7 @@ class Saloon:
             T.box(((q[0] + q[2]) / 2, (q[1] + q[3]) / 2, .002), (w, h, .007), 'im_alu', .002)
         T.screws([(x, y) for x in (a0, (a0 + a1) / 2, a1) for y in (b0, b1)] + [(x, (b0 + b1) / 2) for x in (a0, a1)], .006, .004)
         # lids in the frieze
-        def lid(x0, x1, y0, y1, hinge=None, n=.006):
-            S.box(((x0 + x1) / 2, (y0 + y1) / 2, n / 2), (x1 - x0, y1 - y0, n), 'im_lid', .0015)
-            S.rect_line(x0 - .002, y0 - .002, x1 + .002, y1 + .002, .0006, .004)
-            for y in ((y0 + .045, y1 - .045) if hinge is not None else ()):
-                T.cyl((hinge, y, n), .0045, .034, 'y', 'im_steel', 8)
+        lid = lambda *q: self.small_lid(F, *q)
         l0, l1, m0, m1 = V(CW['lockerFrame'])
         sx = V(CW['lockerSplitX'])
         lid(l0, sx - .002, m0, m1, l0); lid(sx + .002, l1, m0, m1, l1)
@@ -926,28 +932,7 @@ class Saloon:
         y0, y1 = V(CW['doorPanelY'])
         lid(p1 + .012, k1 - .012, y0, y1)
         T.cyl((.11, y0 + .038, .007), .009, .004, 'z', 'im_steel', 12)
-        x0, x1, y0, y1 = V(CW['sosBox'])
-        lid(x0 + .006, x1 - .002, y0, y1, x0 + .006)
-        for i in range(6):
-            S.box((x0 + .046 + .0132 * i, 3.330, .0065), (.0062, .062, .002), 'im_dark')
-        self.quad(F, x0 + .034, x0 + .118, 3.196, 3.290, .0075, 'sos_label')
-        T.cyl((x0 + .082, 3.166, .010), .021, .012, 'z', 'im_dark', 20, bevel=.003); T.cyl((x0 + .082, 3.166, .017), .0115, .006, 'z', 'im_red', 16, bevel=.002)
-        x0, x1, y0, y1 = V(CW['displayBox'])
-        S.box(((x0 + x1) / 2, (y0 + y1) / 2, .004), (x1 - x0, y1 - y0, .010), 'im_grey', .002)
-        T.box(((x0 + x1) / 2, (y0 + y1) / 2, .0095), (x1 - x0 - .024, y1 - y0 - .03, .002), 'im_blackglass')
-        x0, x1, y0, y1 = V(CW['upperRight'])
-        lid(x0, x1, y0, y1, x1)
-        x, y = V(CW['speaker'])                                  # perforated loudspeaker field
-        for i in range(-3, 4):
-            for j in range(-3, 4):
-                if i * i + j * j < 12 and (i + j) % 2 == 0:
-                    T.cyl((x + .0062 * i, y + .0062 * j, .0065), .0030, .001, 'z', 'im_dark', 6)
-        x0, x1, y0, y1 = V(CW['numberPlate'])
-        T.box(((x0 + x1) / 2, (y0 + y1) / 2, .001), (x1 - x0 + .036, y1 - y0 + .010, .0024), 'im_board', .0008)
-        T.screws([(x, (y0 + y1) / 2) for x in (x0 - .009, x1 + .009)], .003, .003)
-        self.quad(F, x0, x1, y0, y1, .003, 'car_number_' + self.car['id'])
-        x0, x1, y0, y1 = V(CW['sosSign'])
-        self.quad(F, x0, x1, y0, y1, .0012, 'sos_sign')
+        self.call_unit(F, {k: V(CW[k]) for k in ('sosBox', 'displayBox', 'upperRight', 'speaker', 'numberPlate', 'sosSign')})
         self.quad(F, .030, .221, 2.048, 2.103, -.0095, 'cab_notice')
         T.box((0, 3.448, .012), (.98, .030, .012), 'im_frame', .002)    # hanger for a poster over the door
         self.trim_edges(F)
@@ -960,31 +945,241 @@ class Saloon:
             T.tube(dense([(g * (lining(1.32) - .004), 1.32, .005), (g * (XW - .004), 1.9, .005), (g * (XW - .004), 3.04, .005)], .4), .006, 'im_alu', 6)
         T.tube([(x * .996, y - .004, .004) for x, y in sec], .0055, 'im_alu', 6)
 
-    def end_wall(self, z, out, toilet=False):
-        """Wall with the sliding gangway door (N4-01, N4-05, N4-07). Finished with the rest of the car."""
+    def picture_frame(self, F, x0, x1, y0, y1, pic):
+        """Aluminium frame for a sheet of 515 x 364 mm."""
+        S, T = self.S.at(F), self.T.at(F)
+        w, h = x1 - x0, y1 - y0
+        T.loft(((x0 + x1) / 2, (y0 + y1) / 2, w - .028, h - .028, .003), [(.014, .001), (.014, .010), (.011, .013), (.003, .013), (0, .008), (0, .001)], 'im_alu')
+        S.sheet([(x0 + .012, y0 + .012), (x1 - .012, y0 + .012), (x1 - .012, y1 - .012), (x0 + .012, y1 - .012)], .003, 'im_board')
+        if pic:
+            self.quad(F, x0 + .015, x1 - .015, y0 + .014, y1 - .014, .0042, pic)
+
+    def lid(self, F, x0, x1, y0, y1, hinge=None, latch=None, n=.005):
+        S, T = self.S.at(F), self.T.at(F)
+        S.box(((x0 + x1) / 2, (y0 + y1) / 2, n / 2), (x1 - x0, y1 - y0, n), 'im_lid', .0015)
+        S.rect_line(x0 - .002, y0 - .002, x1 + .002, y1 + .002, .0006, .004)
+        for y in ((y0 + .12, y1 - .12) if hinge is not None else ()):
+            T.cyl((hinge, y, n), .0045, .045, 'y', 'im_steel', 8)
+        if latch:
+            T.lathe([(.0, .006), (.013, .005), (.015, .0)], (*latch, n), 'z', 'im_steel', 16)
+            T.box((latch[0], latch[1], n + .0065), (.004, .016, .002), 'im_steel_dark')
+
+    def call_unit(self, F, at):
+        """Emergency call box with the lids beside it, above a wall (N4-08, N10)."""
+        S, T = self.S.at(F), self.T.at(F)
+        x0, x1, y0, y1 = at['sosBox']
+        self.small_lid(F, x0 + .006, x1 - .002, y0, y1, x0 + .006)
+        for i in range(6):
+            S.box((x0 + .046 + .0132 * i, 3.330, .0065), (.0062, .062, .002), 'im_dark')
+        self.quad(F, x0 + .034, x0 + .118, 3.196, 3.290, .0075, 'sos_label')
+        T.cyl((x0 + .082, 3.166, .010), .021, .012, 'z', 'im_dark', 20, bevel=.003); T.cyl((x0 + .082, 3.166, .017), .0115, .006, 'z', 'im_red', 16, bevel=.002)
+        x0, x1, y0, y1 = at['displayBox']
+        S.box(((x0 + x1) / 2, (y0 + y1) / 2, .004), (x1 - x0, y1 - y0, .010), 'im_grey', .002)
+        T.box(((x0 + x1) / 2, (y0 + y1) / 2, .0095), (x1 - x0 - .024, y1 - y0 - .03, .002), 'im_blackglass')
+        x0, x1, y0, y1 = at['upperRight']
+        self.small_lid(F, x0, x1, y0, y1, x1)
+        x, y = at['speaker']                                    # perforated loudspeaker field
+        for i in range(-3, 4):
+            for j in range(-3, 4):
+                if i * i + j * j < 12 and (i + j) % 2 == 0:
+                    T.cyl((x + .0062 * i, y + .0062 * j, .0065), .0030, .001, 'z', 'im_dark', 6)
+        self.number_plate(F, at['numberPlate'])
+        self.quad(F, *at['sosSign'], .0012, 'sos_sign')
+
+    def small_lid(self, F, x0, x1, y0, y1, hinge=None, n=.006):
+        S, T = self.S.at(F), self.T.at(F)
+        S.box(((x0 + x1) / 2, (y0 + y1) / 2, n / 2), (x1 - x0, y1 - y0, n), 'im_lid', .0015)
+        S.rect_line(x0 - .002, y0 - .002, x1 + .002, y1 + .002, .0006, .004)
+        for y in ((y0 + .045, y1 - .045) if hinge is not None else ()):
+            T.cyl((hinge, y, n), .0045, .034, 'y', 'im_steel', 8)
+
+    def number_plate(self, F, at):
+        x0, x1, y0, y1 = at
+        T = self.T.at(F)
+        T.box(((x0 + x1) / 2, (y0 + y1) / 2, .001), (x1 - x0 + .036, y1 - y0 + .010, .0024), 'im_board', .0008)
+        T.screws([(x, (y0 + y1) / 2) for x in (x0 - .009, x1 + .009)], .003, .003)
+        self.quad(F, x0, x1, y0, y1, .003, 'car_number_' + self.car['id'])
+
+    def frieze_left(self, F, toilet=False):
+        """Small things over the left part of an end wall (N4-05, N4-07)."""
+        S, T = self.S.at(F), self.T.at(F)
+        x0, x1, y0, y1 = V(EW['switchBox'])
+        S.box(((x0 + x1) / 2, (y0 + y1) / 2, .017), (x1 - x0, y1 - y0, .034), 'im_frame', .006)
+        S.box(((x0 + x1) / 2 - .008, (y0 + y1) / 2 + .004, .035), (x1 - x0 - .030, y1 - y0 - .030, .003), 'im_lid', .001)
+        x, y, r = V(EW['sensor'])
+        T.lathe([(r * .30, .012), (r * .44, .013), (r * .50, .010), (r * .92, .008), (r, .003), (r, 0)], (x, y, 0), 'z', 'im_steel_dark', 24)
+        T.cyl((x, y, .008), r * .36, .004, 'z', 'im_dark', 16)
+        x0, x1, y0, y1 = V(EW['makerPlate'])
+        T.box(((x0 + x1) / 2, (y0 + y1) / 2, .001), (x1 - x0, y1 - y0, .002), 'im_steel', .0008)
+        for k in range(2):
+            T.box(((x0 + x1) / 2, y0 + .012 + .014 * k, .0022), (x1 - x0 - .036, .005, .0006), 'im_seam')
+        if toilet:
+            self.quad(F, *V(EW['toiletSign']), .0012, 'toilet_sign')
+
+    def low_right(self, F, g, extinguisher):
+        """Niche of the fire extinguisher and the lid beside it, on the side g = 1 right, -1 left. The niche is a hole in the wall."""
+        S, T = self.S.at(F), self.T.at(F)
+        x0, x1, y0, y1 = V(EW['niche'])
+        d = EW['niche']['depth'] if extinguisher else .115
+        cx, cy, w, h = g * (x0 + x1) / 2, (y0 + y1) / 2, x1 - x0, y1 - y0
+        S.box((cx, cy, -d - .001), (w, h, .002), 'im_wall')
+        for q in (-1, 1):
+            S.box((cx + q * (w / 2 + .001), cy, -d / 2), (.002, h, d), 'im_wall'); S.box((cx, cy + q * (h / 2 + .001), -d / 2), (w, .002, d), 'im_wall' if q > 0 else 'im_steel')
+        T.loft((cx, cy, w - .016, h - .016, .003), [(.016, 0), (.016, .006), (.012, .008), (0, .008), (0, -.004)], 'im_alu')
+        x0, x1, y0, y1 = V(EW['smallLid'])
+        a, b = sorted((g * x0, g * x1))
+        self.lid(F, a, b, y0, y1, g * x1, (g * (x0 + .025), y0 + .25))
+        T.at(F).box((g * (.485 + 1.28) / 2, 2.022, .004), (1.28 - .485, .012, .008), 'im_alu', .002)
+        if extinguisher:
+            self.extinguisher(F, cx + .008, V(EW['niche'])[2] + .004)
+
+    def extinguisher(self, F, x, y):
+        """Powder extinguisher of about 0.5 m, strapped into its niche (N4-05, N2)."""
+        T = self.T.at(F)
+        z, r = -.004, .056
+        T.lathe([(.0, .425), (.017, .425), (.019, .405), (.030, .397), (.046, .382), (r, .352), (r, .012), (r - .006, .0)], (x, y, z), 'y', 'im_red', 28)
+        T.lathe([(r + .002, .030), (r + .002, .002), (r - .010, .0)], (x, y, z), 'y', 'im_rubber', 28)
+        T.cyl((x, y + .435, z), .0135, .035, 'y', 'im_steel', 14)
+        T.prism([(x - .030, y + .455), (x + .070, y + .492), (x + .072, y + .484), (x - .010, y + .448)], 'z', z - .010, z + .010, 'im_rubber', .003)
+        T.prism([(x - .034, y + .452), (x + .062, y + .452), (x + .066, y + .444), (x - .030, y + .440)], 'z', z - .010, z + .010, 'im_rubber', .003)
+        T.lathe([(.017, .003), (.021, 0), (.017, -.003), (.012, 0), (.017, .003)], (x - .004, y + .478, z + .013), 'z', 'im_yellow', 16)
+        T.tube(bent([(x - .012, y + .440, z), (x - .066, y + .436, z + .004), (x - .078, y + .33, z + .004), (x - .076, y + .20, z + .004), (x - .070, y + .17, z + .004)], .05), .0085, 'im_rubber', 10)
+        T.cyl((x - .070, y + .165, z + .004), .011, .06, 'y', 'im_red', 12, bevel=.002)
+        T.lathe([(r + .0025, .318), (r + .0035, .316), (r + .0035, .294), (r + .0025, .292)], (x, y, z), 'y', 'im_rubber', 28)
+        T.box((x + .012, y + .305, z + r + .004), (.030, .026, .010), 'im_steel_dark', .003)
+        self.quads.append((F @ Matrix.Translation((x, 0, z)), -1.05, 1.05, y + .045, y + .365, r + .0008, 'extinguisher_label', 'round'))
+
+    def side_sign_cover(self, F, out):
+        """Flat cover before the machine of the destination sign, in the corner between wall and ceiling (N10)."""
+        q = V(EW['signCover'])
+        s = -1 if out < 0 else 1                                 # the car side at the right hand of the viewer: end_frame turns x with out
+        W = side_frame(s)
+        z = -8.91 if out > 0 else 8.91
+        zc = s * z
+        near, far = zc - q['half'] if zc > 0 else zc + q['half'], s * (self.z0 if out > 0 else self.z1)
+        a, b = sorted((near, far))
+        r, yc, off = COVE['radius'], COVE['yStart'], q['off']
+        top = yc + math.sqrt(r * r - (r - off) ** 2)
+        S, T = self.S.at(W), self.T.at(W)
+        S.sheet([(a, JOINT + .006), (b, JOINT + .006), (b, top), (a, top)], -(XW - off), 'im_lid')
+        S.line(a, top - .001, b, top - .001, -(XW - off - .0008), .004, 'im_seam')
+        arc = [(XW - r + r * math.cos(t), yc + r * math.sin(t)) for t in (math.asin((top - yc) / r) * i / 6 for i in range(6, -1, -1))]
+        T.prism([(-(XW - off), JOINT + .006), (-(XW - off), top)] + [(-x, y) for x, y in arc[1:]] + [(-XW, JOINT + .006)], 'x', near - .006, near + .006, 'im_alu', .002)
+        k = 1 if near < far else -1
+        T.box((near + k * .009, (JOINT + top) / 2, -(XW - off - .002)), (.018, top - JOINT - .012, .005), 'im_alu', .001)
+        T.cyl((near + k * .05, top - .03, -(XW - off - .003)), .010, .008, 'z', 'im_steel', 14, bevel=.002)
+        T.box((far - k * .075, JOINT + .17, -(XW - off - .001)), (.010, .040, .002), 'im_dark')
+
+    def end_wall(self, z, out):
+        """Wall with the sliding gangway door (N4-01, N4-05, N4-07, N10)."""
         F = end_frame(z, out)
-        S, T, G = (b.at(F) for b in (self.S, self.T, self.G))
-        h, fr, dy = V(EW['doorHalf']), V(EW['frameHalf']), V(EW['doorTopY'])
+        S, T = self.S.at(F), self.T.at(F)
+        front = out < 0
+        toilet = bool(self.toilet) and front
+        h, fr, dy, rc = V(EW['doorHalf']), V(EW['frameHalf']), V(EW['doorTopY']), V(EW['recess'])
+        jamb = .418
         low = [(lining(FLOOR), FLOOR), (lining(1.45), 1.45), (lining(1.7), 1.7), (XW, 1.9), (XW, 3.05)]
-        S.sheet([(fr, FLOOR), *low, (fr, 3.05)], 0, 'im_wall')
-        S.sheet([(-x, y) for x, y in [(fr, FLOOR), *low, (fr, 3.05)]][::-1], 0, 'im_wall')
+        x0, x1, y0, y1 = V(EW['niche'])
+        S.sheet([(jamb, FLOOR), *low, (jamb, 3.05)], 0, 'im_wall', [] if toilet else [[(x0, y0), (x1, y0), (x1, y1), (x0, y1)]])
+        S.sheet([(-x, y) for x, y in [(jamb, FLOOR), *low, (jamb, 3.05)]][::-1], 0, 'im_wall')
         S.sheet(self.section(), 0, 'im_wall')
+        # posts beside the door, up to the ceiling, and the panel over it
         for g in (1, -1):
-            T.box((g * (h + fr) / 2, (FLOOR + dy) / 2, .008), (fr - h, dy - FLOOR, .026), 'im_steel', .004)
-        wx, (w0, w1) = V(EW['windowHalf']), V(EW['windowY'])
-        W = (0, (w0 + w1) / 2, 2 * wx, w1 - w0, .075)
-        S.sheet([(-h, FLOOR + .01), (h, FLOOR + .01), (h, dy), (-h, dy)], -.014, 'im_wall', [rrect(*W)])
-        T.loft(W, [(.012, -.014), (.012, -.009), (.004, -.007), (0, -.010), (-.002, -.024)], 'im_rubber')
-        G.sheet(rrect(*W), -.020, 'im_glass')
-        T.box((0, V(EW['railY']), -.004), (2 * h, .016, .016), 'im_alu', .003)
-        T.box((0, (FLOOR + 1.318) / 2, -.011), (2 * h - .01, 1.318 - FLOOR, .004), 'im_steel', .001)
-        T.box((-h + .055, 2.17, .012), (.022, .15, .030), 'im_chrome', .006)
-        for g in (1, -1):
+            T.box((g * (jamb + fr) / 2, (FLOOR + 3.46) / 2, .007), (fr - jamb, 3.46 - FLOOR, .022), 'im_alu', .007, 3)
+            S.box((g * (jamb + .001), (FLOOR + dy) / 2, -rc / 2 + .002), (.002, dy - FLOOR, rc - .004), 'im_steel')
             T.box((g * (fr + lining(1.25)) / 2, (FLOOR + 1.318) / 2, .002), (lining(1.25) - fr, 1.318 - FLOOR, .004), 'im_steel', .001)
-        T.box((0, dy + .012, .008), (2 * fr, .024, .026), 'im_steel', .003)
+        S.box((0, dy + .001, -rc / 2 + .002), (2 * jamb, .002, rc - .004), 'im_steel')
+        T.box((0, dy + .009, .004), (2 * jamb, .010, .012), 'im_alu', .002)
+        T.screws([(g * (jamb - .025), dy + .035) for g in (1, -1)], .001, .005)
+        c0, c1, c2, c3 = V(EW['cardHolder'])
+        if not toilet:
+            T.box(((c0 + c1) / 2, (c2 + c3) / 2, .003), (c1 - c0, c3 - c2, .006), 'im_steel', .001)
+            self.quad(F, c0 + .013, c1 - .013, c2 + .006, c3 - .012, .0066, 'record_card')
+        T.box((0, 3.448, .012), (1.06, .030, .012), 'im_frame', .002)        # hanger for posters over the door (N2, N4-07)
+        for x in (-.33, 0, .33):
+            T.box((x, 3.452, .020), (.030, .020, .006), 'im_steel', .001)
+        if toilet:                                              # two posters hang over the door of the Kuha
+            for i, x in enumerate((-.2585, .2585)):
+                self.quads.append((F, x - .2575, x + .2575, 3.076, 3.440, .019, ('ad_9', 'ad_13')[i], 'paper'))
+        self.passage(z, out)
+        self.end_door(z, out)
+        # right part: frame, extinguisher and small signs; left part: lid with the map
+        a, b, c, d = V(EW['frame'])
+        if toilet:
+            self.picture_frame(F, *V(EW['crossSeatFrame']), 'railway_map')
+        else:
+            self.picture_frame(F, a, b, c, d, 'ad_frame' if front else 'ad_11')
+            self.low_right(F, 1, True)
+            self.quad(F, *V(EW['extinguisherSign']), .0012, 'extinguisher_sign')
+            m = V(EW['mapLid'])
+            self.lid(F, *m, m[0], (m[1] - .038, 2.445))
+            self.picture_frame(F @ Matrix.Translation((0, 0, .005)), -b, -a, c, d, 'railway_map')
+            for x in (-1.33, -1.28):                             # two round key holes
+                T.at(F).cyl((x, 2.83, .007), .011, .006, 'z', 'im_steel_dark', 14, bevel=.002)
+            T.box((-(fr + 1.392) / 2, 2.008, .004), (1.392 - fr, .012, .008), 'im_alu', .002)
+            self.frieze_left(F)
+        if front and not self.toilet:
+            self.call_unit(F, V(EW['callUnit']))
+        else:
+            self.quad(F, *V(EW['noSmoking']), .0012, 'no_smoking')
+            p0, p1, p2, p3 = V(EW['plate'])
+            S.at(F).box(((p0 + p1) / 2, (p2 + p3) / 2, .002), (p1 - p0, p3 - p2, .004), 'im_lid', .0015)
+            T.at(F).loft(((p0 + p1) / 2, (p2 + p3) / 2, .072, .058, .006), [(.003, .004), (.002, .006), (0, .006), (-.001, .004)], 'im_wall_trim')
+            self.number_plate(F, V(EW['numberPlate']))
+        self.side_sign_cover(F, out)
         self.trim_edges(F)
 
+    def passage(self, z, out):
+        """Short passage behind the door, up to the coupling plane of the car."""
+        F = end_frame(z, out)
+        S, T = self.S.at(F), self.T.at(F)
+        rc, dy, w = V(EW['recess']), V(EW['doorTopY']), .400
+        a, b = -(rc + .034), -.262                                # behind the leaf; the bellows of the body begin there
+        for g in (1, -1):
+            S.sheet_x(g * w, a, b, FLOOR, dy - .01, -g, 'im_steel')
+        S.box((0, dy - .009, (a + b) / 2), (2 * w, .002, a - b), 'im_steel')
+        S.box((0, FLOOR - .004, (a + b) / 2), (2 * w, .010, a - b), 'im_plate')
+        S.box((0, FLOOR - .003, -rc / 2 - .017), (2 * .418, .010, rc + .034), 'im_steel')       # sill under the leaf, with its rail
+        T.box((0, FLOOR + .003, -rc - .015), (2 * .418, .006, .008), 'im_steel_dark', .001)
+        # crossing plate over the coupling, resting on the one of the next car
+        S.box((0, FLOOR + .003, (b - .497) / 2 + .004), (.74, .006, b + .497 + .02), 'im_plate', .001)
+        T.box((0, FLOOR + .0065, b + .006), (.74, .004, .012), 'im_steel_dark', .001)
+        # guide of the door over the opening
+        T.box((0, dy - .012, -rc - .016), (2 * w, .030, .040), 'im_steel_dark', .002)
+
+    def end_door(self, z, out):
+        """Leaf of the gangway door. It slides to the right of somebody who faces the wall."""
+        F = end_frame(z, out)
+        b, t = FB().at(F), FB().at(F)
+        G = FB().at(F)
+        h, dy, rc = V(EW['doorHalf']), V(EW['doorTopY']), V(EW['recess'])
+        wx, (w0, w1) = V(EW['windowHalf']), V(EW['windowY'])
+        W = (.010, (w0 + w1) / 2, 2 * wx, w1 - w0, .072)
+        x0, x1, y0, y1 = -h + .016, h, FLOOR + .008, dy - .004
+        n = -rc
+        out_ = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+        b.sheet(out_, n, 'im_door_end', [rrect(*W)], .030)
+        back = F @ Matrix.Translation((0, 0, 2 * n - .030)) @ Matrix.Rotation(math.pi, 4, 'Y')
+        b.at(back).sheet([(-x1, y0), (-x0, y0), (-x0, y1), (-x1, y1)], n, 'im_door_end', [rrect(-W[0], *W[1:])])
+        for M, g in ((F, 1), (back, -1)):                        # both faces look alike
+            t.at(M)
+            Q = (g * W[0], *W[1:])
+            t.loft(Q, [(.016, n), (.016, n + .003), (.012, n + .005), (.004, n + .005), (0, n + .002)], 'im_alu')
+            t.loft(Q, [(.0005, n + .002), (-.006, n + .001), (-.008, n - .015)], 'im_rubber')
+            t.box((g * (x0 + x1) / 2, (y0 + 1.318) / 2, n + .001), (x1 - x0 - .004, 1.318 - y0, .004), 'im_steel', .001)
+            t.box((g * -.342, 2.115, n + .0015), (.050, .060, .004), 'im_steel', .001)          # handle on its plate
+            t.tube(bent([(g * -.342, 2.105, n + .002), (g * -.342, 2.105, n + .042), (g * -.342, 2.245, n + .042), (g * -.342, 2.245, n + .002)], .022), .0085, 'im_chrome', 10)
+            t.screws([(g * -.342 + q, 2.095) for q in (-.015, .015)], n + .004, .004)
+            t.box((g * .040, V(EW['railY']), n + .008), (.735, .014, .016), 'im_alu', .003)     # stop rail across the leaf
+            t.box((g * .398, V(EW['railY']), n + .012), (.026, .046, .026), 'im_chrome', .004)
+        t.at(F).box((x0 - .006, (y0 + y1) / 2, n - .014), (.016, y1 - y0, .032), 'im_rubber', .006, 3)      # buffer along the closing edge
+        G.sheet(rrect(*W), n - .013, 'im_glass')
+        k = 'front' if out < 0 else 'rear'
+        x = V(EW['warning'])
+        self.leaves_end.append((f'gangway_door_{k}_in', b, t, G, [(F, *x, n + .0012, 'end_door', False), (back, *x, n + .0012, 'end_door', False)], out))
+
     def toilet_box(self):
+        """Outer walls of the toilet: the cabinet wall towards the saloon, the wall with the door towards the passage (N4-07)."""
         t = self.toilet
         if not t:
             return
@@ -992,20 +1187,56 @@ class Saloon:
         x0 = t['x'][0]
         F = end_frame(z0 - .055, -1)
         S, T = self.S.at(F), self.T.at(F)
-        S.sheet([(-XW, FLOOR), (-x0, FLOOR), (-x0, CEIL), (-XW + .21, CEIL), (-XW + .06, CEIL - .06), (-XW, 3.25)], 0, 'im_wall')
-        T.box((-(x0 + 1.36) / 2, (FLOOR + 1.318) / 2, .002), (1.36 - x0, 1.318 - FLOOR, .004), 'im_steel')
-        F = frame((0, 0, 1), (-1, 0, 0), (x0, 0, 0))              # side towards the passage
+        n0, n1, n2, n3 = V(EW['niche'])
+        r, yc = COVE['radius'], COVE['yStart']
+        arc = [(-(XW - r + r * math.cos(q)), yc + r * math.sin(q)) for q in (math.pi / 2 * i / 8 for i in range(8, -1, -1))]
+        wall = [(-lining(FLOOR), FLOOR), (-x0, FLOOR), (-x0, CEIL), *arc, (-XW, 1.9), (-lining(1.7), 1.7), (-lining(1.45), 1.45)]
+        k = .035                                                 # the niche keeps clear of the corner post
+        S.sheet(wall, 0, 'im_wall', [[(-n1 - k, n2), (-n0 - k, n2), (-n0 - k, n3), (-n1 - k, n3)]])
+        K = F @ Matrix.Translation((-k, 0, 0))
+        self.low_right(K, -1, False)
+        m = V(EW['mapLid'])
+        self.lid(F, m[0] + .02, -x0 - .040, 2.034, m[3], m[0] + .02, (-x0 - .068, 2.445))
+        a, b, c, d = V(EW['frame'])
+        self.picture_frame(F @ Matrix.Translation((0, 0, .005)), -b - .01, -a - .01, c, d, 'ad_3')
+        S, T = self.S.at(F), self.T.at(F)
+        for x in (-1.32, -1.27):
+            T.cyl((x, 2.83, .007), .011, .006, 'z', 'im_steel_dark', 14, bevel=.002)
+        self.frieze_left(F, True)
+        S, T = self.S.at(F), self.T.at(F)
+        T.box((-(x0 + lining(1.25)) / 2, (FLOOR + 1.318) / 2 - .02, .002), (lining(1.25) - x0, 1.278 - FLOOR, .004), 'im_steel', .001)
+        T.box((-x0 - .010, (FLOOR + CEIL) / 2, .004), (.026, CEIL - FLOOR, .014), 'im_alu', .005, 3)          # corner post
+        # side towards the passage
+        F = frame((0, 0, 1), (-1, 0, 0), (x0, 0, 0))
         S, T = self.S.at(F), self.T.at(F)
         a, b = t['door']
-        S.sheet([(z0 - .055, FLOOR), (z1, FLOOR), (z1, CEIL), (z0 - .055, CEIL)], 0, 'im_wall')
-        S.box(((a + b) / 2, (FLOOR + 3.02) / 2, .004), (b - a, 3.02 - FLOOR, .010), 'im_door', .003)
-        T.loft(((a + b) / 2, (FLOOR + 3.02) / 2, b - a, 3.02 - FLOOR, .004), [(.022, 0), (.022, .012), (.002, .012), (0, .002)], 'im_alu')
-        T.box(((z0 - .055 + a) / 2, (FLOOR + 1.318) / 2, .002), (a - z0 + .03, 1.318 - FLOOR, .004), 'im_steel')
-        T.box((a + .06, 2.14, .018), (.022, .14, .030), 'im_chrome', .006)
+        top, rc = 3.03, .045
+        S.sheet([(z0 - .055, FLOOR), (a, FLOOR), (a, CEIL), (z0 - .055, CEIL)], 0, 'im_wall')
+        S.sheet([(b, FLOOR), (z1 + .002, FLOOR), (z1 + .002, CEIL), (b, CEIL)], 0, 'im_wall')
+        S.sheet([(a, top), (b, top), (b, CEIL), (a, CEIL)], 0, 'im_wall')
+        for u, q in ((a, 1), (b, -1)):                           # frame, reveal
+            T.box((u - q * .010, (FLOOR + CEIL) / 2, .004), (.028, CEIL - FLOOR, .014), 'im_alu', .005, 3)
+            S.box((u + q * .001, (FLOOR + top) / 2, -rc / 2), (.002, top - FLOOR, rc), 'im_steel')
+        T.box(((a + b) / 2, top + .008, .003), (b - a, .018, .012), 'im_alu', .003)
+        S.box(((a + b) / 2, top + .001, -rc / 2), (b - a, .002, rc), 'im_steel')
+        S.sheet([(a + .004, FLOOR + .022), (b - .004, FLOOR + .022), (b - .004, top - .004), (a + .004, top - .004)], -rc + .004, 'im_door')
+        T.box(((a + b) / 2, FLOOR + .010, -.020), (b - a, .020, .056), 'im_steel', .003)
+        T.box((a + .012, (FLOOR + top) / 2, -rc + .008), (.014, top - FLOOR - .03, .010), 'im_rubber', .003)
+        hx = b - .070                                            # handle at the far edge, vacancy lamp and notice above it
+        T.box((hx, 2.13, -rc + .006), (.034, .130, .006), 'im_steel', .001)
+        T.tube(bent([(hx, 2.075, -rc + .006), (hx, 2.075, .004), (hx, 2.19, .004), (hx, 2.19, -rc + .006)], .02), .0080, 'im_chrome', 10)
+        T.loft((hx, 2.255, .030, .014, .003), [(.004, -rc + .004), (.004, -rc + .008), (0, -rc + .008)], 'im_steel')
+        T.box((hx, 2.255, -rc + .005), (.030, .014, .002), 'im_blackglass')
+        c = (a + b) / 2 - .03
+        self.quad(F, c - .055, c + .055, 2.42, 2.75, -rc + .0052, 'toilet_notice')
+        self.quad(F, c - .030, c + .030, 2.80, 2.88, -rc + .0052, 'toilet_sign')
+        kick = ((z0 - .053, a - .024), (b + .024, z1))
+        for u0, u1 in kick:
+            T.box(((u0 + u1) / 2, (FLOOR + 1.318) / 2 - .02, .002), (u1 - u0, 1.278 - FLOOR, .004), 'im_steel', .001)
 
     # ---- assembly ----------------------------------------------------------------------
     def build(self, parent):
-        self.lamps, self.leaves, self.blinds = [], [], []
+        self.lamps, self.leaves, self.blinds, self.leaves_end, self.shades = [], [], [], [], []
         self.floor()
         for s in (1, -1):
             self.side(s)
@@ -1037,6 +1268,15 @@ class Saloon:
             o = b.obj(name, parent, (0, 0, d))
             t.obj(name + '_fine', o)
             printed([(F, *q, False) for q in Q], name + '_print', o)
+        for name, b, t, g, Q, out in self.leaves_end:
+            o = b.obj(name, parent)
+            o['slide'] = round(out * V(EW['slide']), 4)
+            t.obj(name + '_fine', o); g.obj(name + '_glass', o)
+            printed(Q, name + '_print', o)
+        n = node('shades', parent)                              # roller blinds of the windows: one cloth and one bar for all
+        n['places'] = [round(v, 4) for q in self.shades for v in q]
+        shade_cloth().obj('shade_cloth', n)
+        shade_bar().obj('shade_bar', n, smooth=30)
         n = node('straps', parent)
         n['places'] = [round(v, 4) for q in self.straps for v in q]
         for kind, belt, ring in (('strap_grey', 'im_belt', 'im_ring'), ('strap_orange', 'im_belt_orange', 'im_ring_orange')):
@@ -1061,6 +1301,27 @@ def door_window(k0, y0, y1):
     L = [(x0 + r - r * math.cos(t), y1 - r + r * math.sin(t)) for t in (math.pi / 2 * i / 6 for i in range(6, -1, -1))]
     B = [(x0 + r - r * math.cos(t), y0 + r - r * math.sin(t)) for t in (math.pi / 2 * i / 6 for i in range(7))]
     return [(k0, y0), (k0, y1), *L, *B]
+
+
+def shade_cloth():
+    """Cloth of a window blind: 1 wide, hanging from y = 0 to y = -1, seen from both sides. Scaled in place by the viewer."""
+    b = Build()
+    for q in (1, -1):
+        bm = bmesh.new()
+        g = [[bm.verts.new((q * (x - .5), -y / 6, q * .0004)) for x in (0, .5, 1)] for y in range(7)]
+        for A, B in zip(g, g[1:]):
+            for i in range(2):
+                bm.faces.new((B[i], B[i + 1], A[i + 1], A[i]))
+        b.add(bm, 'im_shade')
+    return b
+
+
+def shade_bar():
+    """Bar along the lower edge with its finger grip, 1 wide."""
+    b = Build()
+    b.box((0, -.006, 0), (1, .014, .016), 'im_steel', 0)
+    b.box((0, -.017, .002), (1, .010, .006), 'im_steel_dark', 0)
+    return b
 
 
 def strap(belt, ring):
@@ -1110,10 +1371,13 @@ def printed(quads, name, parent):
     size = at['size']
     vs, fs, uvs, clear = [], [], [], []
     for M, x0, x1, y0, y1, z, pic, mode in quads:
-        px, py, pw, ph, alpha = at['items'][pic]
-        e = .5
-        U = lambda s, t: ((px + e + (pw - 2 * e) * s) / size[0], 1 - (py + ph - e - (ph - 2 * e) * t) / size[1])
-        nx, ny = {'cove': (4, 8), 'paper': (4, 3)}.get(mode, (1, 1))
+        if pic == 'railway_map':                                # a sheet of its own: assets/web/interior/map.webp
+            alpha, U = 2, lambda s, t: (s, t)
+        else:
+            px, py, pw, ph, alpha = at['items'][pic]
+            e = .5
+            U = lambda s, t: ((px + e + (pw - 2 * e) * s) / size[0], 1 - (py + ph - e - (ph - 2 * e) * t) / size[1])
+        nx, ny = {'cove': (4, 8), 'paper': (4, 3), 'round': (12, 1)}.get(mode, (1, 1))
         k = len(vs)
         for j in range(ny + 1):
             for i in range(nx + 1):
@@ -1121,6 +1385,8 @@ def printed(quads, name, parent):
                 if mode == 'cove':
                     r, y = Saloon.cove(V(DW['adPositions'])['clipY'] + .004, t)
                     p = (x0 + (x1 - x0) * s, y, -r + .0028)
+                elif mode == 'round':                           # around a cylinder of radius z; x0..x1 = angle
+                    p = (z * math.sin(x0 + (x1 - x0) * s), y0 + (y1 - y0) * t, z * math.cos(x0 + (x1 - x0) * s))
                 else:                                           # hanging paper is never quite flat
                     p = (x0 + (x1 - x0) * s, y0 + (y1 - y0) * t, z + (.004 * math.sin(math.pi * s) * (1 - t) if mode == 'paper' else 0))
                 vs.append(M @ Vector(p))
@@ -1135,11 +1401,11 @@ def printed(quads, name, parent):
     lay = me.uv_layers.new(name='UVMap')
     for l in me.loops:
         lay.data[l.index].uv = uvs[l.vertex_index]
-    used = [m for m, k in (('im_print', 0), ('im_decal', 1)) if k in clear]
+    used = [m for m, k in (('im_print', 0), ('im_decal', 1), ('im_map', 2)) if k in clear]
     for m in used:
         me.materials.append(mat(m))
     for p, k in zip(me.polygons, clear):
-        p.material_index = used.index('im_decal' if k else 'im_print')
+        p.material_index = used.index(('im_print', 'im_decal', 'im_map')[k])
     me.shade_smooth()
     o = bpy.data.objects.new(name, me)
     bpy.context.scene.collection.objects.link(o)
