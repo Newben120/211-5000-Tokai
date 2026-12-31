@@ -133,7 +133,7 @@ class Cab:
             bmesh.ops.reverse_faces(bm, faces=bm.faces[:])
         S.add(bm, 'im_cab_ceiling')
         T.box((.0, CEIL - .022, 8.72), (.62, .036, .13), 'im_frame', .008)
-        self.L.box((.0, CEIL - .042, 8.72), (.56, .008, .095), 'im_cab_tube', .003)
+        self.L.at(self.C).box((.0, CEIL - .042, 8.72), (.56, .008, .095), 'im_cab_tube', .003)
         for s in (1, -1):
             c = (s * .86, CEIL - .010, 8.78)
             T.lathe([(.090, .006), (.088, -.004), (.074, -.010), (.066, -.002)], c, 'y', 'im_frame', 32)

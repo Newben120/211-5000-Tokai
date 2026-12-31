@@ -319,6 +319,13 @@ exports.cab = async ({ page, click, tab, slide, settle, shot, ok }) => {
   // The lamp of the cab lights the cab alone.
   const lit = () => state(page, () => { const { saloon } = window.k20.viewer.inside.car; return [saloon.zones.cab, saloon.uniforms].map((u) => +u.lampLevel.value.r.toFixed(3)); });
   const lampBox = page.getByRole('checkbox', { name: '乗務員室の灯' });
+  const hangs = await state(page, () => window.k20.formation.cars.filter((c) => c.saloon?.cab).map((c) => {
+    const lamp = c.saloon.root.getObjectByName('cab_lamp'); lamp.updateWorldMatrix(true, true);
+    const at = lamp.position.clone().set(0, 0, 0); let n = 0;
+    lamp.traverse((o) => { if (!o.isMesh) return; o.geometry.computeBoundingBox(); at.add(o.geometry.boundingBox.getCenter(o.position.clone()).applyMatrix4(o.matrixWorld)); n += 1; });
+    return [c.id, +c.root.worldToLocal(at.divideScalar(n)).z.toFixed(2)];
+  }));
+  ok('lamp hangs in the cab', hangs.length > 0 && hangs.every(([id, z]) => (id.startsWith('kuha') ? -z : z) > 8.4), JSON.stringify(hangs));
   const dark = await lit(); await lampBox.click(); const bright = await lit(); await lampBox.click(); const after = await lit();
   ok('lamp of the cab', bright[0] > dark[0] * 5 && bright[1] === dark[1] && after[0] === dark[0], `${dark} -> ${bright} -> ${after}`);
   const eye = () => state(page, () => { const { viewer: v } = window.k20; return [v.eyeInCab, +v.renderer.toneMappingExposure.toFixed(3), v.inside.cabBoost]; });
