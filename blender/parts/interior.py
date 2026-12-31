@@ -1390,7 +1390,7 @@ def pictures(name):
 
 
 PICTURES = {}
-PRINT_MATERIALS = ('im_print', 'im_decal', 'im_map', 'im_cab_print', 'im_cab_lit')
+PRINT_MATERIALS = ('im_print', 'im_decal', 'im_map', 'im_cab_print', 'im_cab_lit', 'im_cab_dial')
 
 
 def printed(quads, name, parent):
@@ -1404,7 +1404,7 @@ def printed(quads, name, parent):
             size = at['size']
             px, py, pw, ph, alpha = at['items'][pic.removeprefix('cab:')]
             if pic.startswith('cab:'):
-                alpha = 4 if mode == 'lit' else 3
+                alpha = {'lit': 4, 'dial': 5}.get(mode, 3)
             e = .5
             U = lambda s, t, px=px, py=py, pw=pw, ph=ph, size=size: ((px + e + (pw - 2 * e) * s) / size[0], 1 - (py + ph - e - (ph - 2 * e) * t) / size[1])
         nx, ny = {'cove': (4, 8), 'paper': (4, 3), 'round': (12, 1), 'cone': (24, 1)}.get(mode, (1, 1))

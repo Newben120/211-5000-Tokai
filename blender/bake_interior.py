@@ -74,11 +74,16 @@ def unwrap(objs):
     bpy.ops.object.mode_set(mode='OBJECT')
 
 
+LAMPS = {'im_tube': 12, 'im_cab_tube': 45}                        # the lamp of the cab is small; the blinds keep the two rooms apart
+
+
 def lights(kind):
-    """Only the lamps, or only the sky."""
-    b = bpy.data.materials['im_tube'].node_tree.nodes['Principled BSDF']
-    b.inputs['Emission Color'].default_value = (1.0, .965, .87, 1)
-    b.inputs['Emission Strength'].default_value = 12 if kind == 'lamp' else 0
+    """Only the lamps, or only the sky. The lamps of the saloon and of the cab share one picture, each lights its own room."""
+    for name, strength in LAMPS.items():
+        if name in bpy.data.materials:
+            b = bpy.data.materials[name].node_tree.nodes['Principled BSDF']
+            b.inputs['Emission Color'].default_value = (1.0, .965, .87, 1)
+            b.inputs['Emission Strength'].default_value = strength if kind == 'lamp' else 0
     w = bpy.context.scene.world or bpy.data.worlds.new('_w')
     bpy.context.scene.world = w
     w.use_nodes = True
@@ -112,7 +117,13 @@ def let_light_through(name):
 
 
 def picture_bake(objs, size, name):
+    """Irradiance of every texel. Bare metal has no diffuse light to measure, so for this time it is painted."""
     im = bpy.data.images.new(name, size, size, float_buffer=True, alpha=True)
+    metal = {}
+    for m in {m for o in objs for m in o.data.materials}:
+        s = m.node_tree.nodes['Principled BSDF'].inputs['Metallic']
+        metal[s] = s.default_value
+        s.default_value = 0
     for o in objs:
         for m in o.data.materials:
             nt = m.node_tree
@@ -124,6 +135,8 @@ def picture_bake(objs, size, name):
         o.select_set(True)
     bpy.context.view_layer.objects.active = objs[0]
     bpy.ops.object.bake(type='DIFFUSE', pass_filter={'DIRECT', 'INDIRECT'}, target='IMAGE_TEXTURES', margin=0, use_clear=True)
+    for s, v in metal.items():
+        s.default_value = v
     a = np.empty(size * size * 4, np.float32)
     im.pixels.foreach_get(a)
     return a.reshape(size, size, 4)[::-1].copy()                  # first row = top
@@ -407,8 +420,9 @@ if __name__ == '__main__':
     solid_again()
     for o in around + [probe]:
         bpy.data.objects.remove(o, do_unlink=True)
-    b = bpy.data.materials['im_tube'].node_tree.nodes['Principled BSDF']
-    b.inputs['Emission Strength'].default_value = 0
+    for name in LAMPS:
+        if name in bpy.data.materials:
+            bpy.data.materials[name].node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = 0
     for o in mesh:
         if 'bake' in o:
             del o['bake']

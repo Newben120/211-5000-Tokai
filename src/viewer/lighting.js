@@ -126,6 +126,7 @@ function applySky(material, mode) {
 /** Sky, reflections, key light and shadow frustum. */
 export class Lighting {
   constructor(renderer, scene, { shadowSize }) {
+    this.gain = 1;
     this.renderer = renderer;
     this.scene = scene;
     this.group = new Group();
@@ -179,8 +180,15 @@ export class Lighting {
     this.#expose();
   }
 
+  /** The eye gets used to the darker cab. @param {number} gain factor on the exposure for the saloon */
+  setGain(gain) {
+    if (gain === this.gain) return;
+    this.gain = gain;
+    this.#expose();
+  }
+
   #expose() {
-    const exposure = this.isInside ? this.mode.inside.exposure : this.mode.exposure;
+    const exposure = this.isInside ? this.mode.inside.exposure * this.gain : this.mode.exposure;
     this.scene.fog.color.setRGB(...neutralToneMap(this.mode.horizon, exposure));
     this.renderer.toneMappingExposure = exposure;
   }

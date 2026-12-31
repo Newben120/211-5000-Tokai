@@ -82,6 +82,7 @@ gangway_door_<front|rear>_in    車両間の貫通扉 (引戸)。extras.slide = 
 shades                          窓の日よけ。extras.places = [側, z, 幅, 下端, 上端] の並び、extras.light = 光。shade_cloth と shade_bar を窓ごとに置く
 cab                             先頭車のみ
 ├─ cab_lit / cab_fine / cab_glass / cab_print     大きな面 / 細かい部品 / ガラス / 印刷物
+├─ cab_lamp                     天井の灯
 ├─ partition_door               客室との仕切り扉 (cab_blind_door を子に持つ)
 ├─ crew_door_<L|R>_in           乗務員室扉の内側。車体側の crew_door_<L|R> と一緒に回る
 ├─ front_gangway_door_in        前面貫通扉の内側。車体側の front_gangway_door と一緒に回る (幌の接続は Phase 3)
@@ -120,6 +121,7 @@ cab                             先頭車のみ
 | `Viewer.swingCabDoor(car, 名前, open)` | `partition_door`、`crew_door_L`、`crew_door_R`、`front_gangway_door` |
 | `Viewer.turnHandle(car, 名前, 0..1)` | ハンドルと計器の針。ハンドルは一番近い段で止まる |
 | `Car.setCabPart(名前, 0..1)` ほか `Car.setWindowBlind` / `setGangwayDoor` | 位置を直接決める (運転シミュレーター用) |
+| `Viewer.setCabLamp(on)` / `Saloon.setCabLamp(on)` | 乗務員室の灯 (両先頭車)。最初は消えている。客室の蛍光灯とは別 |
 | `Formation.showDoorState()` | 両運転台の扉の表示と戸閉灯を、今の扉の状態に合わせる。扉が動いた時は自動 |
 
 ### 視点とホーム

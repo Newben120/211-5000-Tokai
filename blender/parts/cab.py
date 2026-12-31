@@ -41,7 +41,7 @@ class Cab:
     def __init__(self, sal):
         self.sal, self.car = sal, sal.car
         self.C = Matrix.Identity(4) if sal.cab > 0 else Matrix.Rotation(math.pi, 4, 'Y')
-        self.T, self.G = FB(), FB()
+        self.T, self.G, self.L = FB(), FB(), FB()                   # small parts, glass, lamp
         self.S = Lit(self.T)
         self.quads, self.moving, self.fittings = [], [], {}
 
@@ -121,7 +121,7 @@ class Cab:
             bmesh.ops.reverse_faces(bm, faces=bm.faces[:])
         S.add(bm, 'im_cab_ceiling')
         T.box((.0, CEIL - .022, 8.72), (.62, .036, .13), 'im_frame', .008)
-        T.box((.0, CEIL - .042, 8.72), (.56, .008, .095), 'im_board', .003)
+        self.L.box((.0, CEIL - .042, 8.72), (.56, .008, .095), 'im_cab_tube', .003)
         for s in (1, -1):
             c = (s * .86, CEIL - .010, 8.78)
             T.lathe([(.090, .006), (.088, -.004), (.074, -.010), (.066, -.002)], c, 'y', 'im_frame', 32)
@@ -326,7 +326,7 @@ class Cab:
         T.box((x, y, depth / 2), (size, size, depth), 'im_black', .005, 3)
         T.lathe([(r + .002, depth - .001), (r + .001, depth + .007), (r - .002, depth + .008), (r - .004, depth + .001)], (x, y, 0), 'z', 'im_black', 48)
         T.screws([(x + a * size * .42, y + b * size * .42) for a in (1, -1) for b in (1, -1)], depth + .001, .0036)
-        self.quad(P, x, y, 2 * r / .99, 2 * r / .99, depth + .0006, face)
+        self.quad(P, x, y, 2 * r / .99, 2 * r / .99, depth + .0006, face, 'dial')
         for i, (name, a0, a1, m, length, start) in enumerate(needles):
             M = P @ Matrix.Translation((x, y, depth + .0022 + .0012 * i))
             b, _, _ = self.move(name, M, (0, 0, 1, a0, a1), start=start)
@@ -746,6 +746,7 @@ class Cab:
         o = self.S.obj('cab_lit', n, smooth=40); o['bake'] = 'big'
         o = self.T.obj('cab_fine', n, smooth=40); o['bake'] = 'small'
         self.G.obj('cab_glass', n)
+        self.L.obj('cab_lamp', n)
         printed(self.quads, 'cab_print', n)
         for name, M, turn, steps, b, g, q, extra in self.moving:
             k = 'big' if extra.pop('big', False) else 'small'

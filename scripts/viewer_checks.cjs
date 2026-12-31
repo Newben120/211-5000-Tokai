@@ -293,6 +293,14 @@ exports.cab = async ({ page, click, tab, slide, settle, shot, ok }) => {
   const shut = await lamps(); await run('openDoors'); const open = await lamps(); await run('closeDoors'); const again = await lamps();
   ok('pilot lamp and door display', shut[0] && !shut[1].length && !open[0] && [1, 2, 3, 4].every((n) => open[1].includes(n)) && again[0], JSON.stringify([shut, open, again]));
 
+  // The lamp of the cab lights the cab alone.
+  const lit = () => state(page, () => { const { saloon } = window.k20.viewer.inside.car; return [saloon.zones.cab, saloon.uniforms].map((u) => +u.lampLevel.value.r.toFixed(3)); });
+  const lampBox = page.getByRole('checkbox', { name: '乗務員室の灯' });
+  const dark = await lit(); await lampBox.click(); const bright = await lit(); await lampBox.click(); const after = await lit();
+  ok('lamp of the cab', bright[0] > dark[0] * 5 && bright[1] === dark[1] && after[0] === dark[0], `${dark} -> ${bright} -> ${after}`);
+  const exposure = () => state(page, () => window.k20.viewer.renderer.toneMappingExposure);
+  const inCab = await exposure();
+
   // Doors of the cab; the outer face turns with the inner one.
   await click('乗務員室扉 海側を開ける'); await finish(); await click('前面貫通扉を開ける'); await finish();
   const leaves = await state(page, () => { const { car } = window.k20.viewer.inside; return ['crew_door_R', 'front_gangway_door', 'crew_door_L'].map((n) => +car.root.getObjectByName(n).rotation.y.toFixed(2)); });
@@ -308,6 +316,8 @@ exports.cab = async ({ page, click, tab, slide, settle, shot, ok }) => {
   const wall = await now();
   await finish(); await walk(0, -1, 3);
   const through = await now();
+  await page.waitForFunction((e) => window.k20.viewer.renderer.toneMappingExposure < e * 0.8, inCab, { timeout: 30000 });
+  ok('eye gets used to the lighter saloon', await exposure() < inCab, `${inCab} -> ${await exposure()}`);
   ok('door to the saloon opens and lets through', wall.at[2] < -8.3 && wall.inCab && through.at[2] > -7 && !through.inCab, `${wall.at} -> ${through.at}`);
 
   // Window blinds.

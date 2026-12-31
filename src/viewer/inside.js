@@ -21,6 +21,7 @@ export class Inside {
     this.spaces = new Map();
     this.ready = [];                     // cars with a finished saloon
     this.lampsOn = true;
+    this.cabLampOn = false;
     this.level = null;
     this.probes = new Map();             // 'carId/index' -> filtered cube picture
     this.shown = new Map();              // carId -> index in use
@@ -44,6 +45,7 @@ export class Inside {
         car.setSaloon(saloon);
         this.ready.push(car);
         saloon.setLamps(this.lampsOn);
+        saloon.setCabLamp(this.cabLampOn);
         if (this.level) saloon.setLevel(this.level);
         return saloon;
       });
@@ -74,6 +76,13 @@ export class Inside {
   setLamps(on) {
     this.lampsOn = on;
     this.#each((s) => s.setLamps(on));
+    this.forgetProbes();
+  }
+
+  /** Lamps in the ceilings of both cabs. */
+  setCabLamp(on) {
+    this.cabLampOn = on;
+    this.#each((s) => s.setCabLamp(on));
     this.forgetProbes();
   }
 

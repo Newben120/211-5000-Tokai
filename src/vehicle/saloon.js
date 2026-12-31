@@ -12,6 +12,8 @@ import { StrapSway } from './straps.js';
 
 const LAMP_GLOW = new Color(1, 0.965, 0.87);
 const CUTS = [-3.25, 3.25];             // small parts and seats are drawn in three lengths of the car, so that what is out of sight costs nothing
+const CAB_DAY = [1.03, 1, 0.95];
+const SPILL = 0.05;                     // light of the saloon that finds its way into a dark cab, as a part of what the cab's own lamp gives
 const FAR = 13;                         // small parts of a length this far from the eye are left out, metres to its near edge
 const BLIND = { x: 1.36, slack: 0.012 };   // window blinds: distance from the axis, and what is seen of one that is rolled up
 
@@ -151,12 +153,12 @@ irradiance += PI * baked;
   vec3 q = vCar + r * max(min(min(e.x, e.y), e.z), 0.02) - probeAt;
   float open = clamp(dot(baked, vec3(0.333)) / max(dot(lampLevel + dayLevel, vec3(0.333)) * 0.45, 1e-4), 0.0, 1.0);
   vec3 seen = textureLod(envMap, probeTurn * q, roughnessToMip(material.roughness)).rgb;
-  seen = mix(seen, vec3(dot(seen, vec3(0.2126, 0.7152, 0.0722))), metalnessFactor * 0.7);   // white balance, as for the baked light
+  seen = mix(seen, vec3(dot(seen, vec3(0.2126, 0.7152, 0.0722))), max(metalnessFactor * 0.7, PALE));   // white balance, as for the baked light
   radiance += seen * envMapIntensity * probeOn * mix(0.25, 1.0, open);
 }
 #endif`;
 
-const PRINTED = /^im_(print|decal|map|cab_print|cab_lit)$/;   // the first texture coordinates are those of a picture
+const PRINTED = /^im_(print|decal|map|cab_print|cab_lit|cab_dial)$/;   // the first texture coordinates are those of a picture
 const PICTURED = /^(saloon_lit|saloon_seat|cab_lit|partition_door|((gangway_|front_gangway_|crew_)?door_.*|front_gangway_door)_in)$/;   // surfaces whose light is a picture
 const SHADE = new Matrix4();
 const SIZE = new Vector3();
@@ -218,7 +220,7 @@ export class Saloon {
     /** Rooms for reflections, in the frame of the car. */
     this.room = room(rooms.saloon);
     this.cabRoom = rooms.cab ? room(rooms.cab) : null;
-    this.zones = { saloon: zone(this.room), ...(this.cabRoom && { cab: zone(this.cabRoom) }) };
+    this.zones = { saloon: zone(this.room), ...(this.cabRoom && { cab: { ...zone(this.cabRoom), lampLevel: { value: new Color() }, dayLevel: { value: new Color() } } }) };
     this.materials = new Map();
     this.uniforms = {
       carInverse: { value: new Matrix4() },
@@ -229,6 +231,7 @@ export class Saloon {
       dayMap: { value: day },
     };
     this.lampsOn = true;
+    this.cabLampOn = false;
     this.level = { lamp: 0.5, day: [0.3, 0.3, 0.3] };
     this.cutoutLamps = [];
     this.lengths = [];
@@ -331,6 +334,7 @@ export class Saloon {
     const uniforms = { ...this.uniforms, ...this.zones[zoneName] };
     m.defines = { ...m.defines };
     if (picture) m.defines.LIGHT_PICTURE = 1;
+    m.defines.PALE = zoneName === 'cab' ? '0.85' : '0.0';       // the dark desk must not take on the blue of the sky
     if (tile) {
       m.defines.DETAIL = 1;
       m.defines.TONE_MEAN = tile.mean.toFixed(4);
@@ -347,8 +351,8 @@ export class Saloon {
       m.defines.SEAT = 1;
       Object.assign(uniforms, { seatMap: { value: this.pictures.seat }, seatLo: { value: new Vector3(...look.seat[0]) }, seatHi: { value: new Vector3(...look.seat[1]) } });
     }
-    if (PRINTED.test(m.name)) m.map = this.pictures[{ im_map: 'map', im_cab_print: 'cab', im_cab_lit: 'cab' }[m.name] ?? 'atlas'];
-    if (m.name === 'im_tube') m.emissive.copy(LAMP_GLOW);
+    if (PRINTED.test(m.name)) m.map = this.pictures[{ im_map: 'map', im_cab_print: 'cab', im_cab_lit: 'cab', im_cab_dial: 'cab' }[m.name] ?? 'atlas'];
+    if (m.name === 'im_tube' || m.name === 'im_cab_tube') m.emissive.copy(LAMP_GLOW);
     if (look?.wax) [m.roughness, m.envMapIntensity] = look.wax;
     if (m.name === 'im_ring') m.color.multiplyScalar(1.3);      // milky plastic, lit through as well
     if (m.name === 'im_decal') m.transparent = true;
@@ -520,9 +524,19 @@ export class Saloon {
     this.#light();
   }
 
+  /** Lamp in the ceiling of the cab. */
+  setCabLamp(on) {
+    this.cabLampOn = Boolean(on);
+    this.#light();
+  }
+
   #light() {
     this.uniforms.lampLevel.value.setScalar(this.lampsOn ? this.level.lamp : 0);
+    this.zones.cab?.lampLevel.value.setScalar(this.level.lamp * (this.cabLampOn ? 1 : this.lampsOn ? SPILL : 0));
     this.uniforms.dayLevel.value.setRGB(...this.level.day);
+    // Only daylight gets into the cab; a camera in there balances it to nearly white.
+    const mean = this.level.day.reduce((a, b) => a + b) / 3;
+    this.zones.cab?.dayLevel.value.setRGB(...CAB_DAY.map((v) => v * mean));
     this.dressForProbe(false);
   }
 
@@ -533,6 +547,8 @@ export class Saloon {
   dressForProbe(on) {
     for (const m of this.materials.values()) {
       if (m.name === 'im_tube') m.emissiveIntensity = !this.lampsOn ? 0 : on ? this.level.lamp * 45 : Math.max(this.level.lamp * 9, 2.4);
+      if (m.name === 'im_cab_tube') m.emissiveIntensity = !this.cabLampOn ? 0 : on ? this.level.lamp * 45 : Math.max(this.level.lamp * 9, 2.4);
+      if (m.name === 'im_cab_dial') Cab.light(m, 0.1 + 0.45 * this.level.day[1]);
       if (m.name === 'im_cab_lit') Cab.light(m, 0.35 + 3.6 * this.level.day[1]);
       if (m.name === 'im_shade') m.emissive.setRGB(...this.level.day.map((v) => v * 0.16));   // daylight that comes through the mesh
       if (m.name === 'im_glass') m.emissive.setRGB(...(on ? this.level.day.map((v) => v * 9) : [0, 0, 0]));

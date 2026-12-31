@@ -200,7 +200,9 @@ export function createUi({ viewer, formation, stage, placeholder }) {
     const levers = CAB_PARTS.map(({ name, label, max, step, format }) => ({
       name, max, row: slider({ label, max, step, format, oninput: (n) => viewer.turnHandle(at(), name, n / max) }),
     }));
+    const lamp = h('input', { type: 'checkbox', onchange: () => viewer.setCabLamp(lamp.checked) });
     const root = h('div', { class: 'inside-only' }, group('乗務員室',
+      h('label', { class: 'check' }, lamp, '乗務員室の灯'),
       h('div', { class: 'cells' }, doors.map((d) => d.b)),
       levers.map((l) => l.row),
       h('p', { class: 'hint', text: 'ハンドルは画面の中でつかんでも動かせます。扉は押すと開きます。ハンドルと計器は手で動かすだけで、走行とは連動しません。' })));

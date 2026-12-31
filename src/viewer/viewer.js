@@ -16,6 +16,7 @@ import { WalkControls } from './walk.js';
 const FOV = 28;
 const FOV_INSIDE = { wide: 58, tall: 76 }; // vertical, for a landscape and for a portrait screen
 const BLIND_PACE = 0.55; // m/s
+const CAB_GAIN = 1.45; // exposure in the cab against that in the saloon
 const BED_Y = -0.2; // below this the camera is under the track bed and the bed is hidden
 
 /** Scene, camera and on-demand rendering around a Formation. */
@@ -82,6 +83,7 @@ export class Viewer {
     this.swayOn = !reducedMotion;
     this.motion = null;                  // acceleration given from outside, see setMotion
     this.mode = 'orbit';
+    this.gain = 1;                       // see #adaptEye
 
     this.formation = null;
     this.speed = 0;
@@ -168,6 +170,8 @@ export class Viewer {
     this.onCarChange?.(car);
     this.lighting.setInside(true);
     this.walk.enter({ space: this.inside.space(car), origin: car.root.position, ...place });
+    this.gain = this.walk.inCab ? CAB_GAIN : 1;
+    this.lighting.setGain(this.gain);
     this.ride.jump(this.speed);
     this.#updateLens();
     this.vehicleChanged();
@@ -184,6 +188,11 @@ export class Viewer {
 
   setSaloonLamps(on) {
     this.inside.setLamps(on);
+    this.invalidate();
+  }
+
+  setCabLamp(on) {
+    this.inside.setCabLamp(on);
     this.invalidate();
   }
 
@@ -243,6 +252,16 @@ export class Viewer {
     const old = this.moves.get(key);
     this.moves.set(key, { at: old?.at ?? from, start: old?.at ?? from, to, rate, apply, ease, small });
     this.invalidate();
+  }
+
+  /** Going into the cab or out of it, the eye takes a moment to get used to the light there. */
+  #adaptEye(dt) {
+    const goal = this.mode === 'walk' && this.walk.inCab ? CAB_GAIN : 1;
+    if (this.gain === goal) return false;
+    const next = MathUtils.damp(this.gain, goal, 5, dt);
+    this.gain = Math.abs(next - goal) < 0.01 || this.mode !== 'walk' ? goal : next;
+    this.lighting.setGain(this.gain);
+    return true;
   }
 
   #stepMoves(dt) {
@@ -522,6 +541,7 @@ export class Viewer {
     } else if (this.mode === 'orbit' && this.orbit.enableDamping) this.orbit.update();
     active = this.fly.update(step) || this.walk.update(step) || active;
     active = this.#stepMoves(step) || active;
+    active = this.#adaptEye(step) || active;
     if (this.mode === 'walk') this.#lookAhead();
 
     let nextIn = Infinity;
