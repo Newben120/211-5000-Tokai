@@ -135,8 +135,8 @@ def labels():
     P('pl_guard', '車掌側', 38, 18, 130, 8.2)
     P('pl_te', 'ＴＥ取付車', 42, 9, 140, 6.6, bg=(222, 222, 216, 255), screws=False)
     P('pl_flare', '車両用信号炎管使用停止', 74, 11.5, 260, 6.2, bg=(226, 200, 22, 255), screws=False)
-    P('pl_confirm', 'ブザー確認', 44, 9.5, 140, 7, bg=(232, 228, 186, 255), screws=False)
-    P('pl_stop', '停車駅接近報知装置取付車', 100, 13, 300, 7.4, bg=(222, 220, 206, 255), screws=False)
+    P('pl_confirm', 'ブザー確認', 44, 9.5, 220, 8.2, bg=(226, 226, 176, 255), font='S', width=36, screws=False)       # label tape in Mincho type (N6-20)
+    P('pl_stop', '停車駅接近報知装置取付車', 100, 12, 420, 7.8, bg=(228, 218, 176, 255), font='S', width=94, screws=False)
     a = Art(140, 11, 360, PLATE)
     for x, t, b in ((20, '入', '切'), (54, '明', '暗'), (88, '明', '暗'), (122, '入', '切')):
         a.text(x, 2.6, t, 'b', 3.6, INK, 'mm'); a.line([(x, 4.6), (x, 7.2)], INK, .4); a.text(x, 9, b, 'b', 3.6, INK, 'mm')
@@ -181,12 +181,13 @@ def labels():
     a.text(164, 98, '故障', 'b', 6.4, w, 'mm'); a.text(184, 98, '電源', 'b', 6.4, w, 'mm')
     put('radio_face', a)
     a = Art(40, 64, 140, (46, 50, 56, 255))                      # keys of the radio handset
-    a.rect(4, 3, 14, 14, (16, 16, 18), 1); a.rect(22, 3, 14, 14, (16, 16, 18), 1); digit(a, 29, 10, 8, '8', (96, 30, 28))
+    a.rect(4, 4, 14, 9, (214, 208, 190), 2); a.text(11, 8.6, 'F', 'b', 5, INK, 'mm'); a.rect(24, 1, 11, 16, (196, 192, 178), 2); a.rect(26, 3, 7, 9, (150, 148, 138), 1)
     for j in range(5):
         for i in range(3):
-            a.rect(6 + 10 * i, 21 + 8 * j, 8, 5.6, (206, 170, 40) if j == 4 else (210, 96, 40) if (i, j) == (2, 0) else (208, 208, 200), 1.6)
+            a.rect(6 + 10 * i, 21 + 8 * j, 8, 5.6, (226, 190, 40) if j == 4 else (214, 208, 190), 1.8)
             a.text(10 + 10 * i, 23.8 + 8 * j, '123456789*0#保PF'[3 * j + i], 'b', 4.2, INK, 'mm')
     put('keypad', a)
+    a = Art(24, 20, 90, (214, 212, 204, 255)); a.text(12, 10, 'JR', 'b', 11, (40, 42, 46), 'mm'); put('jr_mark', a)
     a = Art(50, 18, 150, (92, 90, 84, 255)); a.text(25, 5, 'ＡＴＳ電源未投入報知装置', 'n', 3.8, (24, 24, 24), 'mm'); a.text(25, 11.5, 'C-RLB32-G', 'b', 5.6, (24, 24, 24), 'mm'); put('ats_box_plate', a)
     P('ats_box_note', 'コンデンサ取付済み', 50, 6, 140, 4.4, bg=(236, 236, 240, 255), screws=False)
     for name, wash in (('icon_driver', True), ('icon_guard', False)):       # wiper knobs

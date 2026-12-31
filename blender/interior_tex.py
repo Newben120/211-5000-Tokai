@@ -150,14 +150,14 @@ def cover(kind, seed):
         line = .175 + .050 * (2 * f[0] - 1) ** 2                                  # tuck, bending forward towards the sides
         reach = soft(f, .20, .05) * soft(.80, f, .05)
         dy = y - line
-    h = -.0032 * reach * np.exp(-(dy / .0032) ** 2)
+    h = -.0040 * reach * np.exp(-(dy / .0036) ** 2)
     # puckers run away from the tuck, close together at the stitches and fading out
     n = 26 if kind == 'back' else 15
     for q in range(n):
         for sgn in (1, -1):
             f0 = .20 + .60 * (q + r.uniform(-.35, .35)) / (n - 1)
             lean = (f0 - .5) * r.uniform(.05, .30) * sgn * (1 if kind == 'back' else -1)
-            length, w, amp = r.uniform(.012, .070) * (1.1 if sgn > 0 else .8), r.uniform(.0022, .0050), r.uniform(.0002, .0011)
+            length, w, amp = r.uniform(.012, .070) * (1.1 if sgn > 0 else .8), r.uniform(.0022, .0050), r.uniform(.0003, .0016)
             d = np.maximum(sgn * dy, 0)
             xc = f0 * PLACE + lean * d + .004 * np.sin(d * r.uniform(20, 60) + r.uniform(0, 6))
             h += amp * r.choice((1, -1), p=(.65, .35)) * np.exp(-((x - xc) / (w * (1 + 9 * d))) ** 2) * np.exp(-(d / length) ** 1.6) * (sgn * dy > 0) * reach
@@ -166,14 +166,13 @@ def cover(kind, seed):
         d = x if side == 0 else PLACE - x
         for _ in range(int(20 if kind == 'back' else 16)):
             y0, L = r.uniform(y.min(), y.max()), r.uniform(.008, .030)
-            h += r.uniform(.0001, .0006) * np.exp(-((y - y0 - r.uniform(-.25, .25) * d) / r.uniform(.003, .006)) ** 2) * np.exp(-(d / L) ** 1.5)
-        h += -.0010 * np.exp(-((d - .0085) / .0012) ** 2)                         # stitches beside the seam
+            h += r.uniform(.0001, .0004) * np.exp(-((y - y0 - r.uniform(-.25, .25) * d) / r.uniform(.003, .006)) ** 2) * np.exp(-(d / L) ** 1.5)
     if kind == 'seat':                                                            # cloth pushed forward by sitting
         for _ in range(9):
             f0, y0, L = r.uniform(.15, .85), r.uniform(.22, .42), r.uniform(.05, .13)
             a = r.normal(0, .35)
             u, v = (f - f0) * PLACE * math.cos(a) + (y - y0) * math.sin(a), -(f - f0) * PLACE * math.sin(a) + (y - y0) * math.cos(a)
-            h += r.uniform(.0003, .0010) * np.exp(-(v / .009) ** 2) * np.exp(-(u / L) ** 2)
+            h += r.uniform(.0004, .0014) * np.exp(-(v / .009) ** 2) * np.exp(-(u / L) ** 2)
     cloud = np.asarray(Image.fromarray((r.random((9, 9)) * 255).astype(np.uint8)).resize((W, H), Image.BICUBIC)) / 255 - .5
     if kind == 'back':
         worn = soft(f, .15, .20) * soft(.85, f, .20) * soft(y, 1.61, .16) * soft(1.915, y, .08)
@@ -187,7 +186,7 @@ def cover(kind, seed):
     G = np.exp(-2 * (np.pi * np.hypot(*np.meshgrid(np.fft.fftfreq(W + 2 * pad), np.fft.fftfreq(H + 2 * pad))) * 6) ** 2)
     around = np.fft.ifft2(np.fft.fft2(P) * G).real[pad:-pad, pad:-pad]
     hollow = np.clip((around - h) / .0011, -.6, 1.6)                            # little light at the bottom of a fold
-    return h, np.clip(tone - .34 * hollow - .16 * np.exp(-(np.minimum(x, PLACE - x) / .006) ** 2), 0, 1)
+    return h, np.clip(tone - .34 * hollow, 0, 1)
 
 
 def seat_covers(variants=4):

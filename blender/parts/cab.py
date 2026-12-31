@@ -28,6 +28,7 @@ draw = lambda v, i: (v - CAMERA[i]) / GROW + EYE[i]              # a coordinate 
 DESK = {k: v if k == 'slant' else v / GROW if k == 'roll' else draw(v, {'y': 1, 'bottom': 1, 'front': 2}.get(k, 0)) if k != 'x' else [draw(q, 0) for q in v] for k, v in V(R['desk']).items()}
 YD, ZL, DESK_Z = DESK['y'], DESK['front'], V(R['desk'])['front']  # top and front lip of the desk; the lip in the car
 DESK_BELOW = V(R['desk'])['bottom']
+CONTROLLER = (2.120, 2.112)                                      # lower ends of the slot and of the cover of the master controller, in the drawing (N6-20)
 R_HEAD = V(R['header'])                                          # panel above the windscreens
 AX, X0, TILT = 440, 1176, math.radians(6.7)                      # optical axis of that picture (its verticals were straightened) and tilt of the camera
 HZ = 240                                                         # its horizon
@@ -190,7 +191,7 @@ class Cab:
         def profile(x, r):
             t = min(x1 - x, k)
             z = ZL + k - math.sqrt(max(k * k - (k - t) ** 2, 0)) if t < k else ZL
-            low = yb if x > .80 else yb - .022
+            low = yb if x > .80 else yb - .024
             P = [(ZF + .01, YD), (9.50, YD), (9.42, YD)]
             P += [(z + r - r * math.sin(a), YD - r + r * math.cos(a)) for a in (math.pi / 2 * i / 8 for i in range(9))]
             P += [(z + .010 - .010 * math.cos(a), low + .010 - .010 * math.sin(a)) for a in (math.pi / 2 * i / 3 for i in range(4))]
@@ -209,13 +210,15 @@ class Cab:
         o = body._obj(bm, '_desk')
         ax, _ = on_desk(1335, 1170)
         px = on_desk(1143, 1165)[0]
-        notch = body.prism_bm([(ax - .036, YD - .032), (ax + .036, YD - .032), (ax + .028, YD + .02), (ax - .028, YD + .02)], 'z', ZL - .05, ZL + .046)
-        well = body.prism_bm(rrect(px, YD - .032, .050, .044, .004), 'z', ZL - .05, ZL + .018)
+        notch = body.prism_bm([(ax - .036, YD - .027), (ax + .036, YD - .027), (ax + .028, YD + .02), (ax - .028, YD + .02)], 'z', ZL - .05, ZL + .046)
+        well = body.prism_bm(rrect(px, YD - .033, .048, .049, .004), 'z', ZL - .05, ZL + .018)
         end = [(qa, ZL - .02), (qa - .30, ZL - .02), (qa - .30, qz + .05), (qb, qz + .05), (qb, qz)]
         slant = body.prism_bm([(x, -z) for x, z in end], 'z', yb - .10, YD + .10)      # drawn flat, then turned so that its height runs along y
         slant.transform(Matrix.Rotation(-math.pi / 2, 4, 'X'))
         bmesh.ops.recalc_face_normals(slant, faces=slant.faces)
-        body.cut(o, [notch, well, slant])
+        kx, c0 = on_desk(757, 1100)[0], ZL + r1                   # slot of the master controller
+        slot = body.prism_bm([(kx - .0108, CONTROLLER[0]), (kx + .0108, CONTROLLER[0]), (kx + .0108, YD + .02), (kx - .0108, YD + .02)], 'z', ZL - .05, c0 + .021)
+        body.cut(o, [notch, well, slant, slot])
         bm = bmesh.new()
         bm.from_mesh(o.data)
         S.add(bm, 'im_console')
@@ -233,10 +236,10 @@ class Cab:
         T.screws([(-.662, 2.114), (-.782, 2.114)], .001, .004, 'im_steel_dark')
         # red button that lowers the pantographs, white button of the ATS
         self.label(self.flat(on_desk(1140, 1143)[0], ZL + .021), 0, 0, .038, 'pl_panta_down')
-        T.at(F).cyl((-px, YD - .030, -.010), .0155, .018, 'z', 'im_black', 24, bevel=.002)
-        T.cyl((-px, YD - .030, .001), .0125, .010, 'z', 'im_red', 24, bevel=.002)
-        self.quad(F, -px, YD - .030, .013, .013, .0064, 'bt_down')
-        N = self.base @ Matrix.Translation((ax, YD - .032, ZL + .022))
+        T.at(F).cyl((-px, YD - .0265, -.010), .0155, .018, 'z', 'im_black', 24, bevel=.002)
+        T.cyl((-px, YD - .0265, .001), .0125, .010, 'z', 'im_red', 24, bevel=.002)
+        self.quad(F, -px, YD - .0265, .013, .013, .0064, 'bt_down')
+        N = self.base @ Matrix.Translation((ax, YD - .027, ZL + .022))
         T.at(N).cyl((0, .010, 0), .0135, .020, 'y', 'im_holder', 24, bevel=.003)
         T.cyl((0, .002, 0), .016, .004, 'y', 'im_black', 24)
         self.label(self.flat(*on_desk(1333, 1087)), 0, 0, .034, 'pl_ats')
@@ -288,7 +291,7 @@ class Cab:
                 bm.faces.new((A[i], B[i], B[i + 1], A[i + 1]))
         S.add(bm, 'im_console')
         S.sheet(N, 0, 'im_panel')
-        S.box(((W0 + W1) / 2, .003, .006), (W1 - W0, .006, .018), 'im_console', .002)
+        S.box(((W0 + W1) / 2, .001, .003), (W1 - W0, .004, .008), 'im_console', .001)
         T.at(P).screws([(u(x), v(y)) for x, y in ((668, 590), (655, 797), (1812, 590), (1818, 803))], .002, .0055)
 
         # door display on the left
@@ -305,7 +308,7 @@ class Cab:
             self.lit(f'cab_monitor_{i + 1}', *cell(f'monitor_{i + 1}', 25.4, 21 + 13.4 * (7 - i) + .1, 30, 13), .0142)
         self.lit('cab_monitor_open', *cell('monitor_open', 82.5, 27, 25, 30), .0142)
         # strip of warnings
-        cx, cy, w, hh = u(1272), v(530), 555 / k, 90 / k
+        cx, cy, w, hh = u(1272), v(518), 555 / k, 90 / k             # its front stands nearer to the eye, so it is set higher than it looks
         S.at(P).loft((cx, cy, w, hh, .002), [(0, 0), (0, .034), (-.004, .034), (-.0045, .012)], 'im_panel')
         S.sheet(rrect(cx, cy, w - .009, hh - .009, .002, 2), .012, 'im_black')
         self.quads.append((P, cx - w * .455, cx + w * .455, cy - .009, cy + .011, .0125, 'cab:warnings', 'lit'))
@@ -334,8 +337,8 @@ class Cab:
         m = (u(1671), v(680), 162 / k, 162 / k)
         T.at(P).loft((*m, .005), [(.0025, .010), (.0015, .0115), (0, .0115), (0, .0108)], 'im_black')
         self.quads.append((P, m[0] - m[2] / 2, m[0] + m[2] / 2, m[1] - m[3] / 2, m[1] + m[3] / 2, .0108, 'cab:brake_steps', 'lit'))
-        self.label(P, u(1099), v(581), .042, 'pl_confirm', .0006)  # as in N6-20, which is younger than N8
-        self.label(P, u(1662), v(866), .084, 'pl_stop', .0006)
+        self.label(P, u(1099), v(580), .042, 'pl_confirm', .0030)  # as in N6-20, which is younger than N8
+        self.label(P, u(1662), v(862), .084, 'pl_stop', .0030)
 
     def lit(self, name, P, x, y, w, h, pic, z):
         _, _, q = self.move(name, P @ Matrix.Translation((x, y, z)), None)
@@ -376,17 +379,20 @@ class Cab:
         b.rod((0, 0, .036), (-.004, .004, .084), .0052, 'im_chrome', 14)
         b.lathe([(0, -.0215), (.010, -.020), (.0180, -.011), (.0212, 0), (.0180, .011), (.010, .019), (0, .0212)], (-.005, .005, .098), 'z', 'im_knob', 26)
 
-        # master controller: steel cover that follows the round edge of the desk, a bright drum in its slot
+        # master controller: one steel cover that follows the round edge of the desk, a bright drum in its slot (N6-20)
         x, _ = on_desk(757, 1100)
         r, c = DESK['roll'], (ZL + DESK['roll'], YD - DESK['roll'])    # axis of the drum
-        self.at(self.base)
-        n0, low = .0045, DESK['bottom'] + .030
-        path = [(c[0] + .036, 90), (c[0] + .018, 90)]
-        pts = lambda o: [(c[0] + .036, c[1] + r + o), (c[0] + .018, c[1] + r + o)] + [(c[0] - (r + o) * math.sin(a), c[1] + (r + o) * math.cos(a)) for a in (math.pi / 2 * i / 12 for i in range(13))] + [(c[0] - r - o, low)]
+        n0 = .0045
+        reach = lambda y, o=0: math.acos(max(-1, min(1, (y - c[1]) / (r + o))))      # angle from the top at which the roll has come down to y
+        w, g, (top, slot_top), (slot_low, low) = V(R['controller'])['width'] / 2 / GROW, .0108, (.036, .021), CONTROLLER
 
-        def band(xa, xb, o0, o1, m):
+        def band(xa, xb, ends, o1, m, o0=0):
+            """Part of the cover between two places: z behind the axis on the flat top, or an angle on the roll."""
+            (k0, v0), (k1, v1) = ends
+            line = lambda o: ([(c[0] + v0, c[1] + r + o)] if k0 == 'z' else []) + ([(c[0] + v1, c[1] + r + o)] if k1 == 'z' else [
+                (c[0] - (r + o) * math.sin(a), c[1] + (r + o) * math.cos(a)) for a in ((0 if k0 == 'z' else v0) + (v1 - (0 if k0 == 'z' else v0)) * i / 14 for i in range(15))])
             bm = bmesh.new()
-            q = [[bm.verts.new((xx, y, zz)) for zz, y in pts(o)] for xx, o in ((xa, o0), (xa, o1), (xb, o1), (xb, o0))]
+            q = [[bm.verts.new((xx, y, zz)) for zz, y in line(o)] for xx, o in ((xa, o0), (xa, o1), (xb, o1), (xb, o0))]
             for A, B in zip(q, q[1:]):
                 for i in range(len(A) - 1):
                     bm.faces.new((A[i], A[i + 1], B[i + 1], B[i]))
@@ -394,27 +400,28 @@ class Cab:
                 bm.faces.new([A[i] for A in q])
             bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
             self.T.at(self.base).add(bm, m)
-        w = V(R['controller'])['width'] / 2 / GROW
-        band(x - w, x - .0112, 0, n0, 'im_steel'); band(x + .0112, x + w, 0, n0, 'im_steel')
-        band(x - .0112, x + .0112, 0, .0008, 'im_dark')
+        foot = ('a', reach(low, n0))
+        band(x - w, x - g, (('z', top), foot), n0, 'im_steel'); band(x + g, x + w, (('z', top), foot), n0, 'im_steel')
+        band(x - g, x + g, (('z', top), ('z', slot_top)), n0, 'im_steel'); band(x - g, x + g, (('a', reach(slot_low, n0)), foot), n0, 'im_steel')
         T.at(self.base)
         for q in (1, -1):
-            for zz, y in ((c[0] + .030, c[1] + r + n0), (c[0] - r - n0, low + .008), (c[0] - (r + n0) * .92, c[1] + (r + n0) * .39)):
-                d = Vector((0, y - c[1], zz - c[0] if zz < c[0] else 0)).normalized()
-                T.cyl((x + q * (w - .008), y, zz), .0036, .003, d, 'im_chrome', 10)
+            T.cyl((x + q * (w - .008), c[1] + r + n0, c[0] + top - .006), .0036, .003, 'y', 'im_chrome', 10)
+            for a in (.72, reach(low + .008, n0)):
+                d = Vector((0, math.cos(a), -math.sin(a)))
+                T.cyl((x + q * (w - .008), c[1] + (r + n0) * d.y, c[0] + (r + n0) * d.z), .0036, .003, d, 'im_chrome', 10)
         for a in (.62, .80):                                      # two raised marks on the left
             T.tube([(x + w - .012, c[1] + (r + .006) * math.cos(a), c[0] - (r + .006) * math.sin(a)), (x + w - .026, c[1] + (r + .006) * math.cos(a), c[0] - (r + .006) * math.sin(a))], .0032, 'im_steel', 8)
         self.quad(self.flat(x - .030, c[0] + .012, YD + n0 + .0004), 0, 0, .014, .007, .0003, 'pl_notch')
-        b, _, _ = self.move('master_controller', self.base @ Matrix.Translation((x, c[1], c[0])), (1, 0, 0, 0, -75), 5)
-        for i in range(18):                                       # drum
-            a0, a1 = (math.radians(-35 + 150 * (i + d) / 18) for d in (0, 1))
+        rd = r - .0008                                            # polished drum in the slot; even all round, so it need not turn
+        for i in range(14):
+            a0, a1 = (math.radians(-17 + 104 * (i + d) / 14) for d in (0, 1))
             bm = bmesh.new()
-            q = [(xx, (r + .0032) * math.cos(a), -(r + .0032) * math.sin(a)) for xx, a in ((.0098, a0), (.0098, a1), (-.0098, a1), (-.0098, a0))]
-            f = bm.faces.new([bm.verts.new(p) for p in q])
+            f = bm.faces.new([bm.verts.new((x + xx, c[1] + rd * math.cos(a), c[0] - rd * math.sin(a))) for xx, a in ((.0104, a0), (.0104, a1), (-.0104, a1), (-.0104, a0))])
             f.normal_update()
             if f.normal.dot(Vector((0, math.cos(a0), -math.sin(a0)))) < 0:
                 f.normal_flip()
-            b.add(bm, 'im_chrome')
+            T.add(bm, 'im_chrome')
+        b, _, _ = self.move('master_controller', self.base @ Matrix.Translation((x, c[1], c[0])), (1, 0, 0, 0, -75), 5)
         b.tube(bent([(0, r - .002, -.004), (-.002, r + .030, -.006), (-.006, r + .074, .012)], .03), .0090, 'im_chrome', 16)
         b.cyl((-.006, r + .068, .010), .0105, .008, Vector((-.004, .05, .02)), 'im_chrome', 18)
         b.lathe([(0, -.017), (.012, -.0165), (.0225, -.008), (.0255, .001), (.022, .010), (.012, .0155), (0, .0165)], (-.0075, r + .086, .017), 'y', 'im_knob', 30)
@@ -480,18 +487,19 @@ class Cab:
         T.cyl((u, yy(.735), n + .005), .0135, .010, 'z', 'im_green', 24, bevel=.002); T.cyl((u, yy(.735), n + .013), .0095, .010, 'z', 'im_green', 24, bevel=.003)
         # handset of the train radio above it, with keys on its face
         S.box((9.372, 2.660, -w0 + .004), (.135, .270, .012), 'im_cab_cream', .003)
-        M = F @ Matrix.Translation((9.346, 2.618, -w0 + .006)) @ spin('Y', 15)
+        M = F @ Matrix.Translation((9.306, 2.618, -w0 + .028)) @ spin('Y', 15)
         S, T, G = self.at(M)
-        S.box((-.012, .010, .030), (.080, .190, .066), 'im_box', .006)
-        H = M @ Matrix.Translation((.012, .000, .078)) @ spin('Z', -5)
+        S.box((-.012, .010, .019), (.080, .190, .088), 'im_box', .006)
+        H = M @ Matrix.Translation((.004, .000, .080)) @ spin('Y', -20) @ spin('Z', -5)        # its keys look across the cab (N6-20)
         T.at(H)
-        T.box((0, 0, 0), (.052, .235, .030), 'im_box', .011, 4); T.box((0, .088, -.004), (.058, .052, .040), 'im_box', .012, 4); T.box((0, -.092, -.004), (.056, .046, .038), 'im_box', .012, 4)
-        self.quad(H, 0, .032, .036, .0576, .0156, 'keypad')
-        for i in range(5):
-            for j in range(4):
-                T.cyl((-.008 + .004 * i, -.062 + .0045 * j, .0152), .0013, .001, 'z', 'im_dark', 6)
+        T.box((0, 0, 0), (.054, .235, .030), 'im_box', .008, 4); T.box((0, .088, -.004), (.058, .052, .040), 'im_box', .012, 4); T.box((0, -.092, -.006), (.054, .046, .038), 'im_box', .008, 4)
+        self.quad(H, .002, -.008, .042, .0672, .0156, 'keypad')
+        for i in range(6):
+            for j in range(5):
+                T.cyl((-.010 + .004 * i, -.082 + .0042 * j, .0152), .0013, .001, 'z', 'im_dark', 6)
+        self.quad(H, 0, -.099, .012, .010, .0156, 'jr_mark')
         p = lambda q: self.base.inverted() @ (H @ Vector(q))
-        self.cord(p((0, -.118, 0)), p((.004, -.23, .03)), p((-.02, -.20, .05)), p((-.035, .04, -.012)), 26, .0085, .0024)
+        self.cord(p((0, -.118, 0)), p((.004, -.24, .03)), p((-.045, -.20, .05)), p((-.048, .07, -.016)), 30, .0085, .0026)
         # telephone between the side wall and the windscreen
         self.base = self.drawn(.962)
         M = self.ahead(9.515, 1.290, 2.355) @ spin('Y', 16)
@@ -507,9 +515,11 @@ class Cab:
         p = lambda q: self.base.inverted() @ (M @ Vector(q))
         self.cord(p((-.006, -.068, .034)), p((.010, -.20, .055)), p((-.075, -.235, .05)), p((-.047, -.108, .006)), 24, .0085, .0024)
         T.at(M).lathe([(.012, 0), (.011, .010), (.006, .014), (0, .014)], (-.047, -.108, 0), 'z', 'im_brass', 18)
-        # cable along the corner
-        T.at(self.base).tube(bent([(1.345, 2.08, 9.44), (1.345, 2.42, 9.46), (1.330, 2.52, 9.50), (1.255, 2.535, 9.50)], .03), .0045, 'im_cab_wall', 8)
-        T.box((1.232, 2.535, 9.49), (.055, .020, .024), 'im_holder', .004)
+        # conduit in the corner, joined to a fitting on top of the plate (N6-20)
+        T.at(M).tube(bent([(-.078, -.300, .010), (-.080, .060, .014), (-.076, .100, .014), (-.040, .148, .010), (-.018, .158, .006)], .03), .0050, 'im_cab_wall', 10)
+        T.box((-.082, .094, .012), (.014, .020, .012), 'im_black', .002)
+        T.cyl((-.024, .1575, .004), .0085, .016, 'x', 'im_cab_wall', 12)
+        T.box((.004, .159, .000), (.044, .026, .024), 'im_cab_wall', .004); T.box((.030, .158, -.002), (.030, .022, .020), 'im_cab_wall', .005)
 
         self.base = self.drawn(.877)
         # voltmeter and the small case below it in front of the outer edge of the windscreen

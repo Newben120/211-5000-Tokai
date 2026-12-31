@@ -16,7 +16,8 @@ const CAB_DAY = [1.03, 1, 0.95];
 const SPILL = 0.05;                     // light of the saloon that finds its way into a dark cab, as a part of what the cab's own lamp gives
 const FAR = 13;                         // small parts of a length this far from the eye are left out, metres to its near edge
 const STRAP_NEAR = 3.4;                 // straps further along the car than this are drawn with fewer faces, metres
-const BLIND = { x: 1.36, slack: 0.012 };   // window blinds: distance from the axis, and what is seen of one that is rolled up
+const BLIND = { x: 1.384, slack: 0.012 };   // window blinds: distance from the axis, and what is seen of one that is rolled up
+const GLASS = { day: 0.4, night: 3 };        // reflections of the room in its panes: next to nothing against daylight (N6-12), clear against the dark
 
 /** Surface detail per material: tile, colour multipliers at tone 0 and 1, strength of the relief, and roughness gained per tone; wax = roughness and strength of the reflections on a polished floor (N1). */
 const LOOK = {
@@ -388,7 +389,7 @@ export class Saloon {
     if (m.name === 'im_decal') m.transparent = true;
     const glass = m.name === 'im_glass';
     if (m.transparent) m.depthWrite = false;
-    if (glass) Object.assign(m, { opacity: 0.05, envMapIntensity: 2, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor });
+    if (glass) Object.assign(m, { opacity: 0.05, envMapIntensity: GLASS.day, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor });
     m.dithering = true;
     m.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, uniforms);
@@ -613,7 +614,10 @@ export class Saloon {
       if (m.name === 'im_cab_dial') Cab.light(m, 0.1 + 0.45 * this.level.day[1]);
       if (m.name === 'im_cab_lit') Cab.light(m, 0.35 + 3.6 * this.level.day[1]);
       if (m.name === 'im_shade') m.emissive.setRGB(...this.level.day.map((v) => v * 0.16));   // daylight that comes through the mesh
-      if (m.name === 'im_glass') m.emissive.setRGB(...(on ? this.level.day.map((v) => v * 9) : [0, 0, 0]));
+      if (m.name === 'im_glass') {
+        m.emissive.setRGB(...(on ? this.level.day.map((v) => v * 9) : [0, 0, 0]));
+        m.envMapIntensity = GLASS.night + (GLASS.day - GLASS.night) * Math.min(1, this.level.day[1] / 0.14);
+      }
     }
   }
 

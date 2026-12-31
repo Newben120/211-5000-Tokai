@@ -11,7 +11,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets', 'web', 'interior')
 SS = 2                                                          # drawn at double size
-W, H = 4096, 2048
+W, H = 4096, 2304
 FD = sys.argv[1] if len(sys.argv) > 1 else ''
 NAMES = {'n': 'NotoSansJP_500Medium', 'b': 'NotoSansJP_700Bold', 'k': 'NotoSansJP_900Black', 'l': 'NotoSansJP_300Light', 'm': 'ZenMaruGothic_700Bold',
          'M': 'ZenMaruGothic_900Black', 'd': 'DelaGothicOne_400Regular', 's': 'ShipporiMincho_500Medium', 'S': 'ShipporiMincho_800ExtraBold',
@@ -499,20 +499,20 @@ def clear(w, h, px):
 
 
 def small():
-    a = Art(96, 205, 190, (246, 244, 238, 255))                 # opening the doors by hand (N9, N1)
-    a.rect(0, 0, 96, 56, (196, 24, 34)); a.text(36, 17, '非常用', 'k', 17, (255, 255, 255), 'mm'); a.text(36, 36, 'EMERGENCY EXIT', 'b', 6.4, (255, 255, 255), 'mm', width=62); a.text(36, 47, 'ドアコック', 'b', 8, (255, 255, 255), 'mm')
-    a.line([(80, 10), (80, 40)], (255, 255, 255), 5); a.poly([(70, 34), (90, 34), (80, 48)], (255, 255, 255))
-    for i, s in enumerate(('非常の場合は、', 'ふたをあけ、ハンドル', 'を手前に引けば、', 'ドアは手であけられ', 'ます。', '線路に降りるときは、', '他の列車にご注意', 'ください。')):
-        a.text(8, 63 + i * 11.4, s, 'n', 8.2, (170, 30, 36) if i > 4 else (50, 50, 50))
-    for i in range(6):
-        a.rect(8, 158 + i * 6.4, (80, 74, 78, 70, 80, 46)[i], 2.0, (130, 128, 124))
-    put('emergency', a)
+    a = clear(94, 110, 250)                                     # opening the doors by hand (N9, N4-09, N6-14); the small print is a reconstruction
+    a.rect(0, 0, 94, 110, (240, 237, 228), 7); a.rect(0, 0, 94, 20, (178, 26, 34), 7); a.rect(0, 14, 94, 20, (178, 26, 34))
+    a.text(38, 13, '非常用', 'b', 15, (250, 246, 242), 'mm', track=.12); a.text(38, 27, 'EMERGENCY USE ONLY', 'b', 7.4, (250, 246, 242), 'mm', width=70)
+    a.line([(83, 6), (83, 22)], (250, 246, 242), 2.6); a.line([(77.5, 18), (83, 24.5), (88.5, 18)], (250, 246, 242), 2.6)
+    for i, (t, f, z, c) in enumerate((('この下のハンドルを手前に引けば', 'n', 6.0, 60), ('ドアは手で開けられます。', 'n', 6.0, 60), ('PULL THE HANDLE.', 'b', 4.0, 90), ('THE DOORS CAN THEN BE OPENED MANUALLY.', 'b', 4.0, 90),
+                                      ('みだりに車外に出ることは危険です。', 'n', 6.0, 60), ('係員の指示があった場合には', 'n', 6.0, 60), ('それに従ってください。', 'n', 6.0, 60))):
+        a.text(5.5, 41.5 + 10 * i, t, f, z, (c, c - 4, c - 8), 'lm', width=(82, 60, 44, 80, 82, 70, 58)[i])
+    put('emergency', a, True)
     a = Art(236, 38, 620, (238, 236, 226, 255))                 # "use the centre door" (N9, N4-10)
     a.poly([(8, 15), (20, 7), (20, 23)], (214, 34, 30)); a.rect(19, 12, 8, 6, (214, 34, 30))
     a.text(34, 13, '点灯中は、中央のドアをご利用下さい。', 'b', 10.4, (40, 40, 42), 'lm', width=194); a.text(8, 30, 'PLEASE USE CENTER DOOR, WHILE SIDE LAMP IS ON.', 'b', 7.4, (40, 40, 42), 'lm', width=220)
     put('use_centre_door', a)
     for i in range(1, 25):
-        a = clear(24, 24, 40); a.oval(12, 12, 11.4, fill=(250, 250, 246)); a.text(12, 12.4, str(i), 'b', 13 if i < 10 else 11.5, (40, 40, 40), 'mm'); put(f'num_{i}', a, True)
+        a = clear(24, 24, 56); a.oval(12, 12, 11.4, fill=(250, 250, 246)); a.text(12, 12.4, str(i), 'b', 13 if i < 10 else 11.5, (40, 40, 40), 'mm'); put(f'num_{i}', a, True)
     for i in range(1, 5):
         a = clear(28, 28, 64); a.oval(14, 14, 12.6, line=(40, 40, 42), lw=1.5); a.text(14, 14.2, str(i), 'b', 17, (40, 40, 42), 'mm'); put(f'door_{i}', a, True)
     for side in 'lr':
@@ -541,10 +541,60 @@ def small():
     a.poly([(10, 26), (15, 26), (19, 38), (30, 38), (27, 46), (13, 46)], Wh); a.oval(18, 22, 4, fill=Wh); a.line([(25, 32), (29, 40)], Wh, 2.6); a.oval(14, 53, 4, line=Wh, lw=2.4); a.oval(26, 53, 4, line=Wh, lw=2.4); put('pram', a, True)
     a = Art(142, 130, 300, (206, 230, 172, 255))                # escape ladder (N9, N4-06, N5-05)
     a.text(71, 38, '避難用', 'k', 38, (46, 62, 44), 'mm', width=120); a.text(71, 90, 'はしご', 'k', 38, (46, 62, 44), 'mm', width=112); put('ladder', a)
-    a = Art(135, 132, 280, (250, 250, 248, 255))                # no smoking (N4-08, N5-11)
-    a.rect(1, 1, 133, 130, None, 0, (170, 40, 44), 1.6); a.oval(67, 52, 42, line=(206, 26, 36), lw=8.4); a.rect(40, 48, 46, 9, (30, 30, 32)); a.rect(88, 48, 7, 9, (206, 26, 36))
-    a.line([(92, 42), (92, 34), (84, 30), (84, 22)], (30, 30, 32), 2.4); a.line([(38, 23), (97, 82)], (206, 26, 36), 8.4)
-    a.text(67, 106, '禁煙', 'k', 15, (30, 30, 32), 'mm', track=.3); a.text(67, 122, 'NO SMOKING', 'b', 8.8, (30, 30, 32), 'mm'); put('no_smoking', a)
+    a = clear(120, 120, 300)                                    # no smoking, in a dark blue frame (N6-14, N4-07, N4-12)
+    a.rect(0, 0, 120, 120, (236, 234, 224), 11); a.rect(1.5, 1.5, 117, 117, None, 9.5, (30, 46, 66), 5)
+    a.rect(33, 61, 41, 7.4, (34, 36, 50)); a.rect(76, 61, 3, 7.4, (34, 36, 50)); a.rect(80.4, 61, 3, 7.4, (34, 36, 50))
+    for dx in (0, 5):
+        a.line([(77 + dx, 57), (77 + dx, 52), (74 + dx, 48), (68 + dx, 46), (64 + dx, 42), (64 + dx, 37), (60 + dx, 34)][::1], (34, 36, 50), 2)
+    a.oval(60, 60, 41, line=(178, 40, 36), lw=8); a.line([(33, 33), (87, 87)], (178, 40, 36), 7.4); put('no_smoking', a, True)
+    a = clear(115, 68, 300)                                     # the seat heater (N6-14, N6-12); the small print is a reconstruction
+    a.rect(0, 0, 115, 68, (240, 237, 228), 4); a.poly([(17.5, 14), (32, 45), (3, 45)], (34, 34, 34)); a.poly([(17.5, 19), (28.6, 43), (6.4, 43)], (236, 176, 30))
+    a.rect(16, 26, 3, 9.4, (34, 34, 34), 1); a.oval(17.5, 39, 1.8, fill=(34, 34, 34))
+    for i, t in enumerate(('暖房中は座席の下が', '熱くなる場合がありますので', 'ご注意ください。')):
+        a.text(38, 13 + 9 * i, t, 'n', 6.0, (70, 68, 64), 'lm', width=(52, 72, 42)[i])
+    a.text(38, 48, 'Please take care, area under seat', 'n', 4.3, (90, 88, 84), 'lm', width=70); a.text(38, 55, 'may be hot when heater running.', 'n', 4.3, (90, 88, 84), 'lm', width=68); put('warn_heater', a, True)
+    # priority seats: printed on film stuck to the windows, clear between the figures (N6-14, N4-05, N5-06)
+    Or, Ye, Fi = (206, 88, 22), (250, 168, 34), (250, 250, 246)
+    a = clear(380, 212, 640)
+    a.rect(0, 0, 380, 160, Or, 9); a.rect(4, 47, 372, 109, (232, 240, 238, 120), 5)
+    a.text(10, 23, '優先席', 'k', 25, Fi, 'lm'); a.text(12, 41, 'Priority Seat', 'b', 5.6, Fi, 'lm', track=.22)
+    a.text(92, 27, 'おゆずりください。みなさまのやさしい心づかいをお願いします。', 'b', 10.4, Fi, 'lm', width=280); a.text(92, 40, 'Your kindness is greatly appreciated.', 'b', 6, Fi, 'lm', width=142)
+    a.rect(0, 167, 380, 45, Or, 7); a.rect(24, 173, 8, 32, Fi, 1.5); a.rect(37, 173, 12, 32, Fi, 2); a.oval(63, 189, 13, 16, fill=Fi); a.text(63, 183, '混雑時', 'b', 6.4, Or, 'mm'); a.text(63, 193, 'OFF', 'k', 10, Or, 'mm')
+    a.text(86, 184, '優先席付近では、混雑時には携帯電話の電源をお切りください。', 'b', 10.6, Fi, 'lm', width=270); a.text(86, 200, 'When crowded, please turn off your mobile phone near the priority seats.', 'b', 6, Fi, 'lm', width=262)
+    for k in range(5):                                          # with a stick, hurt, expecting, with a child, old
+        X = lambda v, k=k: 14 + 74 * k + v
+        a.oval(X(20), 66, 7.4, fill=Ye); a.rect(X(6), 126, 40, 6, Ye, 2)
+        lean = (0, 0, 0, 0, 3)[k]
+        a.poly([(X(12), 76), (X(27 + lean), 76), (X((31, 31, 34, 31, 42)[k]), 100), (X((30, 30, 32, 30, 40)[k]), 114), (X(50), 114), (X(50), 124), (X(11), 124)], Ye)
+        a.line([(X(46), 119), (X(53), 148)], Ye, 9)
+        if k < 2:
+            a.line([(X(24), 84), (X(34), 98), (X(48), 98)], Ye, 5.4)
+        if k == 0:
+            a.line([(X(47), 98), (X(48), 94), (X(53), 94), (X(54), 100), (X(56), 148)], Ye, 2)
+        if k == 1:
+            a.line([(X(50), 80), (X(64), 80)], Ye, 3.4); a.line([(X(52), 82), (X(54), 112), (X(57), 148)], Ye, 2.2); a.line([(X(62), 82), (X(60), 112), (X(57), 148)], Ye, 2.2); a.line([(X(53), 100), (X(61), 100)], Ye, 2.2)
+        if k == 2:
+            a.oval(X(25), 94, 3.4, fill=(150, 80, 90)); a.oval(X(30.4), 94, 3.4, fill=(150, 80, 90)); a.poly([(X(21.8), 95.4), (X(33.6), 95.4), (X(27.7), 103)], (150, 80, 90))
+        if k == 3:
+            a.oval(X(42), 80, 5.4, fill=Ye); a.poly([(X(36), 88), (X(47), 88), (X(47), 112), (X(34), 112)], Ye); a.line([(X(26), 86), (X(34), 104), (X(44), 104)], Ye, 4.6)
+    put('priority_window', a, True)
+    a = clear(100, 100, 200)                                    # mother with child, as on the badge (N6-14)
+    a.oval(50, 50, 49.5, fill=(178, 172, 170)); a.oval(37, 38, 19.5, fill=(226, 150, 148)); a.oval(63, 38, 19.5, fill=(226, 150, 148)); a.poly([(18, 44), (82, 44), (50, 78)], (226, 150, 148))
+    a.oval(65, 45, 15.5, fill=(246, 214, 186)); a.d.pieslice(a._(48, 27, 82, 57), 185, 355, (52, 62, 108)); a.oval(65, 46, 13.6, fill=(246, 214, 186)); a.oval(79, 34, 4.4, fill=(52, 62, 108))
+    a.oval(38, 58, 11, fill=(250, 226, 204)); a.d.arc(a._(30, 44, 46, 60), 200, 330, (120, 84, 60), round(1.6 * a.k))
+    for x, y in ((60, 47), (70, 47), (34, 59), (42, 59)):
+        a.d.arc(a._(x - 2.4, y - 2, x + 2.4, y + 2.4), 10, 170, (70, 50, 46), round(1.1 * a.k))
+    for i, t in enumerate('おなかに赤ちゃんがいます'):
+        q = math.radians(152 - 11.3 * i); x, y = 50 + 41.5 * math.cos(q), 50 + 41.5 * math.sin(q)
+        g = Image.new('L', (round(12 * a.k),) * 2, 0); ImageDraw.Draw(g).text((g.width / 2, g.height / 2), t, 255, F('b', 8.2 * a.k), 'mm'); g = g.rotate(90 - math.degrees(q), Image.BICUBIC)
+        a.im.paste(Image.new('RGBA', g.size, (60, 50, 50, 255)), (round(x * a.k - g.width / 2), round(y * a.k - g.height / 2)), g)
+    put('baby_badge', a, True)
+    a = clear(196, 72, 440)                                     # where to look up delays (N6-14, N2, N4-09); right half partly reconstructed
+    a.rect(0, 0, 196, 72, (236, 232, 224), 5); a.rect(0, 0, 196, 14, (232, 110, 26), 5); a.rect(0, 8, 196, 12, (232, 110, 26)); a.text(98, 11, '現在の運行情報はJR東海HPをご覧ください', 'b', 9.6, (252, 248, 242), 'mm', width=182)
+    a.rect(6, 25, 58, 10, (250, 249, 246), 0, (110, 108, 104), .7); a.text(35, 30, 'JR東海　運行情報', 'b', 6.4, (50, 50, 52), 'mm'); a.rect(66, 25, 18, 10, (112, 110, 108)); a.text(75, 30, '検索', 'b', 6.2, (240, 240, 238), 'mm')
+    a.rect(6, 38, 58, .8, (130, 128, 124)); a.text(6, 46, 'スマートフォン等でリアルタイムで', 'b', 6, (56, 54, 54), 'lm', width=80); a.text(6, 54.5, 'ご確認いただけます。', 'b', 6, (56, 54, 54), 'lm', width=52)
+    a.text(98, 30, 'JR東海公式 運行情報', 'b', 7.6, (50, 50, 52), 'lm', width=88); a.text(98, 45, '列車に遅れ等があった時に、', 'b', 6, (56, 54, 54), 'lm', width=70); a.text(98, 53, 'スマートフォン等にお知らせします。', 'b', 6, (56, 54, 54), 'lm', width=90)
+    a.rect(98, 61, 84, 1.3, (150, 146, 142)); a.rect(98, 64.6, 60, 1.3, (150, 146, 142)); put('service_info', a, True)
     Rd = (190, 30, 44)
     a = Art(92, 100, 240, (246, 243, 236, 255))                 # label of the emergency call unit (N5-11); wording from context, only the layout can be read
     a.rect(0, 0, 92, 27, Rd, 3); a.rect(0, 12, 92, 15, Rd); a.text(46, 9, '非常通報装置', 'k', 11, (250, 244, 240), 'mm', track=.12); a.text(46, 20.5, 'EMERGENCY CALL', 'b', 6.2, (250, 244, 240), 'mm')

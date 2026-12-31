@@ -63,6 +63,9 @@ MATS = {
     'im_wall':            ((0.690, 0.655, 0.560), 0.0, 0.34, {}),        # melamine laminate, a little aged
     'im_ceiling':         ((0.715, 0.690, 0.605), 0.0, 0.30, {}),
     'im_ceiling_mid':     ((0.700, 0.665, 0.570), 0.0, 0.36, {}),
+    'im_lamp_house':      ((0.500, 0.480, 0.420), 0.0, 0.40, {}),        # less bright than the tubes, so that its steps show (N6-12, N4-12)
+    'im_blind_box':       ((0.480, 0.450, 0.460), 0.35, 0.42, {}),       # aluminium with a violet cast (N6-12, N6-14)
+    'im_blind_bar':       ((0.105, 0.088, 0.092), 0.2, 0.50, {}),
     'im_wall_trim':       ((0.560, 0.535, 0.450), 0.0, 0.42, {}),
     'im_door':            ((0.640, 0.590, 0.465), 0.0, 0.36, {}),        # yellower than the walls (N9)
     'im_frame':           ((0.520, 0.480, 0.360), 0.0, 0.42, {}),        # window frames, browner than the walls (N9, N4-02)
@@ -100,8 +103,8 @@ MATS = {
     'im_plate':           ((0.330, 0.330, 0.320), 0.6, 0.55, {}),        # chequered steel
     'im_shade':           ((0.300, 0.275, 0.310), 0.0, 0.85, {}),        # window blind, grey with a violet cast (N10)
     'im_adband':          ((0.560, 0.550, 0.480), 0.0, 0.12, {'alpha': 0.35}),
-    'im_belt':            ((0.110, 0.106, 0.092), 0.0, 0.62, {}),
-    'im_belt_plate':      ((0.190, 0.186, 0.168), 0.2, 0.40, {}),        # riveted plates in the colour of the belt (N4-11, N4-12)
+    'im_belt':            ((0.165, 0.160, 0.143), 0.0, 0.62, {}),        # mid grey against the wall (N6-12, N4-12)
+    'im_belt_plate':      ((0.500, 0.492, 0.465), 0.4, 0.36, {}),        # silver plates (N6-12, N4-11)
     'im_belt_orange_plate':((0.660, 0.180, 0.020), 0.0, 0.25, {}),
     'im_ring':            ((0.900, 0.890, 0.840), 0.0, 0.22, {}),
     'im_belt_orange':     ((0.640, 0.150, 0.012), 0.0, 0.45, {}),

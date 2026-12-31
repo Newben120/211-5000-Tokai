@@ -207,13 +207,11 @@ export class Car {
     this.saloon?.cab?.set(name, value);
   }
 
-  /** The panes of the body are tinted for the view from outside; somebody inside looks through one of them only. */
+  /** The panes of the body are tinted for the view from outside. Somebody inside looks through the panes of the saloon, which mirror the room and not the sky. */
   setInside(inside) {
     for (const m of this.materials) {
       if (m.name !== 'mat_glass_window') continue;
-      m.userData.outside ??= m.opacity;
-      m.opacity = inside ? 0.05 : m.userData.outside;
-      m.envMapIntensity = inside ? 0.3 : 1;
+      m.visible = !inside;
     }
   }
 

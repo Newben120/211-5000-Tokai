@@ -68,6 +68,22 @@ def unwrap(objs):
     bpy.ops.object.mode_set(mode='EDIT')
     bpy.ops.mesh.select_all(action='SELECT')
     bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=0)
+    bpy.ops.object.mode_set(mode='OBJECT')
+    for o in objs:                                                # a bench in one piece: no step in the light where it bends (interior.bench)
+        at = o.data.attributes.get('unrolled')
+        if not at:
+            continue
+        run = np.empty(len(o.data.vertices) * 3, np.float32)
+        at.data.foreach_get('vector', run)
+        run = run.reshape(-1, 3)
+        lay = o.data.uv_layers['Light'].data
+        for p in o.data.polygons:
+            if len(p.vertices) == 4 and all(run[v, 2] > .5 for v in p.vertices):
+                for li in p.loop_indices:
+                    lay[li].uv = run[o.data.loops[li].vertex_index, :2]
+        o.data.attributes.remove(o.data.attributes['unrolled'])
+    bpy.ops.object.mode_set(mode='EDIT')
+    bpy.ops.mesh.select_all(action='SELECT')
     bpy.ops.uv.select_all(action='SELECT')
     bpy.ops.uv.average_islands_scale()
     bpy.ops.uv.pack_islands(margin=.0011, margin_method='FRACTION', shape_method='AABB', rotate=True)
