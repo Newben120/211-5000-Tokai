@@ -133,10 +133,14 @@ export class Platform {
     return true;
   }
 
-  /** Not drawn while the camera is in it or below its edge on that side, where it would hide the train. */
-  prepare({ x, y }) {
-    const s = this.side === 'R' ? -x : x;
-    this.group.visible = this.side !== null && Math.abs(this.travelled) < GONE && !(s > PLATFORM.edge - 0.1 && y < PLATFORM.top + 0.12);
+  /**
+   * Not drawn where it would hide the train: with the camera in it or below its edge, or when somebody looks from that side at what is under the floor.
+   * @param {import('three').Vector3} eye @param {import('three').Vector3 | null} target what the camera turns round
+   */
+  prepare(eye, target) {
+    const beyond = (this.side === 'R' ? -eye.x : eye.x) > PLATFORM.edge - 0.1;
+    const blocks = beyond && (eye.y < PLATFORM.top + 0.12 || (target !== null && target.y < PLATFORM.top && Math.abs(target.x) < PLATFORM.edge));
+    this.group.visible = this.side !== null && Math.abs(this.travelled) < GONE && !blocks;
   }
 
   #build() {

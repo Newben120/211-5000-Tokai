@@ -651,7 +651,7 @@ export class Viewer {
     // From below the track there is nothing to shade the floor, and the ground's light is brought up for inspection.
     const below = p.y < BED_Y;
     track.group.visible = !below;
-    this.platform.prepare(p);
+    this.platform.prepare(p, this.mode === 'orbit' ? this.orbit.target : null);
     this.shading.uniforms.underStrength.value = below ? 0 : lighting.mode.under;
     this.scene.environmentIntensity = lighting.mode.env * (below ? 1.7 : 1);
     lighting.sky.position.copy(p);
