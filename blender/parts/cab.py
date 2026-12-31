@@ -17,10 +17,15 @@ import interior as I
 from interior import FB, Lit, V, INT, FLOOR, CEIL, XW, lining, frame, side_frame, bent, dense, printed
 
 R = INT['cabRoom']
+WX = XW - .002                                                   # side wall
 ZW, ZF = 8.27, V(R['frontWallZ'])                                # partition, inner face of the front wall
-DESK = V(R['desk'])
-YD, ZL = DESK['y'], DESK['front']                                # top and front lip of the desk
-PX, EYE = V(R['photo'])['scale'], V(R['photo'])['eye']           # N6-20: pixels per metre at unit distance, place of the camera
+PX = V(R['photo'])['scale']                                      # N6-20: pixels per metre at unit distance
+# The driver's side is drawn in the frame of the photograph N6-20 with its camera at EYE. drawn() sets that drawing into
+# the car: grown about the camera, which leaves the picture as it is. Size and place of the camera come from N4-08, N5-11 and M3.
+EYE, CAMERA, GROW = (.957, 2.53, 8.60), V(R['photo'])['eye'], V(R['photo'])['grow']
+draw = lambda v, i: (v - CAMERA[i]) / GROW + EYE[i]              # a coordinate of the car in the frame of the drawing
+DESK = {k: v if k in ('slant', 'boardTop') else v / GROW if k == 'roll' else draw(v, {'y': 1, 'bottom': 1, 'front': 2}.get(k, 0)) if k != 'x' else [draw(q, 0) for q in v] for k, v in V(R['desk']).items()}
+YD, ZL, DESK_Z = DESK['y'], DESK['front'], V(R['desk'])['front']  # top and front lip of the desk; the lip in the car
 R_HEAD = V(R['header'])                                          # panel above the windscreens
 AX, X0, TILT = 440, 1176, math.radians(6.7)                      # optical axis of that picture (its verticals were straightened) and tilt of the camera
 HZ = 240                                                         # its horizon
@@ -44,19 +49,24 @@ class Cab:
         self.T, self.G, self.L = FB(), FB(), FB()                   # small parts, glass, lamp
         self.S = Lit(self.T)
         self.quads, self.moving, self.fittings = [], [], {}
+        self.base = self.C
 
     # ---- frames ------------------------------------------------------------------------
+    def drawn(self, k=GROW):
+        """Frame of the drawing after N6-20, grown k times about the camera: a part with a smaller k stands nearer to it."""
+        return self.C @ Matrix.Translation(CAMERA) @ Matrix.Scale(k, 4) @ Matrix.Translation(-Vector(EYE))
+
     def ahead(self, z, x=0, y=0):
         """Faces the driver: local x to his right, y up, z towards him."""
-        return self.C @ frame((-1, 0, 0), (0, 0, -1), (x, y, z))
+        return self.base @ frame((-1, 0, 0), (0, 0, -1), (x, y, z))
 
     def flat(self, x, z, y=YD):
         """Lies on the desk: local x to the driver's right, y away from him, z up."""
-        return self.C @ Matrix(((-1, 0, 0, x), (0, 0, 1, y), (0, 1, 0, z), (0, 0, 0, 1)))
+        return self.base @ Matrix(((-1, 0, 0, x), (0, 0, 1, y), (0, 1, 0, z), (0, 0, 0, 1)))
 
     def side(self, s, z=0.0, n=None):
         """Side wall; s = 1 driver's side. Local x runs along s * z."""
-        return self.C @ side_frame(s, z)
+        return self.base @ side_frame(s, z)
 
     def at(self, M):
         return self.S.at(M), self.T.at(M), self.G.at(M)
@@ -86,7 +96,7 @@ class Cab:
         S, T, G = self.at(self.C)
         c0, c1 = CREW_Z - .315, CREW_Z + .315
         top = 2.985
-        skin = lambda y: min(XW - .02, lining(y) - .012)
+        skin = lambda y: min(WX, lining(y) - .002)
         # floor
         bm = bmesh.new()
         n = [bm.verts.new(p) for p in ((-1.40, FLOOR, ZW - .05), (-1.40, FLOOR, ZF), (1.40, FLOOR, ZF), (1.40, FLOOR, ZW - .05))]
@@ -103,14 +113,14 @@ class Cab:
             a, b = sorted((s * c0, s * c1))
             S.sheet([(a, top), (b, top), (b, CEIL), (a, CEIL)], -skin(2), 'im_cab_wall')
             for u, q in ((a, 1), (b, -1)):                        # reveal beside the crew door, steel post, black buffer
-                T.curved(*sorted((u - q * .024, u + q * .080)), FLOOR, top + .02, lambda y: body.width(y) - .122, 'im_steel', 12, .050)
-                T.curved(*sorted((u + q * .078, u + q * .088)), FLOOR, top, lambda y: body.width(y) - .112, 'im_rubber', 12, .03)
-                T.screws([(u - q * .012, y) for y in (1.5, 1.9, 2.3, 2.7)], -(body.width(2.5) - .123), .004)
+                T.curved(*sorted((u - q * .004, u + q * .044)), FLOOR, top + .02, lambda y: body.width(y) - .1145, 'im_steel', 12, .040)
+                T.curved(*sorted((u + q * .043, u + q * .088)), FLOOR, top, lambda y: body.width(y) - .1132, 'im_steel_dark', 12, .03)
+                T.screws([(u + q * .026, y) for y in (1.5, 1.9, 2.3, 2.7)], -(body.width(2.5) - .1155), .004)
             T.box(((a + b) / 2, top + .006, -skin(2) + .012), (b - a + .05, .050, .040), 'im_steel', .004)
             T.box(((a + b) / 2, FLOOR + .008, -skin(FLOOR) - .005), (b - a, .016, .075), 'im_steel', .003)
         # ceiling and cove, with a lamp, an air outlet over each seat and the box of the front sign ahead
         S, T, G = self.at(self.C)
-        arc = [(XW - .02 - .20 + .20 * math.cos(t), CEIL - .20 + .20 * math.sin(t)) for t in (math.pi / 2 * i / 8 for i in range(9))]
+        arc = [(WX - .20 + .20 * math.cos(t), CEIL - .20 + .20 * math.sin(t)) for t in (math.pi / 2 * i / 8 for i in range(9))]
         P = [(-arc[-1][0], CEIL), (arc[-1][0], CEIL)]
         bm = bmesh.new()
         A, B = ([bm.verts.new((x, y - .004, z)) for x, y in [(-x, y) for x, y in arc] + arc[::-1]] for z in (ZW, ZF + .01))
@@ -132,7 +142,7 @@ class Cab:
         yb, d = R_HEAD['bottom'], R_HEAD['depth']
         H = self.ahead(ZF - d)
         S, T, G = self.at(H)
-        S.sheet([(-1.375, yb), (1.375, yb), (1.375, CEIL), (-1.375, CEIL)], 0, 'im_cab_wall', depth=d + .02)
+        S.sheet([(-1.395, yb), (1.395, yb), (1.395, CEIL), (-1.395, CEIL)], 0, 'im_cab_wall', depth=d + .02)
         for x0, x1 in ((-1.28, -.50), (-.46, .46), (.50, 1.28)):
             S.box(((x0 + x1) / 2, (yb + CEIL) / 2 - .02, .003), (x1 - x0, CEIL - yb - .10, .006), 'im_lid', .002)
             S.rect_line(x0 - .002, yb + .028, x1 + .002, CEIL - .068, .0008, .004)
@@ -146,12 +156,14 @@ class Cab:
         holes = []
         for s in (1, -1):                                        # windscreens, up to the panel above them
             P = [(-x, y) for x, y in front_window(s, -.0275)]
+            if s > 0:                                            # the post beside the front door covers a strip of the driver's windscreen (N6-20)
+                P = [(min(x, -.55), y) for x, y in P]
             holes.append([(x, min(y, yb + .01)) for x, y in P])
         g, (g0, g1) = .358, (1.182, 3.048)
         gate = rrect(0, (g0 + g1) / 2, 2 * g, g1 - g0, .085)
         gate = [(x, min(y, yb + .01)) for x, y in gate]
-        k = lining(1.5) - .012
-        S.sheet([(-lining(FLOOR), FLOOR), (lining(FLOOR), FLOOR), (k, 1.6), (XW - .02, 1.95), (XW - .02, yb + .02), (-(XW - .02), yb + .02), (-(XW - .02), 1.95), (-k, 1.6)], 0, 'im_cab_wall', [gate, *holes])
+        k = lining(1.5) - .002
+        S.sheet([(-lining(FLOOR), FLOOR), (lining(FLOOR), FLOOR), (k, 1.6), (WX, 1.95), (WX, yb + .02), (-(WX), yb + .02), (-(WX), 1.95), (-k, 1.6)], 0, 'im_cab_wall', [gate, *holes])
         # way to the front door: steel all round, rubber at its edge
         zi = CAB_Z - .020
         for q in (1, -1):
@@ -168,7 +180,7 @@ class Cab:
 
     # ---- driver's side ---------------------------------------------------------------------
     def desk(self):
-        S, T, G = self.at(self.C)
+        S, T, G = self.at(self.base)
         x0, x1 = DESK['x']                                        # right and left end
         xm, r0, r1, yb = DESK['rollTo'], DESK['roll'], .010, DESK['bottom']
         k = .055
@@ -181,6 +193,8 @@ class Cab:
             P += [(z + r - r * math.sin(a), YD - r + r * math.cos(a)) for a in (math.pi / 2 * i / 8 for i in range(9))]
             P += [(z + .010 - .010 * math.cos(a), low + .010 - .010 * math.sin(a)) for a in (math.pi / 2 * i / 3 for i in range(4))]
             return P + [(9.47, low), (ZF + .01, low)]
+        q = V(R['desk'])['slant']                                 # plan of the right end: x at the front edge, x and z where it meets the front wall
+        qa, (qb, qz) = draw(q[0], 0), (draw(q[1], 0), draw(q[2], 2))
         st = [(x0, r1), (.798, r1), (.802, r1), (xm, r1), (xm + .0002, r0)] + [(x, r0) for x in (1.16, x1 - k)] + [(x1 - k * (1 - math.sin(math.pi / 2 * i / 6)), r0) for i in range(1, 7)]
         bm = bmesh.new()
         rings = [[bm.verts.new((x, y, z)) for z, y in profile(x, r)] for x, r in st]
@@ -195,41 +209,46 @@ class Cab:
         px = on_desk(1143, 1165)[0]
         notch = body.prism_bm([(ax - .036, YD - .032), (ax + .036, YD - .032), (ax + .028, YD + .02), (ax - .028, YD + .02)], 'z', ZL - .05, ZL + .046)
         well = body.prism_bm(rrect(px, YD - .032, .050, .044, .004), 'z', ZL - .05, ZL + .018)
-        body.cut(o, [notch, well])
+        end = [(qa, ZL - .02), (qa - .30, ZL - .02), (qa - .30, qz + .05), (qb, qz + .05), (qb, qz)]
+        slant = body.prism_bm([(x, -z) for x, z in end], 'z', yb - .10, YD + .10)      # drawn flat, then turned so that its height runs along y
+        slant.transform(Matrix.Rotation(-math.pi / 2, 4, 'X'))
+        bmesh.ops.recalc_face_normals(slant, faces=slant.faces)
+        body.cut(o, [notch, well, slant])
         bm = bmesh.new()
         bm.from_mesh(o.data)
         S.add(bm, 'im_console')
         d = o.data
         bpy.data.objects.remove(o); bpy.data.meshes.remove(d)
         # joints between the covers and their large screws
-        for x in (.800, .660):
-            T.box((x, YD + .0002, (ZL + 9.50) / 2 + .006), (.0016, .001, 9.50 - ZL - .012), 'im_dark')
+        for x, z1 in ((.832, 9.50), (.767, 9.50), (.677, 9.40)):
+            T.box((x, YD + .0002, (ZL + z1) / 2 + .006), (.0016, .001, z1 - ZL - .012), 'im_dark')
             T.box((x, (YD + yb) / 2 - .008, ZL - .0002), (.0016, YD - yb - .004, .001), 'im_dark')
+        T.box((.722, 2.111, ZL - .0002), (.090, .0016, .001), 'im_dark')
         F = self.ahead(ZL)
         T.at(F)
-        for x, y in ((-1.235, yb + .026), (-.825, yb + .018), (-.775, yb + .016)):
-            T.cyl((x, y, .001), .0075, .004, 'z', 'im_steel', 14, bevel=.001); T.box((x, y, .0032), (.012, .002, .001), 'im_dark')
-        T.screws([(-x, y) for x in (.64, .575) for y in (YD - .025, yb + .012)], .001, .003)
+        for x, y in ((-1.235, yb + .026), (-.858, yb + .017), (-.825, yb + .017)):
+            T.cyl((x, y, .001), .0075, .004, 'z', 'im_steel_dark', 14, bevel=.001); T.box((x, y, .0032), (.012, .002, .001), 'im_dark')
+        T.screws([(-.662, 2.114), (-.782, 2.114)], .001, .004, 'im_steel_dark')
         # red button that lowers the pantographs, white button of the ATS
         self.label(self.flat(on_desk(1140, 1143)[0], ZL + .021), 0, 0, .038, 'pl_panta_down')
         T.at(F).cyl((-px, YD - .030, -.010), .0155, .018, 'z', 'im_black', 24, bevel=.002)
         T.cyl((-px, YD - .030, .001), .0125, .010, 'z', 'im_red', 24, bevel=.002)
         self.quad(F, -px, YD - .030, .013, .013, .0064, 'bt_down')
-        N = self.C @ Matrix.Translation((ax, YD - .032, ZL + .022))
+        N = self.base @ Matrix.Translation((ax, YD - .032, ZL + .022))
         T.at(N).cyl((0, .010, 0), .0135, .020, 'y', 'im_holder', 24, bevel=.003)
         T.cyl((0, .002, 0), .016, .004, 'y', 'im_black', 24)
         self.label(self.flat(*on_desk(1333, 1087)), 0, 0, .034, 'pl_ats')
         # small things on the top
         x, z = on_desk(985, 925)
-        T.at(self.C).cyl((x, YD + .010, z), .0135, .020, 'y', 'im_chrome', 24)
+        T.at(self.base).cyl((x, YD + .010, z), .0135, .020, 'y', 'im_chrome', 24)
         T.cyl((x, YD + .024, z), .0215, .012, 'y', 'im_yellow', 28, bevel=.004)
         self.label(self.flat(*on_desk(978, 968)), 0, 0, .034, 'pl_eb')
         x, z = on_desk(1105, 972)
-        T.at(self.C).lathe([(.0205, .0005), (.0195, .003), (.0165, .003), (.0155, .0008)], (x, YD, z), 'y', 'im_black', 28)
+        T.at(self.base).lathe([(.0205, .0005), (.0195, .003), (.0165, .003), (.0155, .0008)], (x, YD, z), 'y', 'im_black', 28)
         T.cyl((x, YD + .006, z), .0115, .012, 'y', 'im_holder', 22, bevel=.003)
         self.label(self.flat(*on_desk(1108, 927)), 0, 0, .034, 'pl_reset')
         x, z = on_desk(830, 955)                                  # key switch
-        T.at(self.C).lathe([(.0185, .0), (.0175, .004), (.012, .005), (.010, .002), (0, .002)], (x, YD, z), 'y', 'im_chrome', 28)
+        T.at(self.base).lathe([(.0185, .0), (.0175, .004), (.012, .005), (.010, .002), (0, .002)], (x, YD, z), 'y', 'im_chrome', 28)
         T.cyl((x, YD + .004, z), .0065, .006, 'y', 'im_steel', 18); T.box((x, YD + .0075, z), (.0018, .001, .009), 'im_dark')
         a, z = on_desk(1165, 970); b, _ = on_desk(1400, 970)       # bank of four switches
         M = self.flat((a + b) / 2, z)
@@ -313,8 +332,8 @@ class Cab:
         m = (u(1671), v(680), 162 / k, 162 / k)
         T.at(P).loft((*m, .005), [(.0025, .010), (.0015, .0115), (0, .0115), (0, .0108)], 'im_black')
         self.quads.append((P, m[0] - m[2] / 2, m[0] + m[2] / 2, m[1] - m[3] / 2, m[1] + m[3] / 2, .0108, 'cab:brake_steps', 'lit'))
-        self.label(P, u(1098), v(822), .036, 'pl_te', .0006)       # as in N8
-        self.label(P, u(1672), v(487), .070, 'pl_flare', .0006)
+        self.label(P, u(1099), v(581), .042, 'pl_confirm', .0006)  # as in N6-20, which is younger than N8
+        self.label(P, u(1662), v(866), .084, 'pl_stop', .0006)
 
     def lit(self, name, P, x, y, w, h, pic, z):
         _, _, q = self.move(name, P @ Matrix.Translation((x, y, z)), None)
@@ -346,19 +365,19 @@ class Cab:
         x, z = on_desk(575, 1020)
         M = self.flat(x, z)
         S, T, G = self.at(M)
-        T.box((0, 0, .001), (.070, .090, .003), 'im_steel', .001)
-        T.box((-.012, 0, .0028), (.011, .062, .001), 'im_dark')
-        T.screws([(a * .029, b * .039) for a in (1, -1) for b in (1, -1)], .003, .003)
-        self.quad(M, .020, .000, .016, .062, .0028, 'pl_reverser')
-        b, _, _ = self.move('reverser', M @ Matrix.Translation((-.012, 0, -.020)), (1, 0, 0, 20, -20), 2, start=.5)
+        T.box((0, 0, .001), (.054, .092, .003), 'im_steel', .001)
+        T.box((-.010, 0, .0028), (.011, .062, .001), 'im_dark')
+        T.screws([(a * .0225, b * .040) for a in (1, -1) for b in (1, -1)], .003, .003)
+        self.quad(M, .013, .000, .015, .058, .0028, 'pl_reverser')
+        b, _, _ = self.move('reverser', M @ Matrix.Translation((-.010, 0, -.020)), (1, 0, 0, 32, -32), 2, start=.5)
         b.box((0, 0, .032), (.024, .034, .024), 'im_steel', .005)
-        b.rod((0, 0, .040), (-.004, .004, .092), .0052, 'im_chrome', 14)
-        b.lathe([(0, -.020), (.009, -.0185), (.0165, -.010), (.0195, 0), (.0165, .010), (.009, .0175), (0, .0195)], (-.005, .005, .106), 'z', 'im_knob', 26)
+        b.rod((0, 0, .036), (-.004, .004, .084), .0052, 'im_chrome', 14)
+        b.lathe([(0, -.0215), (.010, -.020), (.0180, -.011), (.0212, 0), (.0180, .011), (.010, .019), (0, .0212)], (-.005, .005, .098), 'z', 'im_knob', 26)
 
         # master controller: steel cover that follows the round edge of the desk, a bright drum in its slot
         x, _ = on_desk(757, 1100)
         r, c = DESK['roll'], (ZL + DESK['roll'], YD - DESK['roll'])    # axis of the drum
-        self.at(self.C)
+        self.at(self.base)
         n0, low = .0045, DESK['bottom'] + .030
         path = [(c[0] + .036, 90), (c[0] + .018, 90)]
         pts = lambda o: [(c[0] + .036, c[1] + r + o), (c[0] + .018, c[1] + r + o)] + [(c[0] - (r + o) * math.sin(a), c[1] + (r + o) * math.cos(a)) for a in (math.pi / 2 * i / 12 for i in range(13))] + [(c[0] - r - o, low)]
@@ -372,11 +391,11 @@ class Cab:
             for i in (0, -1):
                 bm.faces.new([A[i] for A in q])
             bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-            self.T.at(self.C).add(bm, m)
-        w = V(R['controller'])['width'] / 2
+            self.T.at(self.base).add(bm, m)
+        w = V(R['controller'])['width'] / 2 / GROW
         band(x - w, x - .0112, 0, n0, 'im_steel'); band(x + .0112, x + w, 0, n0, 'im_steel')
         band(x - .0112, x + .0112, 0, .0008, 'im_dark')
-        T.at(self.C)
+        T.at(self.base)
         for q in (1, -1):
             for zz, y in ((c[0] + .030, c[1] + r + n0), (c[0] - r - n0, low + .008), (c[0] - (r + n0) * .92, c[1] + (r + n0) * .39)):
                 d = Vector((0, y - c[1], zz - c[0] if zz < c[0] else 0)).normalized()
@@ -384,7 +403,7 @@ class Cab:
         for a in (.62, .80):                                      # two raised marks on the left
             T.tube([(x + w - .012, c[1] + (r + .006) * math.cos(a), c[0] - (r + .006) * math.sin(a)), (x + w - .026, c[1] + (r + .006) * math.cos(a), c[0] - (r + .006) * math.sin(a))], .0032, 'im_steel', 8)
         self.quad(self.flat(x - .030, c[0] + .012, YD + n0 + .0004), 0, 0, .014, .007, .0003, 'pl_notch')
-        b, _, _ = self.move('master_controller', self.C @ Matrix.Translation((x, c[1], c[0])), (1, 0, 0, 0, -75), 5)
+        b, _, _ = self.move('master_controller', self.base @ Matrix.Translation((x, c[1], c[0])), (1, 0, 0, 0, -75), 5)
         for i in range(18):                                       # drum
             a0, a1 = (math.radians(-35 + 150 * (i + d) / 18) for d in (0, 1))
             bm = bmesh.new()
@@ -400,29 +419,23 @@ class Cab:
 
         # brake valve
         x, z = on_desk(1775, 1050)
-        self.at(self.C)
-        S = self.S.at(self.C)
-        S.box((x - .008, YD + .0030, z + .006), (.118, .008, .126), 'im_console', .004)
-        y0 = YD + .008
-        T.at(self.C).lathe([(.043, 0), (.043, .010), (.0415, .012), (.036, .012)], (x, y0, z), 'y', 'im_brakegrey', 40)
-        T.lathe([(.0408, .012), (.0333, .024), (.027, .024)], (x, y0, z), 'y', 'im_steel', 40)
-        self.quads.append((self.C @ Matrix.Translation((x, y0 + .0122, z)), .0413, .0338, math.radians(370), math.radians(170), .0118, 'cab:brake_scale', 'cone'))
-        T.box((x + .052, y0 + .006, z - .002), (.018, .022, .026), 'im_black', .004)
-        T.box((x - .046, y0 + .006, z - .026), (.018, .022, .020), 'im_black', .004)
-        b, _, _ = self.move('brake_valve', self.C @ Matrix.Translation((x, y0 + .024, z)), (0, 1, 0, 8, -78), 9)
-        b.lathe([(.0305, 0), (.0295, .007), (.0262, .010), (.0254, .021), (.0236, .026), (.016, .029), (0, .0295)], (0, 0, 0), 'y', 'im_cast', 32)
+        self.at(self.base)
+        S = self.S.at(self.base)
+        y0 = YD
+        T.at(self.base).lathe([(.0370, 0), (.0370, .012), (.0358, .014), (.031, .014)], (x, y0, z), 'y', 'im_brakegrey', 40)
+        T.lathe([(.0352, .014), (.0288, .026), (.023, .026)], (x, y0, z), 'y', 'im_steel', 40)
+        self.quads.append((self.base @ Matrix.Translation((x, y0 + .0142, z)), .0356, .0292, math.radians(370), math.radians(170), .0118, 'cab:brake_scale', 'cone'))
+        T.box((x + .043, y0 + .007, z - .002), (.013, .022, .022), 'im_black', .003)
+        T.box((x - .040, y0 + .006, z - .020), (.014, .018, .016), 'im_black', .003)
+        b, _, _ = self.move('brake_valve', self.base @ Matrix.Translation((x, y0 + .026, z)), (0, 1, 0, 8, -78), 9)
+        b.lathe([(.0268, 0), (.0260, .006), (.0215, .009), (.0205, .024), (.0190, .029), (.013, .032), (0, .0325)], (0, 0, 0), 'y', 'im_cast', 32)
         d = Vector((-1, 0, .10)).normalized()
-        b.box((-.047, .0165, .0045), (.070, .019, .028), 'im_cast', .008, 3, Matrix.Rotation(.10, 3, 'Y'))
-        b.box((-.030, .009, .003), (.030, .016, .020), 'im_cast', .006, 3)
-        q = [Vector((-.080, .0175, .0080)) + d * t for t in (0, .012, .05, .090, .113, .120)]
-        for (p0, r0_), (p1, r1_) in zip(zip(q, (.0095, .0115, .0122, .0140, .0135, .006)), zip(q[1:], (.0115, .0122, .0140, .0135, .006, .0))):
+        b.box((-.047, .0200, .0045), (.072, .020, .027), 'im_cast', .007, 3, Matrix.Rotation(.10, 3, 'Y'))
+        b.box((-.044, .008, .004), (.034, .024, .018), 'im_cast', .005, 3)
+        q = [Vector((-.081, .0205, .0080)) + d * t for t in (0, .012, .05, .102, .132, .140)]
+        for (p0, r0_), (p1, r1_) in zip(zip(q, (.0110, .0130, .0138, .0160, .0155, .007)), zip(q[1:], (.0130, .0138, .0160, .0155, .007, .0))):
             b.cyl((p0 + p1) / 2, r0_, (p1 - p0).length, p1 - p0, 'im_knob', 20, r2=r1_)
         # tube for the flags beside the desk
-        xp, zp = .536, 9.215
-        T.at(self.C).cyl((xp, 2.177, zp), .0135, .220, 'y', 'im_cab_wall', 20)
-        T.lathe([(0, .022), (.012, .021), (.0165, .014), (.0165, .004), (.0135, 0)], (xp, 2.285, zp), 'y', 'im_black', 20)
-        for y in (2.262, 2.095):
-            T.box((xp - .030, y, zp + .036), (.050, .014, .070), 'im_cab_wall', .002)
 
     def upright(self, M, w, h, d, m='im_box', bevel=.006):
         self.S.at(M).box((0, 0, -d / 2), (w, h, d), m, bevel, 3)
@@ -439,19 +452,20 @@ class Cab:
             s = q.cross(Vector((.3, .1, 1))).normalized()
             k = 2 * math.pi * turns * t
             P.append(f(t) + (s * math.cos(k) + q.cross(s) * math.sin(k)) * r * min(1, 12 * t, 12 * (1 - t)))
-        self.T.at(self.C).tube(P, wire, 'im_cord', 6)
+        self.T.at(self.base).tube(P, wire, 'im_cord', 6)
 
     def around_desk(self):
         T = self.T
         # panel with three buttons on the side wall, between the crew door and the desk
-        w0 = XW - .02
+        self.base = self.drawn(.9126)                             # it stands on the post of the door
+        w0 = 1.4085                                               # side wall in the frame of the drawing
         F = self.side(1)
         S, T, G = self.at(F)
-        u, (y0, y1) = 9.335, (2.240, 2.487)
+        u, (y0, y1) = 9.392, (2.196, 2.458)
         n = -w0 + .034
-        S.box((u, (y0 + y1) / 2, -w0 + .017), (.130, y1 - y0, .036), 'im_cab_cream', .010, 3)
+        S.box((u, (y0 + y1) / 2, -w0 + .017), (.121, y1 - y0, .036), 'im_cab_cream', .010, 3)
         yy = lambda t: y1 - (y1 - y0) * t
-        T.screws([(u + a * .050, yy(t)) for a, t in ((1, .17), (-1, .19), (1, .75), (-1, .83))], n + .002, .0045)
+        T.screws([(u + a * .047, yy(t)) for a, t in ((1, .17), (-1, .19), (1, .75), (-1, .83))], n + .002, .0045)
         M = F @ Matrix.Translation((0, 0, n + .001))
         for t, pic in ((.055, 'pl_panta_up'), (.315, 'pl_hold'), (.585, 'pl_call')):
             self.label(M, u, yy(t), .031, pic)
@@ -463,60 +477,64 @@ class Cab:
         T.lathe([(.020, 0), (.018, .004), (.013, .002)], (u, yy(.735), n), 'z', 'im_cab_cream', 28)
         T.cyl((u, yy(.735), n + .005), .0135, .010, 'z', 'im_green', 24, bevel=.002); T.cyl((u, yy(.735), n + .013), .0095, .010, 'z', 'im_green', 24, bevel=.003)
         # handset of the train radio above it, with keys on its face
-        M = F @ Matrix.Translation((9.325, 2.610, -w0)) @ spin('Y', 12)
+        S.box((9.372, 2.660, -w0 + .004), (.135, .270, .012), 'im_cab_cream', .003)
+        M = F @ Matrix.Translation((9.346, 2.618, -w0 + .006)) @ spin('Y', 15)
         S, T, G = self.at(M)
-        S.box((-.012, .010, .020), (.080, .190, .040), 'im_box', .006)
-        H = M @ Matrix.Translation((.012, .000, .058)) @ spin('Z', -5)
+        S.box((-.012, .010, .030), (.080, .190, .066), 'im_box', .006)
+        H = M @ Matrix.Translation((.012, .000, .078)) @ spin('Z', -5)
         T.at(H)
         T.box((0, 0, 0), (.052, .235, .030), 'im_box', .011, 4); T.box((0, .088, -.004), (.058, .052, .040), 'im_box', .012, 4); T.box((0, -.092, -.004), (.056, .046, .038), 'im_box', .012, 4)
         self.quad(H, 0, .032, .036, .0576, .0156, 'keypad')
         for i in range(5):
             for j in range(4):
                 T.cyl((-.008 + .004 * i, -.062 + .0045 * j, .0152), .0013, .001, 'z', 'im_dark', 6)
-        p = lambda q: self.C.inverted() @ (H @ Vector(q))
+        p = lambda q: self.base.inverted() @ (H @ Vector(q))
         self.cord(p((0, -.118, 0)), p((.004, -.23, .03)), p((-.02, -.20, .05)), p((-.035, .04, -.012)), 26, .0085, .0024)
         # telephone between the side wall and the windscreen
+        self.base = self.drawn(.962)
         M = self.ahead(9.515, 1.290, 2.355) @ spin('Y', 16)
         S, T, G = self.at(M)
         S.box((0, 0, -.02), (.118, .290, .040), 'im_console', .004)
         T.screws([(a * .050, b * .133) for a in (1, -1) for b in (1, -1)], .001, .0045)
-        H = M @ Matrix.Translation((-.006, .040, .036)) @ spin('Z', -4)
+        H = M @ Matrix.Translation((-.014, .040, .036)) @ spin('Z', -4)
         T.at(H)
-        T.box((0, 0, .010), (.036, .200, .022), 'im_box', .009, 4)
+        T.box((0, 0, .010), (.040, .200, .022), 'im_box', .009, 4)
         for y, l in ((.082, .050), (-.082, .046)):
-            T.box((0, y, -.002), (.044, l, .036), 'im_box', .012, 4)
+            T.box((0, y, -.002), (.050, l, .036), 'im_box', .012, 4)
         T.at(M).box((.030, -.050, .012), (.014, .030, .026), 'im_steel_dark', .003); T.box((.028, .105, .014), (.020, .026, .030), 'im_steel_dark', .004)
-        p = lambda q: self.C.inverted() @ (M @ Vector(q))
+        p = lambda q: self.base.inverted() @ (M @ Vector(q))
         self.cord(p((-.006, -.068, .034)), p((.010, -.20, .055)), p((-.075, -.235, .05)), p((-.047, -.108, .006)), 24, .0085, .0024)
         T.at(M).lathe([(.012, 0), (.011, .010), (.006, .014), (0, .014)], (-.047, -.108, 0), 'z', 'im_brass', 18)
         # cable along the corner
-        T.at(self.C).tube(bent([(1.345, 2.08, 9.44), (1.345, 2.42, 9.46), (1.330, 2.52, 9.50), (1.255, 2.535, 9.50)], .03), .006, 'im_cab_wall', 8)
+        T.at(self.base).tube(bent([(1.345, 2.08, 9.44), (1.345, 2.42, 9.46), (1.330, 2.52, 9.50), (1.255, 2.535, 9.50)], .03), .0045, 'im_cab_wall', 8)
         T.box((1.232, 2.535, 9.49), (.055, .020, .024), 'im_holder', .004)
 
+        self.base = self.drawn(.877)
         # voltmeter and the small case below it in front of the outer edge of the windscreen
         M = self.ahead(9.44, 1.292, 2.780)
-        self.upright(M, .102, .440, .140, 'im_cab_cream', .006)
+        self.upright(M @ Matrix.Translation((0, .042, 0)), .102, .350, .140, 'im_cab_cream', .006)
         self.dial(M, -.012, -.050, .098, 'dial_volt', [('gauge_voltage', 210, -45, 'im_ink', .036, .667)])
         K = M @ Matrix.Translation((-.006, -.176, .046))
         S, T, G = self.at(K)
-        S.box((0, 0, -.022), (.092, .095, .046), 'im_cab_cream', .008, 3)
-        for a in (-.018, .012):
-            T.box((a, .010, .0008), (.013, .034, .002), 'im_dark', .001)
+        S.box((-.0015, 0, -.092), (.089, .095, .186), 'im_cab_cream', .008, 3)
+        for a in (-.014, .008):
+            T.box((a, .010, .0008), (.011, .031, .002), 'im_dark', .001)
         T.screws([(.034, .012)], .001, .003)
 
+        self.base = self.drawn(1.06)
         # box for the timetable before the inner edge of the windscreen
-        M = self.ahead(9.470, .678, 2.690)
-        w, h = .167, .520
+        M = self.ahead(9.470, .684, 2.697)
+        w, h = .154, .506
         S, T, G = self.at(M)
         S.box((0, 0, -.030), (w, h, .010), 'im_console', .001)
         for a in (-1, 1):
             S.box((a * (w / 2 - .003), 0, -.012), (.006, h, .045), 'im_console' if a < 0 else 'im_cab_cream', .001)
         S.box((0, -h / 2 + .003, -.012), (w, .006, .045), 'im_console', .001)
         self.quad(M, .028, -.037, .072, .230, -.0246, 'ats_on'); self.quad(M, .006, -.085, .070, .020, -.0236, 'ladder_note')
-        for y in (-.062, -.215):
-            T.at(M).box((.006, y, -.0215), (.092, .010, .0012), 'im_steel_dark')
+        T.at(M).box((-.022, -.183, -.018), (.046, .008, .0012), 'im_steel_dark', 0, 1, Matrix.Rotation(.12, 3, 'Z')); T.box((-.002, -.185, -.0165), (.010, .062, .0012), 'im_steel_dark')     # spring that holds the sheet
+        self.base = self.drawn(1.052)
         # stand for the tablet
-        M = self.ahead(9.400, .545, 2.690) @ spin('X', -6)
+        M = self.ahead(9.400, .570, 2.674) @ spin('X', -6)
         S, T, G = self.at(M)
         S.sheet(rrect(0, 0, .125, .215, .012), 0, 'im_black', [rrect(x, y, a, b, .004, 3) for x, y, a, b in ((-.040, .050, .010, .062), (0, .072, .050, .010), (.040, .050, .010, .062), (-.040, -.055, .010, .070), (0, -.030, .046, .010), (0, -.075, .010, .044), (.040, -.055, .010, .070))], .006)
         T.rod((0, 0, -.006), (.010, -.02, -.080), .012, 'im_black', 14); T.rod((.010, .32, -.085), (.010, -.13, -.085), .010, 'im_steel_dark', 14)
@@ -545,28 +563,43 @@ class Cab:
         T.cyl((*at(164, 88), .001), .0025, .004, 'z', 'im_red', 12); T.cyl((*at(184, 88), .001), .0025, .004, 'z', 'im_led_green', 12)
         T.screws([at(a, b) for a, b in ((126, 13), (182, 13), (126, 69), (182, 69), (20, 66))], .001, .0026)
         T.box((0, .062, -.012), (.120, .022, .010), 'im_black', .005); T.screws([(-.03, .062), (.03, .062)], -.006, .006)
-        M = self.ahead(9.485, .505, 2.250)
+        M = self.ahead(9.525, .4925, 2.2327)
         S, T, G = self.at(M)
-        S.box((0, 0, -.050), (.190, .170, .100), 'im_console', .004); S.box((.004, -.002, .002), (.135, .130, .006), 'im_panel', .003)
-        T.screws([(.004 + a * .058, -.002 + b * .056) for a in (1, -1) for b in (1, -1)], .006, .0036)
+        S.box((.0186, .0125, -.030), (.185, .131, .060), 'im_console', .004); S.box((.004, -.002, .002), (.135, .112, .006), 'im_panel', .003)
+        T.screws([(.004 + a * .058, -.002 + b * .047) for a in (1, -1) for b in (1, -1)], .006, .0036)
         for y, pic in ((.028, 'pl_driver'), (-.030, 'pl_guard')):
             T.at(M).cyl((-.030, y, .009), .0155, .008, 'z', 'im_black', 26, bevel=.002); T.lathe([(.0135, .012), (.0125, .024), (.009, .026), (0, .026)], (-.030, y, 0), 'z', 'im_black', 14)
             self.label(M @ Matrix.Translation((0, 0, .005)), .026, y + .003, .036, pic); self.quad(M, -.030, y, .017, .017, .0264, 'icon_' + pic[3:])
-        # slim pillar at the end of the desk, towards the way through
+        # board along the slanting end of the desk, towards the way through, and the tube for the flags on its edge
+        self.base = self.C
         S, T, G = self.at(self.C)
-        S.box((.463, (FLOOR + R_HEAD['bottom']) / 2 + .02, 9.30), (.046, R_HEAD['bottom'] - FLOOR + .04, .050), 'im_cab_wall', .006, 2)
-        T.box((.437, (FLOOR + R_HEAD['bottom']) / 2, 9.30), (.008, R_HEAD['bottom'] - FLOOR, .030), 'im_rubber', .002)
+        q, top = V(R['desk'])['slant'], V(R['desk'])['boardTop']
+        A, B = Vector((q[0] - .043, 0, DESK_Z + .004)), Vector((q[1] - .028, 0, q[2] + .004))
+        d = (B - A).normalized()
+        M = frame((d.x, 0, d.z), (d.z, 0, -d.x), (A + B) / 2)
+        if M.to_3x3().determinant() < 0:
+            M = frame((-d.x, 0, -d.z), (d.z, 0, -d.x), (A + B) / 2)
+        w = (B - A).length
+        S.at(M).box((0, (FLOOR + top) / 2, 0), (w, top - FLOOR, .016), 'im_cab_wall', .004, 2)
+        T.at(M).box((0, top + .002, 0), (w, .012, .022), 'im_rubber', .004)
+        for a in (-1, 1):
+            T.at(M).box((0, FLOOR + .05, a * .009), (w, .10, .003), 'im_steel', .001)
+        xp, zp = A.x + .022, A.z - .022
+        T.at(self.C).cyl((xp, 2.238, zp), .0120, .210, 'y', 'im_cab_wall', 20)
+        T.lathe([(0, .024), (.010, .023), (.0140, .016), (.0140, .004), (.0120, 0)], (xp, 2.340, zp), 'y', 'im_black', 20)
+        for y in (2.310, 2.150):
+            T.box((xp - .014, y, zp + .014), (.026, .016, .026), 'im_cab_wall', .002)
 
     def under_desk(self):
-        S, T, G = self.at(self.C)
-        yb = DESK['bottom']
+        self.base = self.drawn()
+        yb, floor = DESK['bottom'], draw(FLOOR, 1)
         zk = 9.360
         F = self.ahead(zk)
-        S.at(F).sheet([(-1.33, FLOOR), (-.50, FLOOR), (-.50, yb + .02), (-1.33, yb + .02)], 0, 'im_steel_dark')
-        T.at(F)
+        S, T, G = self.at(F)
+        S.sheet([(-1.31, floor), (-.50, floor), (-.50, yb + .02), (-1.31, yb + .02)], 0, 'im_steel_dark')
         for x in (-1.08, -.72):
             S.line(x, 1.44, x, yb, .001, .003)
-        S.line(-1.33, yb - .080, -.50, yb - .080, .001, .003)
+        S.line(-1.31, yb - .080, -.50, yb - .080, .001, .003)
         T.screws([(x, yb - .060) for x in (-1.26, -1.14, -1.00, -.62, -.54)], .001, .006, 'im_steel')
         # white case of the device that reports ATS left switched off
         M = self.ahead(9.300, .855, 1.968)
@@ -581,14 +614,15 @@ class Cab:
         self.label(M @ Matrix.Translation((0, 0, .0025)), 0, -.022, .038, 'ats_box_plate', .0006); self.label(M @ Matrix.Translation((0, 0, .0025)), 0, -.034, .038, 'ats_box_note', .0004)
         T.at(M).box((.054, -.030, .003), (.013, .018, .003), 'im_steel_dark', .001)
         # step for the driver's feet with the heater behind its grille
+        self.base = self.C
         S, T, G = self.at(self.C)
+        zk = CAMERA[2] + GROW * (zk - EYE[2])
         t, z0 = V(R['footRest'])['top'], V(R['footRest'])['z']
         S.box((.930, (FLOOR + t) / 2, (z0 + zk) / 2), (.800, t - FLOOR, zk - z0), 'im_steel_dark', .006)
         S.box((.930, t + .002, (z0 + zk) / 2), (.790, .005, zk - .005 - z0), 'im_plate', .001)
         T.at(self.ahead(z0 - .001))
         for i in range(9):
             T.box((-.930, FLOOR + .05 + .020 * i, 0), (.52, .008, .003), 'im_dark')
-        S.at(self.C).box((.565, 1.78, 9.32), (.13, .36, .13), 'im_cab_cream', .006)
 
     def seat(self):
         """Seat on a pedestal. Its cushions are plain dark cloth; shape from N5-11/12, which show the back of it only."""
@@ -609,12 +643,12 @@ class Cab:
 
     # ---- assistant's side ------------------------------------------------------------------
     def assistant(self):
+        """From N4-08 and N5-11, which look through the window of the partition: the places of the corners come from both together."""
         q = V(R['assist'])
         x0, x1 = q['x']
         zf, top = q['front'], q['top']
         S, T, G = self.at(self.C)
         S.box((-(x0 + x1) / 2, (FLOOR + top) / 2, (zf + ZF) / 2), (x1 - x0, top - FLOOR, ZF - zf), 'im_cab_cream', .006)
-        S.box((-(x0 + x1) / 2, top + .006, (zf + ZF) / 2 - .004), (x1 - x0 + .016, .016, ZF - zf + .016), 'im_steel', .003)
         M = self.ahead(zf)
         S, T, G = self.at(M)
         xm = (x0 + x1) / 2 + .06
@@ -625,30 +659,54 @@ class Cab:
             for y in (FLOOR + .22, top - .16):
                 T.cyl((b + .003, y, .006), .005, .060, 'y', 'im_steel', 10)
         T.box(((x0 + x1) / 2, FLOOR + .05, .002), (x1 - x0, .10, .004), 'im_steel', .001)
-        # sloping desk with the setting unit under the windscreen
+        # dark desk above it up to the windscreen, cut off towards the side wall; the setting unit of the train number at its end by the way through
+        d = V(R['assistDesk'])
+        zd, yd, xe = d['front'], d['top'], d['end']
+        S, T, G = self.at(self.ahead(zd))
+        P = [(x0, top), (xe[1], top), (xe[1] - .004, top + .10), (xe[0], yd), (x0, yd)]
+        S.sheet(P, 0, 'im_console', depth=ZF - zd + .01)
+        T.tube([(x0, yd - .003, -.002), (xe[0], yd - .003, -.002), (xe[1] - .004, top + .10, -.002)], .005, 'im_console', 8)
+        T.box(((x0 + xe[1]) / 2, top, .001), (xe[1] - x0, .004, .003), 'im_dark')
+        S.line(x0, yd - .205, xe[1], yd - .205, .001, .003)
+        cx, cy = d['unit']
+        S.box((cx, cy - .026, .002), (.190, .126, .006), 'im_panel', .002)
+        self.quads.append((self.ahead(zd), cx - .085, cx + .085, cy - .020, cy + .020, .0056, 'cab:setting_unit', 'lit'))
+        for i in range(6):
+            T.box((cx - .060 + .024 * i, cy - .052, .008), (.014, .014, .008), 'im_holder' if i < 5 else 'im_green', .002)
+        T.screws([(cx + a * .086, cy - .026 + b * .054) for a in (1, -1) for b in (1, -1)], .006, .004)
+        # case on it beside the front door, with a pilot lamp and two knobs
+        x, y, z, w, h = d['case']
+        M = self.ahead(z, -x, y)
+        self.upright(M, w, h, .140, 'im_box', .014)
+        T.at(M).screws([(a_ * (w / 2 - .014), b * (h / 2 - .014)) for a_ in (1, -1) for b in (1, -1)], .001, .004)
+        T.cyl((-.036, .030, .003), .0045, .006, 'z', 'im_red', 14, bevel=.001)
+        self.label(M, .004, .030, .036, 'pl_wiper')
+        for a in (-.040, .002):
+            T.cyl((a, -.008, .006), .009, .012, 'z', 'im_black', 20, bevel=.002)
+        # shallow locker with a lid on the back of the partition
+        k = V(R['locker'])
+        (a, b), (za, zb), yt, ys = k['x'], k['z'], k['top'], k['seam']
         S, T, G = self.at(self.C)
-        S.prism([(ZF, top + .014), (ZF - .170, top + .014), (ZF - .165, top + .040), (ZF - .040, top + .105), (ZF, top + .105)], 'x', -x1 + .01, -x0 - .17, 'im_console', .003)
-        a = math.degrees(math.atan2(.065, .125))
-        M = self.ahead(ZF - .1025, -(x0 + .17 + x1 - .01) / 2, top + .0725) @ spin('X', a - 90)
-        self.quads.append((M, -.17, .11, -.030, .036, .0014, 'cab:setting_unit', 'lit'))
-        T.at(M).loft((-.030, .003, .280, .066, .003), [(.003, .0005), (.002, .003), (0, .003), (0, .001)], 'im_black')
-        for i in range(4):
-            T.cyl((.155 + .028 * i, .002, .004), .009, .010, 'z', ('im_holder', 'im_holder', 'im_green', 'im_red')[i], 18, bevel=.002)
-        # black case beside the front door with the microphone hanging on it
-        M = self.ahead(ZF - .16, -(x0 + .075), top + .125)
-        self.upright(M, .135, .210, .155, 'im_box', .006)
-        T.at(M).screws([(a_ * .056, b * .092) for a_ in (1, -1) for b in (1, -1)], .001, .004)
-        T.box((.0, .035, .004), (.080, .050, .006), 'im_blackglass', .002); T.cyl((-.030, -.040, .006), .010, .012, 'z', 'im_black', 18, bevel=.002); T.cyl((.012, -.040, .005), .008, .010, 'z', 'im_red', 18, bevel=.002)
-        self.label(self.ahead(ZF - .16 - .0005, -(x0 + .075), top + .125), .036, -.075, .040, 'pl_wiper')
-        # case before the outer edge of the windscreen, as seen from outside in M3
-        M = self.ahead(9.44, -1.262, 2.695)
-        self.upright(M, .135, .270, .140, 'im_cab_cream', .006)
-        T.at(M).screws([(a_ * .054, b * .118) for a_ in (1, -1) for b in (1, -1)], .001, .004)
-        for y in (.05, -.03):
-            T.box((0, y, .002), (.070, .040, .004), 'im_frame', .001)
-        T.at(self.C).tube(bent([(-1.262, 2.83, 9.50), (-1.262, 2.93, 9.48), (-1.262, 3.06, 9.46)], .03), .011, 'im_cord', 10)
+        for y0, y1 in ((FLOOR, ys - .003), (ys + .003, yt)):
+            S.box((-(a + b) / 2, (y0 + y1) / 2, (za + zb) / 2), (b - a, y1 - y0, zb - za), 'im_lid', .006)
+        S.box((-(a + b) / 2, ys, (za + zb) / 2), (b - a - .012, .010, zb - za - .012), 'im_dark')
+        for y in (ys, ys - .13):
+            T.box((-a + .003, y, (za + zb) / 2 + .02), (.008, .050, .022), 'im_chrome', .002)
+        # case before the outer edge of the windscreen with its cables; its height is that of M3
+        x, y, z, w, h = d['hanging']
+        M = self.ahead(z, -x, y)
+        self.upright(M, w, h, .140, 'im_cab_cream', .006)
+        T.at(M).screws([(a_ * (w / 2 - .014), b * (h / 2 - .014)) for a_ in (1, -1) for b in (1, -1)], .001, .004)
+        for t in (.05, -.03):
+            T.box((0, t, .002), (.070, .040, .004), 'im_frame', .001)
+        S.at(M).box((.030, h / 2 + .045, -.060), (.075, .086, .070), 'im_cab_cream', .004)
+        for i, o in enumerate((-.055, -.035, -.012)):
+            T.tube(bent([(o, h / 2 - .005, -.05 - .012 * i), (o - .006, h / 2 + .09, -.05 - .012 * i), (o + .02, h / 2 + .19, -.10), (o + .02, h / 2 + .26, -.10)], .03), .010, 'im_cord', 10)
+        T.at(self.C).tube(bent([(-x - .030, y - h / 2 + .01, z + .10), (-x - .036, yd + .10, z + .16), (-x - .020, yd - .01, z + .17)], .05), .009, 'im_cord', 10)
+        # catch of the partition door on the floor of the saloon
+        T.lathe([(.020, 0), (.020, .004), (.010, .008), (.009, .030), (.015, .036), (.015, .046), (.009, .050), (0, .050)], (-.43, FLOOR, 8.057), 'y', 'im_chrome', 24)
         # telephone on the side wall
-        w0 = XW - .02
+        w0 = WX
         M = self.side(-1) @ Matrix.Translation((-9.36, 2.36, -w0))
         S, T, G = self.at(M)
         S.box((0, 0, .018), (.110, .250, .036), 'im_box', .005)
@@ -661,7 +719,7 @@ class Cab:
 
     def conductor(self):
         """Door switch and buzzer behind each crew door, valve of the emergency brake. Their form is estimated (N5-12 shows them small)."""
-        w0 = XW - .02
+        w0 = WX
         for s in (1, -1):
             F = self.side(s)
             S, T, G = self.at(F)
@@ -740,7 +798,9 @@ class Cab:
 
     # ---- put together ------------------------------------------------------------------------
     def build(self, parent):
-        self.shell(); self.front_wall(); self.desk(); self.panel(); self.handles(); self.around_desk(); self.under_desk(); self.seat()
+        self.shell(); self.front_wall()
+        self.base = self.drawn()
+        self.desk(); self.panel(); self.handles(); self.around_desk(); self.under_desk(); self.seat()
         self.assistant(); self.conductor(); self.crew_doors(); self.front_door()
         n = node('cab', parent)
         o = self.S.obj('cab_lit', n, smooth=40); o['bake'] = 'big'
@@ -750,6 +810,11 @@ class Cab:
         printed(self.quads, 'cab_print', n)
         for name, M, turn, steps, b, g, q, extra in self.moving:
             k = 'big' if extra.pop('big', False) else 'small'
+            place, turned, size = M.decompose()
+            if abs(size.x - 1) > 1e-6:                              # grown parts keep a plain node
+                F, M = Matrix.Scale(size.x, 4), Matrix.LocRotScale(place, turned, None)
+                b.bm.transform(F); g.bm.transform(F)
+                q = [(F @ m, *rest) for m, *rest in q]
             if b.bm.faces:
                 o = b.obj(name, n, smooth=40)
                 o['bake'] = k

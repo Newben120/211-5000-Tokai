@@ -55,10 +55,11 @@ export function saloonSpace(interior, carId) {
     const turn = ([x0, x1, z0, z1]) => [Math.min(q * x0, q * x1), Math.max(q * x0, q * x1), Math.min(q * z0, q * z1), Math.max(q * z0, q * z1)];
     const [d0, d1] = interior.cabWall.doorX.value.map((v) => -v).reverse();
     const wall = room.frontWallZ.value;
-    const { desk, assist, seat } = Object.fromEntries(['desk', 'assist', 'seat'].map((k) => [k, room[k].value]));
+    const { desk, assist, locker, seat } = Object.fromEntries(['desk', 'assist', 'locker', 'seat'].map((k) => [k, room[k].value]));
     blocks.push(...[
       [d1, 1.6, ...PARTITION], [-1.6, d0, ...PARTITION],
-      [0.44, 1.6, desk.front, wall], [-1.6, -assist.x[0], assist.front, wall],
+      [desk.slant[0] - 0.05, 1.6, desk.front, wall], [desk.slant[1], 1.6, desk.front + 0.2, wall], [-1.6, -assist.x[0], assist.front, wall],
+      [-locker.x[1], -locker.x[0], ...locker.z],
       [seat.x - 0.215, seat.x + 0.215, seat.z - 0.2, seat.z + 0.2],
     ].map(turn));
     doors.cab = turn([d0, d1, ...PARTITION]);

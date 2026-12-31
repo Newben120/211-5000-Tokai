@@ -509,6 +509,8 @@ class Saloon:
             T.box((0, top + .012, z), (2 * h + .012, .030, .012), 'im_frame', .002)
             for x in (-.33, .33):
                 T.box((x, CEIL - .012, z), (.03, .03, .02), 'im_alu', .002)
+            if z in self.L['ceiling'].get('adsEmpty', ()):
+                continue
             for out in (1, -1):
                 F = end_frame(z, out)
                 for i, x in enumerate((-h / 2, h / 2)):
@@ -1046,20 +1048,22 @@ class Saloon:
             self.extinguisher(F, cx + .008, V(EW['niche'])[2] + .004)
 
     def extinguisher(self, F, x, y):
-        """Powder extinguisher of about 0.5 m, strapped into its niche (N4-05, N2)."""
+        """Powder extinguisher that fills its niche up to a finger's breadth, held by a strap (N4-05, N2)."""
         T = self.T.at(F)
-        z, r = -.004, .056
-        T.lathe([(.0, .425), (.017, .425), (.019, .405), (.030, .397), (.046, .382), (r, .352), (r, .012), (r - .006, .0)], (x, y, z), 'y', 'im_red', 28)
-        T.lathe([(r + .002, .030), (r + .002, .002), (r - .010, .0)], (x, y, z), 'y', 'im_rubber', 28)
-        T.cyl((x, y + .435, z), .0135, .035, 'y', 'im_steel', 14)
-        T.prism([(x - .030, y + .455), (x + .070, y + .492), (x + .072, y + .484), (x - .010, y + .448)], 'z', z - .010, z + .010, 'im_rubber', .003)
-        T.prism([(x - .034, y + .452), (x + .062, y + .452), (x + .066, y + .444), (x - .030, y + .440)], 'z', z - .010, z + .010, 'im_rubber', .003)
-        T.lathe([(.017, .003), (.021, 0), (.017, -.003), (.012, 0), (.017, .003)], (x - .004, y + .478, z + .013), 'z', 'im_yellow', 16)
-        T.tube(bent([(x - .012, y + .440, z), (x - .066, y + .436, z + .004), (x - .078, y + .33, z + .004), (x - .076, y + .20, z + .004), (x - .070, y + .17, z + .004)], .05), .0085, 'im_rubber', 10)
-        T.cyl((x - .070, y + .165, z + .004), .011, .06, 'y', 'im_red', 12, bevel=.002)
-        T.lathe([(r + .0025, .318), (r + .0035, .316), (r + .0035, .294), (r + .0025, .292)], (x, y, z), 'y', 'im_rubber', 28)
-        T.box((x + .012, y + .305, z + r + .004), (.030, .026, .010), 'im_steel_dark', .003)
-        self.quads.append((F @ Matrix.Translation((x, 0, z)), -1.05, 1.05, y + .045, y + .365, r + .0008, 'extinguisher_label', 'round'))
+        z, r, k = -.004, .060, 1.35                              # k: height of the bottle against its breadth, from N4-05
+        h = lambda v: v * k                                      # heights along the bottle; the head keeps its shape
+        H = h(.425)
+        T.lathe([(.0, H), (.018, H), (.020, H - .022), (.032, H - .031), (.050, H - .050), (r, H - .086), (r, .012), (r - .006, .0)], (x, y, z), 'y', 'im_red', 28)
+        T.lathe([(r + .002, .036), (r + .002, .002), (r - .010, .0)], (x, y, z), 'y', 'im_rubber', 28)
+        T.cyl((x, y + H + .013, z), .0145, .042, 'y', 'im_steel', 14)
+        T.prism([(x - .034, y + H + .037), (x + .070, y + H + .082), (x + .072, y + H + .073), (x - .012, y + H + .029)], 'z', z - .011, z + .011, 'im_rubber', .003)
+        T.prism([(x - .038, y + H + .033), (x + .064, y + H + .033), (x + .068, y + H + .024), (x - .034, y + H + .019)], 'z', z - .011, z + .011, 'im_rubber', .003)
+        T.lathe([(.018, .003), (.023, 0), (.018, -.003), (.013, 0), (.018, .003)], (x - .004, y + H + .062, z + .014), 'z', 'im_yellow', 16)
+        T.tube(bent([(x - .012, y + H + .018, z), (x - .070, y + H + .014, z + .004), (x - .083, y + h(.33), z + .004), (x - .081, y + h(.20), z + .004), (x - .075, y + h(.16), z + .004)], .06), .009, 'im_rubber', 10)
+        T.cyl((x - .075, y + h(.155), z + .004), .012, .08, 'y', 'im_red', 12, bevel=.002)
+        T.lathe([(r + .0025, h(.312)), (r + .0035, h(.312) - .002), (r + .0035, h(.312) - .026), (r + .0025, h(.312) - .028)], (x, y, z), 'y', 'im_rubber', 28)
+        T.box((x + .012, y + h(.312) - .014, z + r + .004), (.032, .028, .010), 'im_steel_dark', .003)
+        self.quads.append((F @ Matrix.Translation((x, 0, z)), -1.05, 1.05, y + h(.045), y + h(.045) + 2.1 * r * 2.7, r + .0008, 'extinguisher_label', 'round'))
 
     def side_sign_cover(self, F, out):
         """Flat cover before the machine of the destination sign, in the corner between wall and ceiling (N10)."""
