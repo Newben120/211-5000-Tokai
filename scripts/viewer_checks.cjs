@@ -189,6 +189,13 @@ exports.inside = async ({ page, click, tab, settle, shot, ok }) => {
     return { fov: viewer.camera.fov, saloon: car.saloon?.root.name, bogie: car.root.getObjectByName('bogie_1').visible, places: car.saloon.sway?.straps.length };
   });
   ok('in the saloon', seen.fov > 40 && seen.saloon && !seen.bogie, JSON.stringify(seen));
+  // Every printed thing takes its picture from its own sheet: posters, railway map, plates of the cab.
+  const sheets = await state(page, () => {
+    const { saloon } = window.k20.formation.car('kuha210-5315'); const at = {};
+    saloon.root.traverse((o) => { const m = o.material; if (o.isMesh && m?.map) at[m.name] = Object.entries(saloon.pictures).find(([, t]) => t === m.map)?.[0]; });
+    return at;
+  });
+  ok('printed things keep their own sheet', ['im_print', 'im_decal'].every((n) => sheets[n] === 'atlas') && sheets.im_map === 'map' && ['im_cab_print', 'im_cab_lit', 'im_cab_dial'].every((n) => sheets[n] === 'cab'), JSON.stringify(sheets));
   await shot('bay');
   // Steps of the walk are taken directly: frames are slow here.
   const walk = (x, y, s) => state(page, ([a, b, t]) => { const w = window.k20.viewer.walk; w.setStick(a, b); for (let i = 0; i < t * 30; i++) w.update(1 / 30); w.setStick(0, 0); }, [x, y, s]);
