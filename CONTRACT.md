@@ -59,7 +59,7 @@
 - 外から見える乗務員室の内張りと、前面窓の外端の淡色の箱は、Phase 1 と同じ見え方を保つ。
 - つり革は1つの形を複数の位置に置く (インスタンス描画)。
 - 性能: 車内にいる時も、描画する三角形と命令の数は Phase 1 の上限 (120万、1,000回) を超えない。影を描き直す瞬間だけは、影の分が加わる。画質は 低・中・高・最高・自動 (未実装)。基準の端末は iPhone 17 Pro。
-- 作成の順序: `python blender/interior_art.py` (印刷物の画像) と `python blender/interior_tex.py` (細かい凹凸と座席の布の画像) → `python blender/bake_interior.py <車両ID> --size 2048` → `node scripts/pack.mjs <車両ID>_interior`。画像は `assets/web/interior/`。
+- 作成の順序: `python blender/interior_art.py <フォント>` (印刷物の画像) と `python blender/interior_tex.py` (細かい凹凸と座席の布の画像) → `python blender/bake_interior.py <車両ID> --size 2048` → `node scripts/pack.mjs <車両ID>_interior`。画像は `assets/web/interior/`。
 
 ### ノード名 ★ (試作で作ったもの)
 ```
@@ -83,7 +83,7 @@ shades                          窓の日よけ。extras.places = [側, z, 幅, 
 cab                             先頭車のみ
 ├─ cab_lit / cab_fine / cab_glass / cab_print     大きな面 / 細かい部品 / ガラス / 印刷物
 ├─ cab_lamp                     天井の灯
-├─ partition_door               客室との仕切り扉 (cab_blind_door を子に持つ)
+├─ partition_door               客室との仕切り扉 (cab_blind_door を子に持つ)。客室側の面は `im_wall`、`_front_fine`、`_print`、`im_blind` で、客室の灯りを受ける。乗務員室側は `im_cab_wall`、`_fine`、`im_cab_blind`
 ├─ driver_door                  運転台と通路の間の引き戸 (模型では開いた位置)
 ├─ crew_door_<L|R>_in           乗務員室扉の内側。車体側の crew_door_<L|R> と一緒に回る
 ├─ front_gangway_door_in        前面貫通扉の内側。車体側の front_gangway_door と一緒に回る (幌の接続は Phase 3)

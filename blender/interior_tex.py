@@ -100,23 +100,23 @@ def mat_ribs():
 
 
 def perforated():
-    """Steel sheet with long slots lying along the bench in staggered rows (N5-12)."""
+    """Steel sheet with long slots lying along the bench in staggered rows (N2, N4-03). The pitch is section.seat.kickPlate.slot."""
     k = 4
     im = Image.new('L', (N * k, N * k), 255)
     d = ImageDraw.Draw(im)
-    px, py = N * k / 4, N * k / 12                              # 16 mm and 5.33 mm on a tile of 64 mm
+    px, py = N * k / 4, N * k / 12                              # 24 mm and 8 mm on a tile of 96 mm
     for j in range(-1, 14):
         for i in range(-1, 6):
             x, y = (i + (.5 if j % 2 else 0)) * px, (j + .5) * py
-            d.rounded_rectangle([x - px * .39, y - py * .27, x + px * .39, y + py * .27], py * .27, fill=0)
+            d.rounded_rectangle([x - px * .42, y - py * .26, x + px * .42, y + py * .26], py * .26, fill=0)
     a = np.asarray(im.resize((N, N), Image.LANCZOS)) / 255
-    return tile(blur(a, 3) * .0002, a, .064, .6)
+    return tile(blur(a, 3) * .0002, a, .096, .6)
 
 
 def steel():
     """Hairline finish, grain along y."""
     line = noise(30, 220, 1, 14)
-    return tile(line * .0000065 + noise(1, 4) * .00004, .5 + .12 * line + .05 * noise(3, 10) + .05 * noise(20, 60), .36, .06)
+    return tile(line * .0000065 + noise(1, 4) * .00002, .5 + .13 * line + .015 * noise(3, 10) + .03 * noise(20, 60), .36, .06)
 
 
 def wall():

@@ -333,6 +333,18 @@ exports.cab = async ({ page, click, tab, slide, settle, shot, ok }) => {
     return [c.id, +c.root.worldToLocal(at.divideScalar(n)).z.toFixed(2)];
   }));
   ok('lamp hangs in the cab', hangs.length > 0 && hangs.every(([id, z]) => (id.startsWith('kuha') ? -z : z) > 8.4), JSON.stringify(hangs));
+  // Each face of the door between saloon and cab is lit by the lamps of its own room.
+  const faces = await state(page, () => {
+    const { saloon } = window.k20.viewer.inside.car;
+    const found = {};
+    for (const name of ['partition_door', 'partition_door_front_fine', 'cab_blind_door', 'cab_blind_driver']) {
+      saloon.root.getObjectByName(name).traverse((o) => { if (o.isMesh && (o.name.startsWith(name) || o.parent.name === name)) (found[name] ??= []).push(`${o.material.name}:${o.material.userData.zone}`); });
+    }
+    return found;
+  });
+  const has = (name, ...want) => want.every((w) => faces[name]?.includes(w));
+  ok('door to the cab lit from both rooms', has('partition_door', 'im_wall:saloon', 'im_cab_wall:cab') && faces.partition_door_front_fine.every((f) => f.endsWith(':saloon'))
+    && has('cab_blind_door', 'im_blind:saloon', 'im_cab_blind:cab') && has('cab_blind_driver', 'im_blind:saloon', 'im_cab_blind:cab'), JSON.stringify(faces));
   const dark = await lit(); await lampBox.click(); const bright = await lit(); await lampBox.click(); const after = await lit();
   ok('lamp of the cab', bright[0] > dark[0] * 5 && bright[1] === dark[1] && after[0] === dark[0], `${dark} -> ${bright} -> ${after}`);
   const eye = () => state(page, () => { const { viewer: v } = window.k20; return [v.eyeInCab, +v.renderer.toneMappingExposure.toFixed(3), v.inside.cabBoost]; });

@@ -23,7 +23,7 @@
 - 配置図の作り直し: `python scripts/draw_interior.py <出力先>` で SVG を書き出し、Chromium で画像にする。
 - いま窓の奥に見えるのは、`blender/parts/body.py` の `build_interior()` が作る仮の内装 (`interior_provisional`)。ここを実車どおりの内装に置き換える。
 - 運転室の内張りと、前面窓の外端の淡色の箱は、外から見える部分として Phase 1 で写真に合わせてある。内装を作るときもこの見え方を保つ。
-- 内装の再生成: `python blender/interior_art.py`、`python blender/interior_tex.py`、`python blender/cab_art.py <フォント>`、`python blender/railway_map.py <フォント>`、車両ごとに `python blender/bake_interior.py <車両ID> --size 2048 --samples 40 --part-samples 80` (4コアで1両12分前後)、`node scripts/pack.mjs <車両ID>_interior` の順。乗務員室の形は `blender/parts/cab.py`、客室は `blender/parts/interior.py`。形や色だけを見るなら `--size 1024 --samples 16 --part-samples 16` (約2分)。
+- 内装の再生成: `python blender/interior_art.py <フォント>`、`python blender/interior_tex.py`、`python blender/cab_art.py <フォント>`、`python blender/railway_map.py <フォント>`、車両ごとに `python blender/bake_interior.py <車両ID> --size 2048 --samples 40 --part-samples 80` (4コアで1両12分前後)、`node scripts/pack.mjs <車両ID>_interior` の順。乗務員室の形は `blender/parts/cab.py`、客室は `blender/parts/interior.py`。形や色だけを見るなら `--size 1024 --samples 16 --part-samples 16` (約2分)。
 - 内装の確認: `npm run build` の後に `node scripts/test_viewer.cjs inside` と `cab`。光の計算と同時に何本も動かすと、時間切れで落ちることがある。
 - 光の計算は1両12〜13分。形や材質を変えたら、その車両だけ計算し直して `pack.mjs` にかける。`bake_interior.py` が途中で止まっても `pack.mjs` は `build/` の古いファイルを圧縮してしまうので、`BUILT` の表示を確かめる。
 - 車体の外形と窓の開口は `data/dimensions.json` と `CONTRACT.md` に従う。

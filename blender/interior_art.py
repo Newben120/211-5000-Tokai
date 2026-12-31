@@ -516,14 +516,19 @@ def small():
     for i in range(1, 5):
         a = clear(28, 28, 64); a.oval(14, 14, 12.6, line=(40, 40, 42), lw=1.5); a.text(14, 14.2, str(i), 'b', 17, (40, 40, 42), 'mm'); put(f'door_{i}', a, True)
     for side in 'lr':
-        a = clear(86, 115, 172)                                 # "mind the doors" on the door glass
-        a.rect(0, 0, 86, 115, (32, 74, 66), 8); a.rect(2.5, 2.5, 81, 110, (42, 100, 88), 6.5); a.text(43, 15, 'ドアにご注意！', 'k', 11.4, (250, 246, 236), 'mm', width=76)
-        G = (120, 206, 180)
+        a = clear(86, 115, 230)                                 # "mind the doors" on the door glass: a hand pointing the way the leaf moves (N9, N4-09)
+        a.rect(0, 0, 86, 115, (168, 208, 194), 8.5); a.rect(1.8, 1.8, 82.4, 111.4, (222, 235, 228), 7)
+        a.text(43, 15, 'ドアにご注意!', 'k', 12.4, (188, 30, 38), 'mm', width=75); a.text(43, 25.5, 'MIND THE DOORS', 'b', 5, (188, 30, 38), 'mm')
+        G, D = (92, 164, 146), (222, 235, 228)
         f = (lambda x: x) if side == 'l' else (lambda x: 86 - x)
-        a.poly([(f(20), 48), (f(66), 40), (f(74), 52), (f(74), 88), (f(60), 98), (f(28), 96), (f(20), 86)], G)
-        for k in range(4):
-            a.line([(f(16), 52 + 11.5 * k), (f(44), 52 + 11.5 * k)], G, 9.4); a.line([(f(14), 57.8 + 11.5 * k), (f(42), 57.8 + 11.5 * k)], (42, 100, 88), 1.4)
-        a.poly([(f(4), 66), (f(16), 52), (f(16), 80)], (222, 40, 44)); a.text(43, 107, 'MIND THE DOOR', 'b', 6.2, (250, 246, 236), 'mm')
+        box = lambda x0, y0, x1, y1, c, r: a.rect(min(f(x0), f(x1)), y0, abs(x1 - x0), y1 - y0, c, r)
+        a.poly([(f(3), 53), (f(17), 40), (f(17), 66)], (196, 30, 36)); a.poly([(f(11), 53), (f(17.4), 47), (f(17.4), 59)], D)
+        a.poly([(f(46), 47), (f(58), 41), (f(84.2), 41), (f(84.2), 82), (f(56), 82), (f(46), 72)], G)
+        box(9.5, 48.6, 56, 57.2, G, 4.2)                        # pointing finger and the folded ones
+        for k in range(3):
+            box(30.5 + 1.5 * k, 60 + 8.2 * k, 56, 67 + 8.2 * k, G, 3.4)
+        a.line([(f(33), 58.6), (f(52), 58.6), (f(57), 54), (f(66), 54)], D, 1.1)
+        a.text(43, 97, '指をはさまないように', 'b', 6.6, (70, 128, 112), 'mm', width=62); a.text(43, 105.5, 'ご注意ください', 'b', 5.4, (70, 128, 112), 'mm')
         put(f'mind_door_{side}', a, True)
     Bl, Wh = (30, 46, 78), (240, 242, 244)
     a = clear(82, 83, 180)
@@ -534,20 +539,29 @@ def small():
     a.rect(0, 0, 68, 65, Bl, 3)
     a.oval(44, 10, 5, fill=Wh); a.poly([(40, 17), (50, 17), (51, 38), (54, 57), (48, 57), (45, 41), (41, 57), (35, 57), (39, 38)], Wh); a.line([(41, 21), (33, 32), (25, 32)], Wh, 3.6)
     a.poly([(10, 26), (15, 26), (19, 38), (30, 38), (27, 46), (13, 46)], Wh); a.oval(18, 22, 4, fill=Wh); a.line([(25, 32), (29, 40)], Wh, 2.6); a.oval(14, 53, 4, line=Wh, lw=2.4); a.oval(26, 53, 4, line=Wh, lw=2.4); put('pram', a, True)
-    a = Art(210, 140, 330, (214, 236, 150, 255))                # escape ladder (N9, N5-03)
-    a.text(105, 48, '避難用', 'b', 48, (30, 34, 30), 'mm', track=.08); a.text(105, 98, 'はしご', 'b', 48, (30, 34, 30), 'mm', track=.08); put('ladder', a)
+    a = Art(142, 130, 300, (206, 230, 172, 255))                # escape ladder (N9, N4-06, N5-05)
+    a.text(71, 38, '避難用', 'k', 38, (46, 62, 44), 'mm', width=120); a.text(71, 90, 'はしご', 'k', 38, (46, 62, 44), 'mm', width=112); put('ladder', a)
     a = Art(135, 132, 280, (250, 250, 248, 255))                # no smoking (N4-08, N5-11)
     a.rect(1, 1, 133, 130, None, 0, (170, 40, 44), 1.6); a.oval(67, 52, 42, line=(206, 26, 36), lw=8.4); a.rect(40, 48, 46, 9, (30, 30, 32)); a.rect(88, 48, 7, 9, (206, 26, 36))
     a.line([(92, 42), (92, 34), (84, 30), (84, 22)], (30, 30, 32), 2.4); a.line([(38, 23), (97, 82)], (206, 26, 36), 8.4)
     a.text(67, 106, '禁煙', 'k', 15, (30, 30, 32), 'mm', track=.3); a.text(67, 122, 'NO SMOKING', 'b', 8.8, (30, 30, 32), 'mm'); put('no_smoking', a)
-    a = Art(84, 94, 200, (200, 26, 36, 255))                    # label of the emergency call unit
-    a.text(42, 15, '非常通報装置', 'k', 11.4, (255, 255, 255), 'mm'); a.text(42, 27, 'SOS / EMERGENCY CALL', 'b', 5.8, (255, 255, 255), 'mm')
-    a.rect(5, 35, 74, 40, (250, 248, 244), 2)
-    for i, s in enumerate(('緊急のときは下のボタンを', '押してください。乗務員と', '通話ができます。')):
-        a.text(8, 43.5 + 11 * i, s, 'n', 5.9, (40, 40, 40), 'lm')
-    a.line([(42, 76), (42, 86)], (255, 255, 255), 4); a.poly([(34, 83), (50, 83), (42, 92)], (255, 255, 255)); put('sos_label', a)
-    a = Art(110, 130, 230, (200, 26, 36, 255))                  # pointer to the call unit
-    a.text(55, 64, 'SOS', 'k', 41, (255, 255, 255), 'mm'); a.poly([(55, 5), (76, 27), (62, 27), (62, 38), (48, 38), (48, 27), (34, 27)], (255, 255, 255)); a.text(55, 98, '非常通報装置', 'k', 14, (255, 255, 255), 'mm'); a.text(55, 116, 'EMERGENCY CALL', 'b', 9.4, (255, 255, 255), 'mm'); put('sos_sign', a)
+    Rd = (190, 30, 44)
+    a = Art(92, 100, 240, (246, 243, 236, 255))                 # label of the emergency call unit (N5-11); wording from context, only the layout can be read
+    a.rect(0, 0, 92, 27, Rd, 3); a.rect(0, 12, 92, 15, Rd); a.text(46, 9, '非常通報装置', 'k', 11, (250, 244, 240), 'mm', track=.12); a.text(46, 20.5, 'EMERGENCY CALL', 'b', 6.2, (250, 244, 240), 'mm')
+    for i, s in enumerate(('緊急のときは、下の', 'ボタンを強く押して', 'ください。', '乗務員と話すことが', 'できます。')):
+        a.text(7, 37 + 13 * i, s, 'b', 8.4, Rd, 'lm')
+    put('sos_label', a)
+
+    def press(a, x, y, k):
+        """Hand with a finger on a button."""
+        W = (250, 246, 240)
+        a.poly([(x + k * u, y + k * v) for u, v in ((-3, 12), (-13, 2), (-9.5, -1.5), (-5, 2), (-5, -13), (-.5, -13), (-.5, -4), (9, -2), (12, 2), (10, 12))], W)
+        a.oval(x - 2.75 * k, y - 13 * k, 2.25 * k, fill=W); a.line([(x + k * (-2.75 + 6 * math.cos(t)), y - k * (14 + 5 * math.sin(t))) for t in (-.3, .4, 1.1, 1.7, 2.4, 3.1, 3.5)], W, 1.5 * k)
+    a = Art(94, 152, 300, (222, 226, 190, 255))                 # pointer to the call unit: arrow above, SOS below (N5-11, N14-07)
+    a.poly([(20, 16), (62, 16), (52, 27), (42, 27), (72, 60), (62, 69), (31, 36), (31, 47), (20, 58)], (52, 58, 56))
+    a.rect(0, 79, 94, 73, Rd); a.text(47, 96, 'SOS', 'k', 27, (250, 246, 240), 'mm', track=.06); press(a, 48, 131, 1.35); put('sos_sign', a)
+    a = Art(78, 77, 260, (250, 246, 240, 255))                  # the same sign inside the dark window
+    a.rect(2, 2, 74, 73, Rd, 4); a.text(39, 19, 'SOS', 'k', 24, (250, 246, 240), 'mm', track=.06); press(a, 40, 53, 1.2); put('sos_inner', a)
     a = Art(191, 55, 400, (244, 246, 240, 255))                 # on the glass of the cab door; the wording is a reconstruction
     a.rect(2, 2, 187, 51, None, 3, (70, 130, 110), 1.8); a.text(95, 19, '乗務員室につき 関係者以外の', 'b', 12.4, (40, 70, 62), 'mm'); a.text(95, 37, '立入りをお断りします', 'b', 12.4, (40, 70, 62), 'mm'); put('cab_notice', a)
 

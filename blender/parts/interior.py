@@ -154,7 +154,7 @@ class Lit(FB):
         self.fine = fine
 
     def add(self, bm, material, matrix=None):
-        if material in ('im_dark', 'im_seam', 'im_cab_back', 'im_grille', 'im_blind', 'im_grey'):
+        if material in ('im_dark', 'im_seam', 'im_cab_back', 'im_grille', 'im_blind', 'im_cab_blind', 'im_grey'):
             return Build.add(self.fine, bm, material, self.M @ matrix if matrix is not None else self.M)
         return super().add(bm, material, matrix)
 
@@ -391,13 +391,15 @@ class Saloon:
             b, t, gl = FB().at(side_frame(s)), FB().at(side_frame(s)), None
             x0, x1 = sorted((q * .020, q * W))
             b.curved(x0, x1, yb, 1.9, skin, 'im_door', 10, .003)
-            hole = rrect(q * zc, wy, LW['width'] - .01, LW['yTop'] - LW['yBottom'] - .01, .085)
+            hole = rrect(q * zc, wy, LW['width'] + .014, LW['yTop'] - LW['yBottom'] + .014, .097)
             b.sheet([(x0, 1.9), (x1, 1.9), (x1, yt), (x0, yt)], -skin(1.9), 'im_door', [hole])
             n = -skin(2.4)
-            shape = (q * zc, wy, LW['width'] - .012, LW['yTop'] - LW['yBottom'] - .012, .084)
-            t.loft(shape, [(.038, n), (.038, n + .003), (.034, n + .0055), (.008, n + .0055), (0, n + .002)], 'im_alu')
-            t.loft(shape, [(.0005, n + .003), (-.008, n + .002), (-.011, n - .012)], 'im_rubber')
-            t.screws([(q * zc + a * .255, y) for a in (-1, 1) for y in (2.2, 2.45, 2.7)] + [(q * zc + a * .12, wy + k * .447) for a in (-1, 1) for k in (-1, 1)], n + .006, .004)
+            shape = (q * zc, wy, LW['width'] + .008, LW['yTop'] - LW['yBottom'] + .008, .094)
+            rim = LW['frame'] + .004                              # metal rim around the black rubber
+            t.loft(shape, [(rim, n), (rim, n + .003), (rim - .003, n + .005), (.006, n + .005), (0, n + .002)], 'im_alu')
+            t.loft(shape, [(.0005, n + .003), (-.011, n + .002), (-.013, n - .012)], 'im_rubber')
+            su, sv = shape[2] / 2 + rim / 2 + .002, shape[3] / 2 + rim / 2 + .002
+            t.screws([(q * zc + a * su, y) for a in (-1, 1) for y in (2.2, 2.45, 2.7)] + [(q * zc + a * .10, wy + k * sv) for a in (-1, 1) for k in (-1, 1)], n + .0052, .003)
             t.curved(x0, x1, yb, g['kickPlateTop'], lambda y: skin(y) - .002, 'im_steel', 3)
             t.screws([(q * u, y) for u in (.06, .24, .42, .60) for y in (yb + .02, g['kickPlateTop'] - .02)], -skin(1.25) + .0035, .004)
             e = sorted((q * .0005, q * .026))
@@ -527,8 +529,8 @@ class Saloon:
             z1 = self.toilet['z'][0] - .055
         R = [(z0, -6.5 - PART, False, True), (-6.5 + PART, -PART, True, True), (PART, 6.5 - PART, True, True), (6.5 + PART, z1, True, False)]
         if self.wheel and s > 0:                                 # no rack over the wheelchair space (N9)
-            i = next(i for i in self.L['items'] if i['id'] == 'ladder')
-            R[1] = (i['z'][1] + .08, -PART, True, True)
+            first = min(q['z'][0] for q in self.L['seats'] if q['side'] == 'mountain' and q['z'][0] > self.wheel['z'][1])
+            R[1] = (first, -PART, True, True)
         return R
 
     def racks(self):
@@ -689,7 +691,7 @@ class Saloon:
             """Depth of the joint between places, deeper at the seams of the covers."""
             e, k = (f, i) if f < .5 else (1 - f, i + 1)
             w = e * p
-            return (.013 if k in seams else .0045) * math.exp(-(w / (.007 if k in seams else .010)) ** 2) + (.004 * math.exp(-(w / .03) ** 2) if k in seams else 0)
+            return (.013 if k in seams else .007) * math.exp(-(w / (.007 if k in seams else .011)) ** 2) + .007 * math.exp(-(w / .040) ** 2)
 
         def surface(prof, disp, part):
             """UV: four different covers side by side (interior_tex.seat_covers), back in the upper half, cushion in the lower."""
@@ -725,7 +727,7 @@ class Saloon:
         bump = lambda f, a, b, k=.06: 1 / (1 + math.exp(-(f - a) / k * 4)) * 1 / (1 + math.exp((f - b) / k * 4))
 
         def d_back(i, f, d, y):                                # hollow for the shoulders, stitched line at 1.84 m
-            hollow = -.012 * math.cos((f - .5) * math.pi) ** 2 * math.exp(-((y - 1.75) / .12) ** 2)
+            hollow = -.018 * math.cos((f - .5) * math.pi) ** 2 * math.exp(-((y - 1.75) / .12) ** 2)
             crease = -.0085 * bump(f, .2, .8) * math.exp(-((y - 1.840) / .0055) ** 2) + .004 * bump(f, .15, .85) * math.exp(-((y - 1.87) / .025) ** 2)
             k = min(1, max(0, (y - 1.53) / .05)) * min(1, max(0, (1.95 - y) / .02 + .4))
             return hollow + crease - groove(i, f) * k
@@ -733,7 +735,7 @@ class Saloon:
         def d_seat(i, f, d, y):                                # two hollows for the legs, tuck line near the back
             if d > 1.26 or y < 1.45:
                 return -groove(i, f) * (y > 1.435 and d < 1.0)
-            hollow = -.011 * math.cos((f - .5) * math.pi) ** 1.5 * math.exp(-((d - 1.03) / .13) ** 2) if 0 < f < 1 else 0
+            hollow = -.017 * math.cos((f - .5) * math.pi) ** 1.5 * math.exp(-((d - 1.03) / .13) ** 2) if 0 < f < 1 else 0
             crease = -.0065 * bump(f, .22, .78) * math.exp(-((d - 1.105 - .05 * (2 * f - 1) ** 2) / .010) ** 2)
             return hollow + crease - groove(i, f)
         surface(back, d_back, 0)
@@ -744,14 +746,24 @@ class Saloon:
         ln = t.length
         ang = math.atan2(foot[0] - top[0], top[1] - foot[1])
         K = Matrix.Translation((0, top[1], -top[0] + dx)) @ Matrix.Rotation(ang, 4, 'X')
-        S.at(M @ K).sheet([(-L / 2 + .006, -ln), (L / 2 - .006, -ln), (L / 2 - .006, 0), (-L / 2 + .006, 0)], 0, 'im_kick')
-        bars = [0, .078, .152, ln]                             # solid bands between the perforated fields
-        T.at(M @ K)
-        for y, w in ((-.006, .014), (-.080, .013), (-.158, .013), (-ln + .012, .024)):
-            T.box((0, y, .001), (L - .012, w, .006), 'im_kick_plain', .001)
+        # one sheet of steel, perforated in two fields; plain between them, at the foot and at the joints
+        q, h = V(SEC['seat']['kickPlate']), L / 2 - .006
+        a1, a2 = q['upper'], q['upper'] + q['band']
+        a3 = a2 + q['lower']
         k = max(1, round(L / 1.22))
-        for i in range(k + 1):
-            T.box((-L / 2 + .012 + (L - .024) * i / k, -ln / 2, .0014), (.012 if 0 < i < k else .014, ln, .007), 'im_kick_plain', .001)
+        U = [-h + 2 * h * i / k for i in range(k + 1)]
+        S.at(M @ K)
+        for u0, u1 in zip(U, U[1:]):
+            for y0, y1 in ((-a1, 0), (-a3, -a2)):
+                S.sheet([(u0 + .014, y0), (u1 - .014, y0), (u1 - .014, y1), (u0 + .014, y1)], 0, 'im_kick')
+            for y0, y1 in ((-a2, -a1), (-ln, -a3)):
+                S.sheet([(u0 + .014, y0), (u1 - .014, y0), (u1 - .014, y1), (u0 + .014, y1)], 0, 'im_kick_plain')
+            for x0, x1 in ((u0, u0 + .014), (u1 - .014, u1)):
+                S.sheet([(x0, -ln), (x1, -ln), (x1, 0), (x0, 0)], 0, 'im_kick_plain')
+        T.at(M @ K)
+        for u in U[1:-1]:
+            T.line(u, -ln, u, 0, .0006, .002, 'im_dark')
+        T.box((0, -ln - .004, -.010), (2 * h, .012, .010), 'im_dark')
 
     def seats(self):
         for st in self.L['seats']:
@@ -780,47 +792,63 @@ class Saloon:
         S, T = self.S.at(side_frame(1)), self.T.at(side_frame(1))
         h, W = L['heater'], V(INT['stickers'])['wheelchair']
         a, b = h['z']
-        x0, top, ft = h['x'][0], h['yTop'], h['frontTopY']
-        sec = [(-XW, FLOOR + .03), (-x0, FLOOR + .03), (-x0, ft), (-(x0 + .055), top), (-XW, top)]
-        S.prism(sec, 'x', a, b - .004, 'im_heater', .004)
-        T.box(((a + b) / 2, FLOOR + .015, -(x0 + .06)), (b - a - .02, .03, .10), 'im_dark')
-        n = -x0
-        S.line(a + .005, ft - .035, b - .01, ft - .035, n + .0006, .003)
-        S.rect_line(a + .02, FLOOR + .06, b - .02, ft - .05, n + .0006)
-        for k, c in enumerate((a + .275, a + .80)):              # two louvre fields of four columns each
-            for i in range(4):
-                u = c - .205 + .1367 * i
-                for j in range(17):
-                    y = FLOOR + .262 + .0165 * j
-                    S.box((u, y, n - .0005), (.118, .0085, .004), 'im_dark')
-            ang = math.atan2(.055, top - ft)
-            for i in range(4):                                   # outlet slots in the sloping top
-                for j in range(4):
-                    t = .2 + .2 * j
-                    y, z = ft + (top - ft) * t, -(x0 + .055 * t)
-                    S.box((c - .205 + .1367 * i, y + .0004, z + .0006), (.118, .006, .004), 'im_dark', rot=Matrix.Rotation(-ang, 3, 'X'))
-        T.screws([(a + .11 + .42 * i, FLOOR + .052) for i in range(3)], n + .001, .008, 'im_steel')
-        r = h['rail']                                            # rail over the heater
-        z_ = -r['x']
-        T.tube(dense([(a - .012, r['y'], z_), (b + .14, r['y'], z_)], .25), .0135, 'im_chrome', 12)
-        for u in (a + .005, a + .62):
-            T.box((u, r['y'] - .032, (z_ - XW) / 2), (.045, .055, XW + z_ + .004), 'im_steel', .004)
+        x0, top, ft, kink, foot, lv = h['x'][0], h['yTop'], h['frontTopY'], h['kinkY'], h['bottomY'], h['louvre']
+        back = .028                                              # the front bends inwards below the kink
+        S.prism([(-XW, foot), (-(x0 + back), foot), (-x0, kink), (-x0, ft), (-XW, top)], 'x', a, b, 'im_heater', .004)
+        n, py = -x0, h['panelTopY']
+        S.line(a + .022, py, b - .022, py, n + .0006, .003)       # front panel, held by two screws and a slot at its foot
+        for u in (a + .022, b - .022):
+            S.line(u, kink, u, py, n + .0006, .003)
+            S.box((u, (foot + kink) / 2 + .004, n - back / 2 + .0008), (.003, math.hypot(back, kink - foot) - .012, .001), 'im_seam', rot=Matrix.Rotation(math.atan2(back, kink - foot), 3, 'X'))
+        cw = (lv['width'] - (lv['columns'] - 1) * lv['gap']) / lv['columns']
+        (y0, y1), (d0, d1) = lv['y'], lv['topX']
+        slope = (top - ft) / (XW - x0)
+        ang = math.atan2(XW - x0, top - ft) - math.pi / 2
+        for f in lv['fields']:                                   # slots in the front and in the sloping top, four columns to a field
+            for i in range(lv['columns']):
+                u = f + i * (cw + lv['gap'])
+                for j in range(lv['rows']):
+                    y = y0 + (y1 - y0) * j / (lv['rows'] - 1)
+                    T.line(u, y, u + cw, y, n + .0008, .0058, 'im_dark')
+                for j in range(lv['topRows']):
+                    d = d0 + (d1 - d0) * j / (lv['topRows'] - 1)
+                    T.box((u + cw / 2, ft + slope * (d - x0) + .0004, -d), (cw, .001, .0062), 'im_dark', rot=Matrix.Rotation(math.atan(slope), 3, 'X'))
+        low = lambda y: n - back * (kink - y) / (kink - foot)
+        for u in (a + .36, a + .72):
+            T.cyl((u, foot + .034, low(foot + .034) + .001), .007, .004, 'z', 'im_dark', 12)
+        T.loft((a + .062, foot + .030, .046, .014, .0069), [(.002, low(foot + .03) + .0016), (0, low(foot + .03) + .0018), (-.001, low(foot + .03) - .004)], 'im_steel')
+        T.box((a + .062, foot + .030, low(foot + .03) + .0005), (.040, .009, .002), 'im_dark')
+        # rail over the heater on flat steel arms screwed to the wall
+        r = h['rail']
+        u0, u1 = r['z']
+        zr = -r['x']
+        T.tube(dense([(u0, r['y'], zr), (u1, r['y'], zr)], .25), .0135, 'im_chrome', 12)
+        py = r['y'] - .055                                        # middle of the plates on the wall
+        way = Vector((0, r['y'] - .004, zr)) - Vector((0, py + .022, -XW + .006))
+        for c, w in [(u0 + .024, .046)] + [(m + k * .019, .034) for m in r['brackets'] for k in (-1, 1)]:
+            T.box((c, py, -XW + .002), (w, .050, .004), 'im_steel', .0015)
+            T.box((c, py + .022 + way.y / 2, -XW + .006 + way.z / 2), (w, .005, way.length), 'im_steel', .0015, rot=Matrix.Rotation(-math.atan2(way.y, way.z), 3, 'X'))
+            T.screws([(c + (0 if w > .04 else 0), py + k * .015) for k in (-1, 1)], -XW + .0045, .004)
         q = -6.5 + W['fromDoor']
         self.quad(side_frame(1), q - .041, q + .041, *W['y'], -XW + .0012, 'wheelchair')
         self.quad(side_frame(1), q - .034, q + .034, *W['pramY'], -XW + .0012, 'pram')
-        # locker with the escape ladder, standing across the wall
+        # locker with the escape ladder, standing across the car on short feet in front of the heater
         l = L['ladder']
-        z0, z1 = l['z']
-        S.at(Matrix.Identity(4)).box(((l['x'][0] + l['x'][1]) / 2, (FLOOR + .02 + l['yTop']) / 2, (z0 + z1) / 2), (l['x'][1] - l['x'][0], l['yTop'] - FLOOR - .02, z1 - z0), 'im_board', .006)
-        F = end_frame(z0, -1)                                    # lid towards the wheelchair space
+        (z0, z1), (x0, x1), top, foot = l['z'], l['x'], l['yTop'], FLOOR + .018
+        S.at(Matrix.Identity(4)).box(((x0 + x1) / 2, (foot + top) / 2, (z0 + z1) / 2), (x1 - x0, top - foot, z1 - z0), 'im_lid', .005)
+        F = end_frame(z0, -1)                                    # lid towards the wheelchair space: knob at the wall, hinges at the aisle
+        X0, X1 = -x1, -x0
         T.at(F)
-        X0, X1 = -l['x'][1], -l['x'][0]
-        S.at(F).rect_line(X0 + .012, FLOOR + .04, X1 - .012, l['yTop'] - .012, .0006, .003)
-        T.cyl((X1 - .05, FLOOR + .42, .004), .013, .008, 'z', 'im_chrome', 14, bevel=.002)
-        for y in (FLOOR + .12, l['yTop'] - .12):
-            T.box((X0 + .012, y, .004), (.012, .055, .010), 'im_steel', .002)
-        T.at(Matrix.Identity(4)).box(((l['x'][0] + l['x'][1]) / 2, FLOOR + .010, (z0 + z1) / 2), (l['x'][1] - l['x'][0] - .02, .02, z1 - z0 - .02), 'im_dark')
-        self.quad(F, X0 + .19, X0 + .40, l['yTop'] - .295, l['yTop'] - .155, .0012, 'ladder')
+        for q in ((X0 + .012, foot + .014, X0 + .012, top - .018), (X1 - .010, foot + .014, X1 - .010, top - .018), (X0 + .012, foot + .014, X1 - .010, foot + .014), (X0 + .012, top - .018, X1 - .010, top - .018)):
+            T.line(*q, .0008, .003)
+        T.cyl((X0 + .040, 1.626, .003), .012, .008, 'z', 'im_chrome', 14, bevel=.002); T.box((X0 + .040, 1.626, .0074), (.0025, .011, .001), 'im_dark')
+        for y in (foot + .12, top - .115):
+            T.box((X1 - .010, y, .0022), (.007, .064, .005), 'im_steel', .001)
+        for x in (x0 + .05, x1 - .05):
+            for z in (z0 + .035, z1 - .035):
+                T.at(Matrix.Identity(4)).cyl((x, FLOOR + .009, z), .014, .018, 'y', 'im_dark', 10)
+        c = (X0 + X1) / 2 + .003
+        self.quad(F, c - .071, c + .071, 1.752, 1.882, .0012, 'ladder')
 
     def section(self):
         """Outline of the saloon seen facing an end wall, from the frieze joint upwards."""
@@ -840,7 +868,7 @@ class Saloon:
                 for i in range(nx):
                     q = (g[j][i], g[j][i + 1], g[j + 1][i + 1], g[j + 1][i])
                     bm.faces.new(q if k == z else q[::-1])
-            cloth.at(M).add(bm, 'im_blind')
+            cloth.at(M).add(bm, 'im_blind' if k == z else 'im_cab_blind')      # each side is lit by its own room
         rail.at(Matrix.Translation((0, -y0, 0)) @ F).box(((x0 + x1) / 2, y0, z), (x1 - x0, .016, .009), 'im_steel_dark', .003)
         if on is None:
             self.T.at(F).cyl(((x0 + x1) / 2, y1 + .012, z - .006), .017, x1 - x0 + .02, 'x', 'im_grey', 16)
@@ -882,8 +910,7 @@ class Saloon:
         edge = [(d0, FLOOR + .015), (d1 - .004, FLOOR + .015), (d1 - .004, dy), (d0, dy)]
         leaf.at(D).sheet(edge, -.012, 'im_wall', [door_window(k0, ay0, ay1)], .024)
         leaf.at(D @ Matrix.Rotation(math.pi, 4, 'Y')).sheet(flip(edge), .036, 'im_cab_wall', [flip(door_window(k0, ay0, ay1))])
-        small = self.cabin.attach('partition_door')             # its fittings, lit per vertex
-        small.at(D)
+        small, behind = self.cabin.attach('partition_door', '_front').at(D), self.cabin.attach('partition_door').at(D)     # its fittings, lit per vertex: on the side of the saloon, and in the cab
         T.box(((d0 + d1) / 2, FLOOR + .008, 0), (d1 - d0, .014, .05), 'im_steel', .003)
         # stainless post beside the door and the frames of door and wall
         T.box(((p0 + p1) / 2, (FLOOR + 3.41) / 2, .010), (p1 - p0 - .012, 3.41 - FLOOR, .022), 'im_steel', .004)
@@ -913,8 +940,8 @@ class Saloon:
         for x in (-.182, .408):
             small.box((x, ry, .012), (.022, .026, .044), 'im_chrome', .004)
         hx, hy = V(CW['handle'])
-        small.box((-.207, hy + .010, -.006), (.036, .105, .014), 'im_steel', .003); small.box((-.207, hy + .010, -.040), (.036, .105, .010), 'im_steel', .003)
-        small.tube(bent([(-.205, hy, -.042), (-.205, hy, -.085), (-.112, hy - .004, -.085)], .012), .0085, 'im_chrome', 10)
+        small.box((-.207, hy + .010, -.006), (.036, .105, .014), 'im_steel', .003); behind.box((-.207, hy + .010, -.040), (.036, .105, .010), 'im_steel', .003)
+        behind.tube(bent([(-.205, hy, -.042), (-.205, hy, -.085), (-.112, hy - .004, -.085)], .012), .0085, 'im_chrome', 10)
         small.tube(bent([(-.205, hy, -.002), (-.205, hy, .040), (-.112, hy - .004, .040)], .012), .0085, 'im_chrome', 10)
         x, y = V(CW['keyhole'])
         small.cyl((x, y, -.008), .013, .008, 'z', 'im_steel', 14, bevel=.002)
@@ -983,13 +1010,18 @@ class Saloon:
         S, T = self.S.at(F), self.T.at(F)
         x0, x1, y0, y1 = at['sosBox']
         self.small_lid(F, x0 + .006, x1 - .002, y0, y1, x0 + .006)
-        for i in range(6):
-            S.box((x0 + .046 + .0132 * i, 3.330, .0065), (.0062, .062, .002), 'im_dark')
-        self.quad(F, x0 + .034, x0 + .118, 3.196, 3.290, .0075, 'sos_label')
-        T.cyl((x0 + .082, 3.166, .010), .021, .012, 'z', 'im_dark', 20, bevel=.003); T.cyl((x0 + .082, 3.166, .017), .0115, .006, 'z', 'im_red', 16, bevel=.002)
-        x0, x1, y0, y1 = at['displayBox']
-        S.box(((x0 + x1) / 2, (y0 + y1) / 2, .004), (x1 - x0, y1 - y0, .010), 'im_grey', .002)
-        T.box(((x0 + x1) / 2, (y0 + y1) / 2, .0095), (x1 - x0 - .024, y1 - y0 - .03, .002), 'im_blackglass')
+        for i in range(5):                                      # slots, label, push button with its key hole, catch of the lid (N5-11)
+            S.box((x0 + .069 + .0172 * i, 3.340, .0065), (.0062, .058, .002), 'im_dark')
+        self.quad(F, x0 + .054, x0 + .146, 3.206, 3.306, .0075, 'sos_label')
+        T.cyl((x0 + .092, 3.176, .010), .022, .010, 'z', 'im_dark', 22, bevel=.003); T.cyl((x0 + .092, 3.176, .0155), .0105, .003, 'z', 'im_amber', 16, bevel=.001)
+        T.cyl((x0 + .126, 3.178, .0065), .0036, .001, 'z', 'im_dark', 10); T.box((x0 + .126, 3.173, .0065), (.003, .009, .001), 'im_dark')
+        T.cyl((x1 - .018, 3.262, .0068), .006, .0016, 'z', 'im_steel_dark', 12)
+        x0, x1, y0, y1 = at['displayBox']                       # framed window of smoked glass with a sign behind it
+        for q in ((x0, y0, x1, y0), (x0, y1, x1, y1), (x0, y0, x0, y1), (x1, y0, x1, y1)):
+            T.box(((q[0] + q[2]) / 2, (q[1] + q[3]) / 2, .004), (abs(q[2] - q[0]) + .010, abs(q[3] - q[1]) + .010, .008), 'im_lid', .0015)
+        S.sheet([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], .0014, 'im_smoked')
+        c = x0 + .075
+        self.quad(F, c - .039, c + .039, y0 + .042, y0 + .119, .0022, 'sos_inner')
         x0, x1, y0, y1 = at['upperRight']
         self.small_lid(F, x0, x1, y0, y1, x1)
         x, y = at['speaker']                                    # perforated loudspeaker field
@@ -1372,9 +1404,10 @@ def strap(belt, ring):
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     b.add(bm, belt)
     for s in (1, -1):                                           # riveted plate
-        b.box((0, -.069, s * .0052), (.012, .030, .0014), 'im_alu', .0004)
-        for y in (-.060, -.078):
+        b.box((0, -.069, s * .0050), (.0125, .031, .0016), belt + '_plate', .0006)
+        for y in (-.059, -.079):
             b.cyl((0, y, s * .0062), .0030, .002, 'z', 'im_chrome', 8)
+    b.box((0, R + .0030, 0), (.050, .0030, .017), 'im_grey', .001)       # saddle that holds the belt in its place on the bar (N9, N4-12)
     bm = bmesh.new()
     P = [[bm.verts.new(((out - tube + tube * math.cos(v)) * math.sin(u), cy + (out - tube + tube * math.cos(v)) * math.cos(u), tube * math.sin(v)))
           for v in (2 * math.pi * j / 9 for j in range(9))] for u in (2 * math.pi * i / 32 for i in range(32))]

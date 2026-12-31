@@ -142,6 +142,10 @@ vec3 lampL = vec3(vLightUv.x), dayL = vec3(vLightUv.y);
 #endif
 vec3 baked = lampL * lampL * lightScale.x * lampLevel + dayL * dayL * lightScale.y * dayLevel;
 baked *= clamp(1.0 + relief, 0.3, 1.3);
+#ifdef ROUND
+// one value for the whole part: more light comes from the lamps and the ceiling than from the floor
+baked *= 0.80 + 0.40 * normalize(mat3(carInverse) * transformDirectionByInverseViewMatrix(normal, viewMatrix)).y;
+#endif
 irradiance += PI * baked;
 #ifdef ENVMAP_TYPE_PMREM
 {
@@ -171,6 +175,8 @@ const DARK_END = /* glsl */ `#if defined( CAB_DARK ) && defined( TONE_MAPPING )
 
 const PRINTED = /^im_(print|decal|map|cab_print|cab_lit|cab_dial)$/;   // the first texture coordinates are those of a picture
 const PICTURED = /^(saloon_lit|saloon_seat|cab_lit|partition_door|driver_door|((gangway_|front_gangway_|crew_)?door_.*|front_gangway_door)_in)$/;   // surfaces whose light is a picture
+/** Parts of the door between saloon and cab that face the saloon, although they turn with the door. */
+const SALOON_SIDE = (mesh) => mesh.material.name === 'im_blind' || [mesh, mesh.parent].some((o) => /^partition_door_(front_fine|print)$/.test(o.name) || (o.name === 'partition_door' && mesh.material.name === 'im_wall'));
 const SHADE = new Matrix4();
 const SIZE = new Vector3();
 const load = (url, options = {}) => new TextureLoader().loadAsync(url).then((t) => Object.assign(t, options));
@@ -275,16 +281,17 @@ export class Saloon {
       if (g.attributes.uv1) g.deleteAttribute('uv1');
       let picture = false;
       let own = false;                   // light of its own, corner by corner
-      let inCab = false;
+      let room = 'saloon';               // whose lamps light it
       for (let p = mesh; p && p !== this.root; p = p.parent) {
-        if (p.name === 'cab') inCab = true;
+        if (p.name === 'cab' && !SALOON_SIDE(mesh)) room = 'cab';
         if (picture || own) continue;
         if (PICTURED.test(p.name)) picture = true;
         if (/_(fine|print|glass)$|^cab_blind_/.test(p.name)) own = true;
       }
       const lampNode = /^cutout_lamp_([LR])_(\d)/.exec(mesh.name);
+      if (mesh.material.name === 'im_cab_blind') room = 'cab';
       const pilot = [mesh.name, mesh.parent.name].includes('lamp_doors_closed') ? 'pilot' : undefined;
-      mesh.material = this.#material(mesh.material, picture, lampNode?.[0] ?? pilot, inCab && this.cabRoom ? 'cab' : 'saloon');
+      mesh.material = this.#material(mesh.material, picture, lampNode?.[0] ?? pilot, this.cabRoom ? room : 'saloon');
       if (lampNode) this.cutoutLamps.push({ side: lampNode[1], door: Number(lampNode[2]), material: mesh.material });
       mesh.castShadow = !mesh.material.transparent && mesh.material.name !== 'im_tube';
       mesh.receiveShadow = true;
@@ -345,6 +352,7 @@ export class Saloon {
     const uniforms = { ...this.uniforms, ...this.zones[zoneName] };
     m.defines = { ...m.defines };
     if (picture) m.defines.LIGHT_PICTURE = 1;
+    if (/^im_(ring|belt)/.test(m.name)) m.defines.ROUND = 1;
     m.defines.PALE = zoneName === 'cab' ? '0.85' : '0.0';       // the dark desk must not take on the blue of the sky
     if (zoneName === 'cab') m.defines.CAB_DARK = '0.85';
     if (tile) {

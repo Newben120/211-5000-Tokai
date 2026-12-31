@@ -12,6 +12,7 @@
   "seat": {
    "baseFootHalf": {"value": 0.975, "confidence": "measured", "ref": "N1, N2", "note": "蹴込板の下端"},
    "frontHalf": {"value": 0.83, "confidence": "measured", "ref": "N1, N4-05", "note": "座面の先端"},
+   "kickPlate": {"value": {"upper": 0.142, "band": 0.038, "lower": 0.067, "slot": [0.024, 0.008]}, "confidence": "measured", "ref": "N2, N4-02, N4-03", "note": "蹴込板の穴あきの面は上下2段。上から、穴の面、平らな帯、穴の面、平らな裾。slot は穴の間隔 (横、縦)"},
    "cushionY": {"value": 1.58, "confidence": "measured", "ref": "N4-05, N4-07"},
    "backTopY": {"value": 1.96, "confidence": "measured", "ref": "N1, N4-05"},
    "pitchBetweenDoors": {"value": 0.442, "confidence": "measured", "ref": "座席区間 4.86 m ÷ 11"}
@@ -79,7 +80,7 @@
  },
  "doorway": {
   "ref": "N1, N2, N4-09, N4-10",
-  "leafWindow": {"value": {"width": 0.467, "yBottom": 2.03, "yTop": 2.88, "frame": 0.035}, "confidence": "measured", "ref": "N9"},
+  "leafWindow": {"value": {"width": 0.467, "yBottom": 2.03, "yTop": 2.88, "frame": 0.021}, "confidence": "measured", "ref": "N9, N4-09"},
   "matHalfLength": {"value": 0.63, "confidence": "measured", "ref": "N1", "note": "黄色い滑り止め"},
   "matInnerHalf": {"value": 0.98, "confidence": "measured", "ref": "N1"},
   "pillarRailY": {"value": [1.71, 2.645], "confidence": "measured", "ref": "N1", "note": "戸袋柱の縦手すり"},
@@ -145,7 +146,7 @@
   "sensor": {"value": [-0.734, 3.305, 0.034], "confidence": "measured", "ref": "N4-05, N4-07", "note": "丸い部品 [x, y, 半径]。用途は未確認"},
   "makerPlate": {"value": [-1.33, -1.195, 3.287, 3.326], "confidence": "measured", "ref": "N4-05, N4-07", "note": "銘板。文字は読めないため、模型では刻んだ線だけにする"},
   "toiletSign": {"value": [-0.65, -0.57, 3.265, 3.35], "confidence": "measured", "ref": "N4-07"},
-  "callUnit": {"value": {"sosBox": [0.489, 0.678, 3.115, 3.394], "displayBox": [0.724, 0.872, 3.115, 3.394], "upperRight": [0.885, 1.346, 3.115, 3.394], "speaker": [1.01, 3.181], "numberPlate": [0.7, 1.02, 3.41, 3.45], "sosSign": [0.68, 0.8, 2.95, 3.07]}, "confidence": "measured", "ref": "N10 (モハ210-5049), N4-01", "note": "中間車の中津川方の妻面。非常通報の箱と点検ぶた"},
+  "callUnit": {"value": {"sosBox": [0.489, 0.678, 3.115, 3.394], "displayBox": [0.724, 0.872, 3.115, 3.394], "upperRight": [0.885, 1.346, 3.115, 3.394], "speaker": [1.01, 3.181], "numberPlate": [0.7, 1.02, 3.41, 3.45], "sosSign": [0.69, 0.784, 2.945, 3.097]}, "confidence": "measured", "ref": "N10 (モハ210-5049), N4-01", "note": "中間車の中津川方の妻面。非常通報の箱と点検ぶた"},
   "signCover": {"value": {"half": 0.44, "off": 0.055}, "confidence": "measured", "ref": "N10, N4-05", "note": "側面表示器の内側の点検ぶた。妻面の隣 (向かって右) だけ。off = 内張りの面からの出"}
  },
  "cabWall": {
@@ -168,12 +169,12 @@
   "lowerPanel": {"value": [-1.177, -0.472, 1.564, 2.312], "confidence": "measured", "ref": "N4-08"},
   "handle": {"value": [-0.18, 1.903], "confidence": "measured", "ref": "N4-08"},
   "keyhole": {"value": [-0.215, 1.797], "confidence": "measured", "ref": "N4-08"},
-  "sosBox": {"value": [0.489, 0.678, 3.115, 3.394], "confidence": "measured", "ref": "N4-08, N5-11", "note": "非常通報の箱"},
-  "displayBox": {"value": [0.68, 0.82, 3.132, 3.393], "confidence": "measured", "ref": "N4-08, N5-11", "note": "黒い窓。用途は未確認"},
-  "upperRight": {"value": [0.835, 1.319, 3.113, 3.394], "confidence": "measured", "ref": "N4-08"},
-  "speaker": {"value": [0.959, 3.181], "confidence": "measured", "ref": "N4-08"},
+  "sosBox": {"value": [0.48, 0.662, 3.115, 3.394], "confidence": "measured", "ref": "N4-08, N5-11", "note": "非常通報の箱"},
+  "displayBox": {"value": [0.702, 0.856, 3.127, 3.394], "confidence": "measured", "ref": "N4-08, N5-11, N14-07", "note": "暗い窓。奥に SOS の札が見える。中の機器は未確認"},
+  "upperRight": {"value": [0.868, 1.325, 3.113, 3.394], "confidence": "measured", "ref": "N4-08"},
+  "speaker": {"value": [0.968, 3.181], "confidence": "measured", "ref": "N4-08"},
   "numberPlate": {"value": [0.644, 0.97, 3.41, 3.45], "confidence": "measured", "ref": "N4-08", "note": "文字の範囲。札の形 (両端をねじ止めした細い板) は モハ210-5049 の写真 (N10) から"},
-  "sosSign": {"value": [0.55, 0.66, 2.96, 3.09], "confidence": "measured", "ref": "N5-11"}
+  "sosSign": {"value": [0.668, 0.762, 2.947, 3.099], "confidence": "measured", "ref": "N5-11, N14-07"}
  },
  "cabRoom": {
   "note": "先頭車の乗務員室。運転台が +z を向く向きで書く (x = + が運転士の左)。運転台は N6-20 の画素から、写真の縮尺は仕切り窓越しの写真 (N4-08、N5-11、N14-07) と車外からの写真 (M3 ほか) から求めた (±0.03 m 程度)",
@@ -430,20 +431,25 @@
    ],
    "seatTotal": 52,
    "items": [
-    {"id": "wheelchair", "label": "車椅子スペース", "side": "mountain", "z": [-5.68, -4.63], "confidence": "measured", "ref": "W1, N9, N4-06, N5-03"},
+    {"id": "wheelchair", "label": "車椅子スペース", "side": "mountain", "z": [-5.68, -4.62], "confidence": "measured", "ref": "W1, N9, N4-06, N5-03"},
     {
      "id": "heater",
      "label": "暖房器 (上に手すり)",
      "side": "mountain",
-     "z": [-5.7, -4.63],
-     "x": [1.26, 1.4],
-     "yTop": 1.845,
+     "z": [-5.68, -4.47],
+     "x": [1.26, 1.42],
+     "yTop": 1.853,
      "confidence": "measured",
-     "ref": "N9, N4-06, N5-03",
-     "frontTopY": 1.77,
-     "rail": {"y": 1.96, "x": 1.3}
+     "ref": "N9, N4-06, N5-03, N5-05",
+     "note": "上面は壁まで斜めに上がる。前面の下部は内側へ折れる。右端は、はしご箱の後ろに隠れるので、左右対称として決めた",
+     "frontTopY": 1.776,
+     "panelTopY": 1.748,
+     "kinkY": 1.335,
+     "bottomY": 1.225,
+     "louvre": {"fields": [-5.625, -5.025], "width": 0.515, "columns": 4, "gap": 0.012, "y": [1.41, 1.692], "rows": 29, "topX": [1.305, 1.39], "topRows": 7},
+     "rail": {"y": 1.945, "x": 1.3, "z": [-5.69, -4.45], "brackets": [-5.054, -4.51]}
     },
-    {"id": "ladder", "label": "避難用はしご箱", "side": "mountain", "z": [-4.63, -4.44], "x": [0.68, 1.36], "yTop": 1.96, "confidence": "measured", "ref": "N4-06, N5-03"},
+    {"id": "ladder", "label": "避難用はしご箱", "side": "mountain", "z": [-4.62, -4.46], "x": [0.72, 1.185], "yTop": 2.02, "confidence": "measured", "ref": "N4-06, N9, N5-03, N5-05", "note": "壁には付かず、暖房器の手前に立つ。扉のつまみは壁側、蝶番は通路側"},
     {"id": "cabinet_wall", "label": "機器箱の壁 (広告枠、点検ぶた、消火器の空き枠)", "side": "mountain", "z": [8.245, 8.3], "x": [0.5, 1.42], "confidence": "measured", "ref": "N4-07"},
     {
      "id": "toilet",

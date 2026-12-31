@@ -82,9 +82,9 @@ class Cab:
         self.moving.append((name, M, turn, steps, b, g, q, extra))
         return b, g, q
 
-    def attach(self, name):
-        """Builder for small parts on one of the moving parts that has a light map."""
-        return self.fittings.setdefault(name, FB())
+    def attach(self, name, side=''):
+        """Builder for small parts on one of the moving parts that has a light map. '_front' = on the side of the saloon, lit by its lamps."""
+        return self.fittings.setdefault((name, side), FB())
 
     def label(self, M, x, y, w, name, z=.0016, ratio=None):
         """Name plate, w wide, a millimetre thick."""
@@ -868,9 +868,10 @@ class Cab:
                 o['steps'] = steps
             for a, v in extra.items():
                 o[a] = v
-            if name in self.fittings:
-                f = self.fittings[name].obj(name + '_fine', o, smooth=40)
-                f['bake'] = 'small'
+            for (part, side), b in self.fittings.items():
+                if part == name:
+                    f = b.obj(name + side + '_fine', o, smooth=40)
+                    f['bake'] = 'small'
             if g.bm.faces:
                 g.obj(name + '_glass', o)
             if q:
