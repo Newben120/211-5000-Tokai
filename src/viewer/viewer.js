@@ -234,6 +234,14 @@ export class Viewer {
     this.sound.play(id, order, () => ({ position: place, clear: this.#hears(car, order.side) }));
   }
 
+  /** The long lens of the views from outside brings the train nearer than the camera stands; the ears go along. */
+  #ears() {
+    const p = this.camera.position.clone();
+    if (this.mode !== 'orbit') return p;
+    const lens = Math.tan(MathUtils.degToRad(FOV / 2)) / Math.tan(MathUtils.degToRad(FOV_INSIDE.wide / 2));
+    return p.sub(this.orbit.target).multiplyScalar(lens).add(this.orbit.target);
+  }
+
   /** How freely a door is heard: 1 in the same room or on its side of the train, 0 through a wall. */
   #hears(car, side) {
     const { walk, inside } = this;
@@ -689,7 +697,7 @@ export class Viewer {
     }
     this.#adapt(dt, active || this.dirty);
     if (this.dirty || active) this.#render();
-    this.sound.follow(this.camera);
+    this.sound.follow(this.camera, this.#ears());
     this.resting = !active;
     if (active && !this.frame) this.frame = requestAnimationFrame((t) => this.#tick(t));
     else if (!this.frame && nextIn < Infinity) this.timer = setTimeout(() => { this.frame ||= requestAnimationFrame((t) => this.#tick(t)); }, nextIn * 1000 + 20);

@@ -711,7 +711,7 @@ class Saloon:
                     # emergency door cock behind a hinged lid with a red frame, beside both end doors of the 山側 (N1, N3, N9)
                     L = V(Q['cockLid'])
                     cx, cy, w, h, b = X(L['x']), L['y'], L['width'], L['height'], L['frame']
-                    T.box((cx, cy, .009), (w - .004, h - .004, .003), 'im_steel', .001)
+                    T.box((cx, cy, .009), (w - 2 * b - .002, h - 2 * b - .002, .003), 'im_steel', .0005)     # clear of the frame, whose shade would darken the corners
                     T.loft((cx, cy, w, h, .008), [(0, .008), (0, .0118), (-.001, .0124), (-b, .0124), (-b, .0100)], 'im_red')
                     T.cyl((cx, cy - h / 2 + .031, .017), .0125, .015, 'z', 'im_chrome', 18, bevel=.003)
                     for q in (-1, 1):

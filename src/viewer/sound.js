@@ -148,9 +148,9 @@ export class DoorSound {
     for (const s of voice.sources) s.stop(t + FADE * 2);
   }
 
-  /** Follow the camera while something sounds. @param {import('three').Camera} camera */
-  follow(camera) {
-    this.ears = (this.ears ?? new Vector3()).setFromMatrixPosition(camera.matrixWorld);
+  /** Follow the visitor while something sounds. @param {import('three').Camera} camera which way he looks @param {Vector3} ears */
+  follow(camera, ears) {
+    this.ears = ears;
     if (!this.voices.size || !this.context) return;
     const { listener, currentTime: t } = this.context;
     const { x, y, z } = this.ears;
