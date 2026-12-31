@@ -67,6 +67,7 @@ export function createUi({ viewer, formation, stage, placeholder }) {
   };
 
   const has = formation.capabilities;
+  const soundBoxes = [];
   const watchers = [];                   // to be told when the visitor is in another car or has moved something
   viewer.onCarChange = viewer.onReach = () => watchers.forEach((w) => w());
   const failed = (error) => {
@@ -283,6 +284,21 @@ export function createUi({ viewer, formation, stage, placeholder }) {
     })));
   }
 
+  /** The same switch stands on two tabs. */
+  function soundSwitch() {
+    if (!viewer.sound.available) return null;
+    const box = h('input', {
+      type: 'checkbox',
+      onchange: () => {
+        viewer.setSound(box.checked);
+        for (const b of soundBoxes) b.checked = box.checked;
+      },
+    });
+    box.checked = viewer.sound.on;
+    soundBoxes.push(box);
+    return h('label', { class: 'check' }, box, '扉の音を鳴らす');
+  }
+
   /** Buttons that work the doors like the conductor's switch. */
   function doorGroup() {
     const only = h('input', { type: 'checkbox' });
@@ -296,7 +312,7 @@ export function createUi({ viewer, formation, stage, placeholder }) {
         },
       }),
       h('button', { type: 'button', text: '閉める', 'aria-label': `${s.label}の扉を閉める`, onclick: () => { formation.closeDoors(s.id); viewer.invalidate(); } }))));
-    return rows.length ? group('扉の開閉', rows, h('label', { class: 'check' }, only, '中央の扉だけを開ける (締切)')) : null;
+    return rows.length ? group('扉の開閉', rows, h('label', { class: 'check' }, only, '中央の扉だけを開ける (締切)'), soundSwitch()) : null;
   }
 
   /** The same slider stands on two tabs. */

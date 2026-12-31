@@ -3,7 +3,7 @@ const http = require('http'), fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const ROOT = process.env.DIST || path.join(__dirname, '..', 'dist');
 const SITE = process.env.SITE;
-const TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.glb': 'model/gltf-binary', '.png': 'image/png', '.webp': 'image/webp', '.wasm': 'application/wasm' };
+const TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.glb': 'model/gltf-binary', '.png': 'image/png', '.webp': 'image/webp', '.wasm': 'application/wasm', '.mp3': 'audio/mpeg' };
 
 /** @returns {Promise<{page: import('playwright').Page, log: string[], close: () => Promise<void>}>} log: errors and warnings of the page */
 exports.openSite = async (contextOptions) => {

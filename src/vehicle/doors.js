@@ -27,13 +27,16 @@ function curve(points) {
 /**
  * Moves the doors of a set of cars.
  * Listeners get (type, detail): 'door:start' and 'door:end' with {carId, side, door, action: 'open' | 'close'},
- * 'doors:allClosed' with {side} when the last open door of that side has shut. No sound is played here.
+ * 'doors:allClosed' with {side} when the last open door of that side has shut. No sound is played here; for that there is
+ * 'door:signal' with {..., wait, at} when a door is told to move (it does so after `wait` seconds, from the place `at` seconds
+ * into its movement), and 'door:cancel' when it is held where it is.
  */
 export class DoorDriver {
   constructor(cars, motion = LINE) {
     this.cars = cars;
     this.curves = { open: curve(motion.open), close: curve(motion.close) };
     this.offset = motion.doorOffset?.range ?? LINE.doorOffset.range;
+    this.lead = { open: motion.sound?.open.lead ?? 0, close: motion.sound?.close.lead ?? 0 };     // the chime comes first
     this.moves = new Map();              // 'carId/L1' -> movement
     this.cutout = { L: false, R: false };
     this.listeners = new Set();
@@ -56,13 +59,24 @@ export class DoorDriver {
 
   close(side) {
     this.#start(side, 'close', () => true);
+    if (this.closed(side) && !this.#moving(side)) this.#cutout(side, false);
   }
 
   /** Position without movement, for looking at a door half way. */
   set(side, open) {
-    for (const key of [...this.moves.keys()]) if (key.split('/')[1][0] === side) this.moves.delete(key);
+    for (const [id, m] of [...this.moves]) if (m.side === side) this.#cancel(id);
     for (const car of this.cars) car.setDoors(side, open);
     this.#cutout(side, false);
+  }
+
+  #moving(side) {
+    return [...this.moves.values()].some((m) => m.side === side);
+  }
+
+  #cancel(id) {
+    const { car, side, door, action } = this.moves.get(id);
+    this.moves.delete(id);
+    this.#tell('door:cancel', { carId: car.id, side, door, action });
   }
 
   #cutout(side, on) {
@@ -81,11 +95,18 @@ export class DoorDriver {
       const door = Number(key[1]);
       const id = `${car.id}/${key}`;
       if (key[0] !== side || !takesPart(door)) continue;
-      if (this.moves.get(id)?.action === action || (!this.moves.has(id) && now === goal)) continue;
+      const under = this.moves.get(id);
+      if (under?.action === action) continue;
+      if (now === goal) {                // there already, or called back before it moved
+        if (under) this.#cancel(id);
+        continue;
+      }
       // Each door answers a moment later than another, differently every time and mostly by very little.
       const [a, b] = this.offset;
-      const wait = a + (b - a) * Math.random() ** 2;
-      this.moves.set(id, { car, side, door, action, wait, t: this.#timeAt(action, now) });
+      const wait = a + (b - a) * Math.random() ** 2 + (under ? 0 : this.lead[action]);
+      const at = this.#timeAt(action, now);
+      this.moves.set(id, { car, side, door, action, wait, t: at });
+      this.#tell('door:signal', { carId: car.id, side, door, action, wait, at });
     }
   }
 

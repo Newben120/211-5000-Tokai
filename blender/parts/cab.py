@@ -45,6 +45,11 @@ def spin(axis, deg):
     return Matrix.Rotation(math.radians(deg), 4, axis)
 
 
+def round_knob(r, h, n=14):
+    """Outline of a ball (or a flattened one) for lathe(): radius r, half height h."""
+    return [(r * math.sin(math.pi * i / n) if 0 < i < n else 0, -h * math.cos(math.pi * i / n)) for i in range(n + 1)]
+
+
 class Cab:
     def __init__(self, sal):
         self.sal, self.car = sal, sal.car
@@ -377,7 +382,7 @@ class Cab:
         b, _, _ = self.move('reverser', M @ Matrix.Translation((-.010, 0, -.020)), (1, 0, 0, 32, -32), 2, start=.5)
         b.box((0, 0, .032), (.024, .034, .024), 'im_steel', .005)
         b.rod((0, 0, .036), (-.004, .004, .084), .0052, 'im_chrome', 14)
-        b.lathe([(0, -.0215), (.010, -.020), (.0180, -.011), (.0212, 0), (.0180, .011), (.010, .019), (0, .0212)], (-.005, .005, .098), 'z', 'im_knob', 26)
+        b.lathe(round_knob(.0212, .0213), (-.005, .005, .098), 'z', 'im_knob', 36)
 
         # master controller: one steel cover that follows the round edge of the desk, a bright drum in its slot (N6-20)
         x, _ = on_desk(757, 1100)
@@ -424,7 +429,7 @@ class Cab:
         b, _, _ = self.move('master_controller', self.base @ Matrix.Translation((x, c[1], c[0])), (1, 0, 0, 0, -75), 5)
         b.tube(bent([(0, r - .002, -.004), (-.002, r + .030, -.006), (-.006, r + .074, .012)], .03), .0090, 'im_chrome', 16)
         b.cyl((-.006, r + .068, .010), .0105, .008, Vector((-.004, .05, .02)), 'im_chrome', 18)
-        b.lathe([(0, -.017), (.012, -.0165), (.0225, -.008), (.0255, .001), (.022, .010), (.012, .0155), (0, .0165)], (-.0075, r + .086, .017), 'y', 'im_knob', 30)
+        b.lathe(round_knob(.0255, .0168), (-.0075, r + .086, .017), 'y', 'im_knob', 40)
 
         # brake valve
         x, z = on_desk(1775, 1050)

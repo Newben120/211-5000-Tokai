@@ -6,7 +6,7 @@ import { loadCarModel, VehicleLoadError } from './glb.js';
 
 /** Control state handed to `update`. Only `speed` and `motion` are used here; other modules such as sound may read the rest. */
 /** @typedef {{lateral?: number, longitudinal?: number, vertical?: number}} Motion acceleration of the cars in m/s² (+x, +z, +y) */
-/** @typedef {{speed?: number, motion?: Motion, notch?: number, brake?: number, mainCircuit?: unknown}} DriveState */
+/** @typedef {{speed?: number, step?: number, motion?: Motion, notch?: number, brake?: number, mainCircuit?: unknown}} DriveState */
 
 const ends = (state) => (typeof state === 'object' && state !== null ? state : { front: state, rear: state });
 
@@ -132,7 +132,7 @@ export class Formation {
     const speed = state.speed ?? 0;
     if (speed !== 0) for (const car of this.cars) car.roll(speed * dt);
     const d = this.displays.update(dt);
-    const step = Math.min(dt, 0.1);                         // time without frames does not count for what moves
+    const step = state.step ?? Math.min(dt, 0.1);           // time without frames does not count for what moves
     const doors = this.doors.update(step);
     if (doors) this.showDoorState();
     let sway = false;

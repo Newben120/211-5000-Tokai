@@ -12,6 +12,7 @@ import { Ride } from './ride.js';
 import { Shading } from './shading.js';
 import { Track } from './track.js';
 import { Reach } from './reach.js';
+import { DoorSound } from './sound.js';
 import { resolveView } from './views.js';
 import { WalkControls } from './walk.js';
 
@@ -62,6 +63,7 @@ export class Viewer {
     this.inside = new Inside({ renderer: this.renderer, scene: this.scene, base: models, interior, side });
     this.blindPace = interior.blind.dropSpeed;
     this.ride = new Ride();
+    this.sound = new DoorSound(interior.doorway?.motion?.sound);
     this.reach = new Reach(this.camera, canvas, this.inside);
     this.moves = new Map();              // what the visitor has set in motion by hand, see #move
     this.walk.isOpen = (end) => {
@@ -155,6 +157,8 @@ export class Viewer {
     for (const car of formation.cars) for (const m of car.materials) this.shading.applyToVehicle(m);
     formation.setEmission(LIGHTING[this.lightingId].emission);
     this.halos.setFormation(formation);
+    formation.doors.listen((type, order) => this.#sound(type, order));
+    if (this.sound.on) this.sound.load().catch((error) => console.warn(error));
     this.setVisibleCar(null);
   }
 
@@ -212,6 +216,31 @@ export class Viewer {
     const { car } = this.inside;
     if (car.saloon) this.walk.comeIn();
     else this.applyView('oblique', car);
+  }
+
+  // ---- Sound of the doors ----
+
+  setSound(on) {
+    this.sound.setOn(on);
+  }
+
+  #sound(type, order) {
+    const id = `${order.carId}/${order.side}${order.door}`;
+    if (type === 'door:cancel') this.sound.stop(id);
+    if (type !== 'door:signal') return;
+    const car = this.formation.car(order.carId);
+    if (!car.root.visible) return;
+    const place = car.doorway(order.side, order.door);
+    this.sound.play(id, order, () => ({ position: place, clear: this.#hears(car, order.side) }));
+  }
+
+  /** How freely a door is heard: 1 in the same room or on its side of the train, 0 through a wall. */
+  #hears(car, side) {
+    const { walk, inside } = this;
+    if (this.mode !== 'walk' || walk.out) return MathUtils.smoothstep(this.camera.position.x * (side === 'L' ? 1 : -1), -1.5, 1.5);
+    if (car === inside.car) return walk.inCab && !this.cabDoorOpen(car, 'partition_door') ? 0.2 : 1;
+    const end = ['front', 'rear'].find((e) => inside.neighbour(inside.car, e) === car);
+    return end && !walk.inCab && this.gangwayDoorOpen(inside.car, end) ? 0.5 : 0;
   }
 
   // ---- Saloon ----
@@ -622,7 +651,7 @@ export class Viewer {
     clearTimeout(this.timer);
     const dt = this.last ? Math.max((now - this.last) / 1000, 0) : 0;
     this.last = now;
-    const step = Math.min(dt, 0.1);
+    const step = Math.min(dt, this.resting ? 1 / 60 : 0.1);      // what starts now has not been moving since the last frame
     let active = false;
     if (this.flight) {
       this.#stepFlight(step);
@@ -641,7 +670,7 @@ export class Viewer {
       if (this.mode !== 'walk') this.ride.jump(this.speed);
       const { speed } = this.ride;
       const motion = this.swayOn ? this.motion ?? this.ride.motion : undefined;
-      const r = this.formation.update(dt, { speed: dt > 0 ? speed * (step / dt) : 0, motion });
+      const r = this.formation.update(dt, { speed: dt > 0 ? speed * (step / dt) : 0, motion, step });
       if (r.doors) this.renderer.shadowMap.needsUpdate = true;
       else if (this.doorsMoved && this.mode === 'walk') {       // the open doorway shows in the reflections
         this.inside.forgetProbes();
@@ -660,6 +689,8 @@ export class Viewer {
     }
     this.#adapt(dt, active || this.dirty);
     if (this.dirty || active) this.#render();
+    this.sound.follow(this.camera);
+    this.resting = !active;
     if (active && !this.frame) this.frame = requestAnimationFrame((t) => this.#tick(t));
     else if (!this.frame && nextIn < Infinity) this.timer = setTimeout(() => { this.frame ||= requestAnimationFrame((t) => this.#tick(t)); }, nextIn * 1000 + 20);
   }

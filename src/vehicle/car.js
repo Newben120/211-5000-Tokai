@@ -149,6 +149,13 @@ export class Car {
     this.#sideLamp(side);
   }
 
+  /** Middle of a doorway in the frame of the scene. @returns {Vector3} */
+  doorway(side, number) {
+    const leaves = this.doors.filter((d) => d.side === side && d.number === number);
+    const z = leaves.reduce((sum, d) => sum + d.closed, 0) / leaves.length;
+    return this.root.localToWorld(new Vector3(side === 'L' ? 1.4 : -1.4, 2.2, z));
+  }
+
   /** The red lamp on the side of the car is lit from the first movement until the last door of that side is shut. */
   #sideLamp(side) {
     const on = [...this.opening].some(([key, v]) => key[0] === side && v > 0);

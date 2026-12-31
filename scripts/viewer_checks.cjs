@@ -242,14 +242,15 @@ exports.inside = async ({ page, click, tab, settle, shot, ok }) => {
     const r = { before: lamps() };
     formation.openDoors('R'); run(0.6); r.half = open(); run(2.2); r.open = open(); r.lit = lamps();
     r.leaf = formation.car('kuha210-5315').saloon.root.getObjectByName('door_R2_a_in')?.position.z;
-    formation.closeDoors('R'); run(2.4); r.closing = lamps(); run(1.2); r.closed = open(); r.out = lamps();
-    formation.openDoors('R', { centreOnly: true }); run(3); r.centre = open(); r.cutout = formation.doors.cutout.R; formation.closeDoors('R'); run(3.4); r.end = open();
+    formation.closeDoors('R'); run(0.8); r.chime = open(); run(2.5); r.closing = lamps(); run(1.2); r.closed = open(); r.out = lamps();
+    formation.openDoors('R', { centreOnly: true }); run(3); r.centre = open(); r.cutout = formation.doors.cutout.R; formation.closeDoors('R'); run(4.3); r.end = open();
     stop();
     r.events = events.filter((q) => q[0] === 'door:start').length; r.all = events.filter((q) => q[0] === 'doors:allClosed').length;
     return r;
   });
   const flat = (l) => l.flat();
   ok('doors open fully', flat(doors.open).every((v) => v === 1), JSON.stringify(doors.open));
+  ok('doors wait for the chime', flat(doors.chime).every((v) => v === 1), JSON.stringify(doors.chime));
   ok('no two doors quite alike', new Set(flat(doors.half)).size > 2 && Math.max(...flat(doors.half)) - Math.min(...flat(doors.half)) < 0.12, JSON.stringify(doors.half));
   ok('side lamps', !doors.before.some(Boolean) && doors.lit.every(Boolean) && doors.closing.every(Boolean) && !doors.out.some(Boolean), `${doors.before} | ${doors.lit} | ${doors.closing} | ${doors.out}`);
   ok('doors shut', flat(doors.closed).every((v) => v === 0) && flat(doors.end).every((v) => v === 0));
@@ -319,7 +320,7 @@ exports.cab = async ({ page, click, tab, slide, settle, shot, ok }) => {
 
   // Pilot lamp and door display.
   const lamps = () => state(page, () => window.k20.formation.cars.filter((c) => c.saloon?.cab).map(({ saloon: { cab } }) => [cab.closedLamp[0].material.emissiveIntensity > 0, cab.monitors.filter((m) => m.node.visible).map((m) => m.car)]).flat());
-  const run = (act) => state(page, (a) => { const { formation } = window.k20; formation[a]('R'); for (let i = 0; i < 240; i++) formation.update(1 / 60, { speed: 0 }); }, act);
+  const run = (act) => state(page, (a) => { const { formation } = window.k20; formation[a]('R'); for (let i = 0; i < 270; i++) formation.update(1 / 60, { speed: 0 }); }, act);
   const shut = await lamps(); await run('openDoors'); const open = await lamps(); await run('closeDoors'); const again = await lamps();
   ok('pilot lamp and door display', shut[0] && !shut[1].length && !open[0] && [1, 2, 3, 4].every((n) => open[1].includes(n)) && again[0], JSON.stringify([shut, open, again]));
 
@@ -420,7 +421,7 @@ exports.platform = async ({ page, option, tab, settle, shot, ok }) => {
   });
   const walk = (yaw, s) => state(page, ([a, t]) => { const w = window.k20.viewer.walk; w.euler.set(0, a, 0); w.setStick(0, -1); for (let i = 0; i < t * 30; i++) w.update(1 / 30); w.setStick(0, 0); w.velocity.set(0, 0, 0); }, [yaw, s]);
   const stand = (x, z) => state(page, ([a, b]) => { const { walk: w } = window.k20.viewer; w.at.x = a; w.at.z = b; w.look(0, 0); }, [x, z]);
-  const doors = (act, o) => state(page, ([a, b]) => { const { formation } = window.k20; formation[a]('R', b); for (let i = 0; i < 260; i++) formation.update(1 / 60, { speed: 0 }); }, [act, o]);
+  const doors = (act, o) => state(page, ([a, b]) => { const { formation } = window.k20; formation[a]('R', b); for (let i = 0; i < 270; i++) formation.update(1 / 60, { speed: 0 }); }, [act, o]);
   const [SEA, MOUNTAIN, FRONT] = [Math.PI / 2, -Math.PI / 2, Math.PI];
   await tab('照明・画質'); await option('照明の種類', '昼間');
   await tab('車内');
@@ -480,6 +481,51 @@ exports.doors = async ({ page, tab, slide, ok }) => {
   ok('slider follows the button', await slider.inputValue() === '100');
   await slide('海側', 0);
   ok('lamps go out with the slider', (await lamps()).every((v) => !v) && await state(page, () => window.k20.formation.doors.closed('R')));
+};
+
+/** Recordings of the doors: which are played, in time with the doors, called back, through a wall, switched off. */
+exports.sound = async ({ page, tab, ok }) => {
+  if (!await state(page, () => window.k20.viewer.sound.available)) return ok('no recordings in this build, no switch', await page.getByText('扉の音を鳴らす').count() === 0);
+  await page.mouse.click(300, 300);
+  await page.waitForFunction(() => window.k20.viewer.sound.context?.state === 'running', null, { timeout: 30000 });
+  await page.waitForTimeout(1500);
+  const r = await state(page, async () => {
+    const { viewer, formation } = window.k20;
+    const { sound } = viewer;
+    viewer.renderer.render = () => {};                         // drawing in software is too slow to keep time
+    const now = () => performance.now() / 1000;
+    const wait = (s) => new Promise((done) => { setTimeout(done, s * 1000); });
+    const played = []; const moved = [];
+    const real = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function start(when, from) {
+      played.push({ length: this.buffer.duration, zero: now() + when - this.context.currentTime - from });
+      return real.call(this, when, from);
+    };
+    formation.doors.listen((type) => { if (type === 'door:start') moved.push(now()); });
+    const order = (act, side = 'R') => { played.length = 0; moved.length = 0; formation[act](side); viewer.invalidate(); };
+    const mean = (l) => l.reduce((a, b) => a + b, 0) / l.length;
+    const take = () => ({ count: played.length, length: Math.max(...played.map((p) => p.length)), lead: mean(moved) - mean(played.map((p) => p.zero)), moved: moved.length });
+    const out = {};
+    order('openDoors'); await wait(2.6); out.open = take();
+    order('closeDoors'); await wait(0.4); order('openDoors'); await wait(0.6); out.back = { voices: sound.voices.size, moved: moved.length, open: formation.doors.widest('R') };
+    order('closeDoors'); await wait(1.5); out.close = take(); out.levels = [...sound.voices.values()].map((v) => v.nodes.tone.frequency.value);
+    await wait(4); out.left = sound.voices.size;
+    order('openDoors', viewer.camera.position.x > 0 ? 'R' : 'L'); await wait(0.5); out.far = [...sound.voices.values()].map((v) => v.nodes.tone.frequency.value);
+    formation.setDoors('both', 0); await wait(0.2); out.set = sound.voices.size;
+    return out;
+  });
+  ok('opening is heard at every door', r.open.count === 12 && r.open.moved === 12 && Math.abs(r.open.length - 2.12) < 0.08, JSON.stringify(r.open));
+  ok('recording and doors go together', Math.abs(r.open.lead - 0.105) < 0.12 && Math.abs(r.close.lead - 0.9) < 0.12, `${r.open.lead.toFixed(3)} ${r.close.lead.toFixed(3)}`);
+  ok('closing is heard at every door', r.close.count === 12 && Math.abs(r.close.length - 4.525) < 0.08 && r.left === 0, JSON.stringify(r.close));
+  ok('called back before the doors move', r.back.voices === 0 && r.back.moved === 0 && r.back.open === 1, JSON.stringify(r.back));
+  ok('muffled on the far side of the train', r.far.length === 12 && Math.max(...r.far) < 2000, `${Math.max(...r.far)}`);
+  ok('silent when the doors are set by hand', r.set === 0);
+  await tab('機器');
+  const box = (name) => page.getByRole('tabpanel', { name }).getByRole('checkbox', { name: '扉の音を鳴らす' });
+  await box('機器').click();
+  const off = await state(page, async () => { const { viewer, formation } = window.k20; formation.openDoors('R'); viewer.invalidate(); await new Promise((d) => { setTimeout(d, 300); }); return viewer.sound.voices.size; });
+  await tab('車内');
+  ok('switch turns it off on both tabs', off === 0 && !await box('車内').isChecked());
 };
 
 /** What the visitor does while something is still on its way, and files that do not arrive. */
