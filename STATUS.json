@@ -1,7 +1,7 @@
 {
   "updated": "2026-12-31",
   "phase": 2,
-  "state": "phase2_final_bake_in_progress",
+  "state": "phase2_ready_awaiting_approval",
   "set": "K20",
   "repository": {
     "url": "https://github.com/Newben120/211-5000-Tokai",
@@ -57,13 +57,12 @@
     "運転台の右の柱と引き戸、運転席からの見え方、乗務員室の黒い機器の明るさの修正",
     "利用者による4両の車内と乗務員室の了承 (残りの照合、審査、修正へ進む指示)",
     "別担当の審査1 (操作) と審査2 (見た目) の指摘の修正 (ソース)",
-    "扉の開閉音とチャイムの組み込み (利用者提供の録音)"
+    "扉の開閉音とチャイムの組み込み (利用者提供の録音)",
+    "4両の車内の最終の光の計算、操作試験10種類、形状検査、非公開の確認用ページの更新 (2026-12-31)"
   ],
   "next": [
-    "4両を bake_interior.py --size 2048 --samples 40 --part-samples 80 で計算し直して pack.mjs (手順は RECOVERY.md)",
-    "操作試験と形状検査をやり直し、結果を QA_REPORT.md に書く",
-    "非公開の確認用ページを更新して利用者に見せる",
-    "利用者の承認後に公開 (site.yml を deploy: true で実行)"
+    "利用者の承認を待つ",
+    "承認後に公開 (site.yml を deploy: true で実行) し、README、CHANGELOG、STATUS.json を公開済みに直す"
   ],
   "checkpoint": "git log -1 で確認",
   "era": "final"
