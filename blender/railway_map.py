@@ -2,7 +2,7 @@
 
     python blender/railway_map.py <font directory>
 
-Redrawn from the edition of October 2025 that the user supplied (REFERENCES.md, P2). The arrangement is that of the map seen in N4-05 and N6-05.
+Redrawn from the edition of October 2025 that the user supplied (REFERENCES.md, P2). The arrangement is that of the map seen in N4-05 and N14-05.
 Coordinates are in units of 1/2000 of the width of the sheet. Nothing of the original picture is stored here.
 """
 import math, os, sys

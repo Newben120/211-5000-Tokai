@@ -553,7 +553,7 @@ def small():
 
 
 def ends():
-    """Small signs of the car ends and the toilet (N4-05, N4-07, N6-05). Wordings that cannot be read in the photographs are reconstructions."""
+    """Small signs of the car ends and the toilet (N4-05, N4-07, N14-05). Wordings that cannot be read in the photographs are reconstructions."""
     a = Art(107, 181, 240, (248, 247, 242, 255))                # record of cleaning in its holder
     a.text(53, 14, '清 掃 記 入 表', 'b', 9.5, (50, 50, 54), 'mm')
     for i in range(9):
