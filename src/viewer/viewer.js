@@ -18,7 +18,6 @@ import { WalkControls } from './walk.js';
 const FOV = 28;
 const FOV_INSIDE = { wide: 58, tall: 76 }; // vertical, for a landscape and for a portrait screen
 const BLIND_PACE = 0.55; // m/s
-const CAB_GAIN = 1.45; // exposure in the cab against that in the saloon
 const BED_Y = -0.2; // below this the camera is under the track bed and the bed is hidden
 
 /** Scene, camera and on-demand rendering around a Formation. */
@@ -90,7 +89,7 @@ export class Viewer {
     this.swayOn = !reducedMotion;
     this.motion = null;                  // acceleration given from outside, see setMotion
     this.mode = 'orbit';
-    this.gain = 1;                       // see #adaptEye
+    this.eyeInCab = 0;                   // 0..1, see #adaptEye
 
     this.formation = null;
     this.speed = 0;
@@ -180,6 +179,7 @@ export class Viewer {
     this.lighting.set(id);
     this.formation?.setEmission(LIGHTING[id].emission);
     this.inside.setLevel(LIGHTING[id].inside);
+    this.#expose();
     this.halos.strength = LIGHTING[id].emission.halo;
     this.invalidate();
   }
@@ -210,8 +210,8 @@ export class Viewer {
     this.onCarChange?.(car);
     this.lighting.setInside(true);
     this.walk.enter({ space: this.inside.space(car), origin: car.root.position, ...place });
-    this.gain = this.walk.inCab ? CAB_GAIN : 1;
-    this.lighting.setGain(this.gain);
+    this.eyeInCab = this.walk.inCab ? 1 : 0;
+    this.#expose();
     this.ride.jump(this.speed);
     this.#updateLens();
     this.vehicleChanged();
@@ -296,12 +296,18 @@ export class Viewer {
 
   /** Going into the cab or out of it, the eye takes a moment to get used to the light there. */
   #adaptEye(dt) {
-    const goal = this.mode === 'walk' && this.walk.inCab ? CAB_GAIN : 1;
-    if (this.gain === goal) return false;
-    const next = MathUtils.damp(this.gain, goal, 5, dt);
-    this.gain = Math.abs(next - goal) < 0.01 || this.mode !== 'walk' ? goal : next;
-    this.lighting.setGain(this.gain);
+    const goal = this.mode === 'walk' && this.walk.inCab ? 1 : 0;
+    if (this.eyeInCab === goal) return false;
+    const next = MathUtils.damp(this.eyeInCab, goal, 5, dt);
+    this.eyeInCab = Math.abs(next - goal) < 0.02 || this.mode !== 'walk' ? goal : next;
+    this.#expose();
     return true;
+  }
+
+  #expose() {
+    const [gain, boost] = LIGHTING[this.lightingId].inside.cab;
+    this.lighting.setGain(MathUtils.lerp(1, gain, this.eyeInCab));
+    this.inside.setCabBoost(MathUtils.lerp(1, boost, this.eyeInCab));
   }
 
   #stepMoves(dt) {

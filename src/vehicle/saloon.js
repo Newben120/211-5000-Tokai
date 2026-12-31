@@ -519,6 +519,11 @@ export class Saloon {
     this.#light();
   }
 
+  setCabBoost(boost) {
+    this.cabBoost = boost;
+    if (this.level) this.#light();
+  }
+
   setLamps(on) {
     this.lampsOn = Boolean(on);
     this.#light();
@@ -532,10 +537,11 @@ export class Saloon {
 
   #light() {
     this.uniforms.lampLevel.value.setScalar(this.lampsOn ? this.level.lamp : 0);
-    this.zones.cab?.lampLevel.value.setScalar(this.level.lamp * (this.cabLampOn ? 1 : this.lampsOn ? SPILL : 0));
+    const boost = this.cabBoost ?? 1;
+    this.zones.cab?.lampLevel.value.setScalar(boost * this.level.lamp * (this.cabLampOn ? 1 : this.lampsOn ? SPILL : 0));
     this.uniforms.dayLevel.value.setRGB(...this.level.day);
     // Only daylight gets into the cab; a camera in there balances it to nearly white.
-    const mean = this.level.day.reduce((a, b) => a + b) / 3;
+    const mean = (boost * this.level.day.reduce((a, b) => a + b)) / 3;
     this.zones.cab?.dayLevel.value.setRGB(...CAB_DAY.map((v) => v * mean));
     this.dressForProbe(false);
   }

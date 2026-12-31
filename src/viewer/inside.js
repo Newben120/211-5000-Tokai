@@ -23,6 +23,7 @@ export class Inside {
     this.lampsOn = true;
     this.cabLampOn = false;
     this.level = null;
+    this.cabBoost = 1;
     this.probes = new Map();             // 'carId/index' -> filtered cube picture
     this.shown = new Map();              // carId -> index in use
   }
@@ -46,6 +47,7 @@ export class Inside {
         this.ready.push(car);
         saloon.setLamps(this.lampsOn);
         saloon.setCabLamp(this.cabLampOn);
+        saloon.setCabBoost(this.cabBoost);
         if (this.level) saloon.setLevel(this.level);
         return saloon;
       });
@@ -65,6 +67,13 @@ export class Inside {
   near(z) {
     const end = z > 0 ? 'front' : 'rear';
     return Math.abs(z) > 9.5 - AHEAD && this.space(this.car).doors[end] ? end : null;
+  }
+
+  /** The eye has got used to the cab: its light looks stronger. */
+  setCabBoost(boost) {
+    if (boost === this.cabBoost) return;
+    this.cabBoost = boost;
+    this.#each((s) => s.setCabBoost(boost));
   }
 
   setLevel(level) {

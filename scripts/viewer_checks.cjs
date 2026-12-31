@@ -321,8 +321,8 @@ exports.cab = async ({ page, click, tab, slide, settle, shot, ok }) => {
   const lampBox = page.getByRole('checkbox', { name: '乗務員室の灯' });
   const dark = await lit(); await lampBox.click(); const bright = await lit(); await lampBox.click(); const after = await lit();
   ok('lamp of the cab', bright[0] > dark[0] * 5 && bright[1] === dark[1] && after[0] === dark[0], `${dark} -> ${bright} -> ${after}`);
-  const exposure = () => state(page, () => window.k20.viewer.renderer.toneMappingExposure);
-  const inCab = await exposure();
+  const eye = () => state(page, () => { const { viewer: v } = window.k20; return [v.eyeInCab, +v.renderer.toneMappingExposure.toFixed(3), v.inside.cabBoost]; });
+  const inCab = await eye();
 
   // Doors of the cab; the outer face turns with the inner one.
   await click('乗務員室扉 海側を開ける'); await finish(); await click('前面貫通扉を開ける'); await finish();
@@ -345,8 +345,9 @@ exports.cab = async ({ page, click, tab, slide, settle, shot, ok }) => {
   const wall = await now();
   await finish(); await walk(0, -1, 3);
   const through = await now();
-  await page.waitForFunction((e) => window.k20.viewer.renderer.toneMappingExposure < e * 0.8, inCab, { timeout: 30000 });
-  ok('eye gets used to the lighter saloon', await exposure() < inCab, `${inCab} -> ${await exposure()}`);
+  await page.waitForFunction(() => window.k20.viewer.eyeInCab === 0, null, { timeout: 30000 });
+  const inSaloon = await eye();
+  ok('eye gets used to the saloon', inCab[0] === 1 && inCab[2] > 1 && inSaloon[2] === 1 && inSaloon[1] !== inCab[1], `${inCab} -> ${inSaloon}`);
   ok('door to the saloon opens and lets through', wall.at[2] < -8.3 && wall.inCab && through.at[2] > -7 && !through.inCab, `${wall.at} -> ${through.at}`);
 
   // Window blinds.

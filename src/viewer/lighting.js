@@ -11,6 +11,11 @@ const dir = (azimuth, elevation) => {
 };
 
 /** Azimuth 0 = +z (中津川方), 90 = +x (山側), -90 = -x (海側). */
+/**
+ * inside: exposure for the saloon, levels of its lamps and of daylight there. cab: exposure in the driver's cab against that in the
+ * saloon, and how much its own light is raised there. By day somebody at the desk sees the line ahead and the dark desk at once,
+ * which one exposure for both cannot show.
+ */
 export const LIGHTING = {
   neutral: {
     label: '中立検証', exposure: 1.0, env: 0.92, under: 0.45,
@@ -18,7 +23,7 @@ export const LIGHTING = {
     boxes: 2.2, trees: 0.2, haze: 0, tree: [0.2, 0.2, 0.2],
     sun: dir(-58, 48), sunColor: [1, 1, 1], sunIntensity: 1.9, glow: 0,
     emission: { roll: 0.12, led: 1.1, beam: 25, cabin: 0, halo: 0.25 },
-    inside: { exposure: 1.5, lamp: 0.235, day: [0.145, 0.145, 0.145] },
+    inside: { exposure: 1.5, lamp: 0.235, day: [0.145, 0.145, 0.145], cab: [1, 1.45] },
   },
   day: {
     label: '昼間', exposure: 1.0, env: 1.0, under: 0.6,
@@ -26,7 +31,7 @@ export const LIGHTING = {
     boxes: 0, trees: 1, haze: 0.35, tree: [0.13, 0.145, 0.1],
     sun: dir(-62, 46), sunColor: [1, 0.945, 0.86], sunIntensity: 4.2, glow: 1,
     emission: { roll: 0.12, led: 1.3, beam: 25, cabin: 0.05, halo: 0.25 },
-    inside: { exposure: 1.6, lamp: 0.18, day: [0.165, 0.175, 0.19] },
+    inside: { exposure: 1.6, lamp: 0.18, day: [0.165, 0.175, 0.19], cab: [0.85, 1.7] },
   },
   dusk: {
     label: '夕暮れ', exposure: 1.25, env: 0.95, under: 0.58,
@@ -34,7 +39,7 @@ export const LIGHTING = {
     boxes: 0, trees: 1, haze: 1, tree: [0.035, 0.033, 0.036],
     sun: dir(-38, 7), sunColor: [1, 0.6, 0.32], sunIntensity: 2.6, glow: 1.5,
     emission: { roll: 0.6, led: 1.2, beam: 45, cabin: 0.5, halo: 0.6 },
-    inside: { exposure: 1.35, lamp: 0.34, day: [0.08, 0.071, 0.071] },
+    inside: { exposure: 1.35, lamp: 0.34, day: [0.08, 0.071, 0.071], cab: [1.15, 1.26] },
   },
   night: {
     label: '夜間', exposure: 1.5, env: 1.0, under: 0.5,
@@ -42,7 +47,7 @@ export const LIGHTING = {
     boxes: 0.5, trees: 1, haze: 0, tree: [0.004, 0.004, 0.005],
     sun: dir(-50, 62), sunColor: [0.82, 0.9, 1], sunIntensity: 0.42, glow: 0,
     emission: { roll: 0.85, led: 1.15, beam: 70, cabin: 0.75, halo: 1 },
-    inside: { exposure: 1.4, lamp: 0.32, day: [0.004, 0.0045, 0.006] },
+    inside: { exposure: 1.4, lamp: 0.32, day: [0.004, 0.0045, 0.006], cab: [1.45, 1] },
   },
 };
 
