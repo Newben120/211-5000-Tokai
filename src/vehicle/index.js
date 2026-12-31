@@ -1,3 +1,4 @@
+export { Cab } from './cab.js';
 export { Car } from './car.js';
 export { DisplaySet } from './displays.js';
 export { DoorDriver } from './doors.js';

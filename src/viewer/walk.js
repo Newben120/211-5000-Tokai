@@ -26,21 +26,24 @@ export class WalkControls {
     const { signal } = this.abort;
     element.addEventListener('pointerdown', (e) => {
       if (!this.enabled || this.pointer) return;
-      this.pointer = { id: e.pointerId, x: e.clientX, y: e.clientY, way: 0, since: performance.now() };
+      this.pointer = { id: e.pointerId, x: e.clientX, y: e.clientY, way: 0, since: performance.now(), grip: this.onGrab?.(e.clientX, e.clientY) };
       element.setPointerCapture(e.pointerId);
     }, { signal });
     element.addEventListener('pointermove', (e) => {
       if (!this.enabled || this.pointer?.id !== e.pointerId) return;
       this.pointer.way += Math.abs(e.clientX - this.pointer.x) + Math.abs(e.clientY - this.pointer.y);
-      this.look(e.clientX - this.pointer.x, e.clientY - this.pointer.y);
+      if (!this.pointer.grip) this.look(e.clientX - this.pointer.x, e.clientY - this.pointer.y);
+      else if (this.pointer.way >= TAP.way) this.pointer.grip.move(e.clientX, e.clientY);
       Object.assign(this.pointer, { x: e.clientX, y: e.clientY });
     }, { signal });
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
       element.addEventListener(type, (e) => {
         if (this.pointer?.id !== e.pointerId) return;
-        const { way, since } = this.pointer;
+        const { way, since, grip } = this.pointer;
         this.pointer = null;
-        if (type === 'pointerup' && way < TAP.way && performance.now() - since < TAP.time) this.onTap?.(e.clientX, e.clientY);
+        if (type !== 'pointerup' || way >= TAP.way || performance.now() - since >= TAP.time) return;
+        if (grip) grip.tap(e.clientX, e.clientY);
+        else this.onTap?.(e.clientX, e.clientY);
       }, { signal });
     }
     element.addEventListener('keydown', (e) => {
@@ -62,13 +65,14 @@ export class WalkControls {
     this.pointer = null;
   }
 
-  /** @param {{space: object, origin: Vector3, x: number, z: number, yaw: number, pitch?: number, posture?: 'stand' | 'sit'}} place */
-  enter({ space, origin, x, z, yaw, pitch = 0, posture = 'stand' }) {
+  /** @param {{space: object, origin: Vector3, x: number, z: number, yaw: number, pitch?: number, posture?: 'stand' | 'sit', seat?: object}} place seat: the one that is sat on, if not a common one */
+  enter({ space, origin, x, z, yaw, pitch = 0, posture = 'stand', seat = null }) {
     this.space = space;
     this.origin.copy(origin);
     this.at.set(x, space.floor, z);
     this.posture = posture;
-    this.eye = EYE[posture];
+    this.seat = seat;
+    this.eye = (posture === 'sit' && seat?.eye) || EYE[posture];
     this.euler.set(pitch, yaw, 0);
     this.#apply();
   }
@@ -80,20 +84,30 @@ export class WalkControls {
     this.origin.copy(origin);
   }
 
+  /** In the driver's cab rather than in the saloon. */
+  get inCab() {
+    const { cab } = this.space ?? {};
+    return Boolean(cab) && this.at.z * cab.end > cab.z * cab.end;
+  }
+
   /** Sit down on the nearest seat, or get up again. @returns {boolean} seated */
   toggleSeat() {
     if (this.posture === 'sit') {
       this.posture = 'stand';
-      this.at.x = MathUtils.clamp(this.at.x, -0.55, 0.55);
+      if (this.seat?.stand) Object.assign(this.at, this.seat.stand);
+      else this.at.x = MathUtils.clamp(this.at.x, -0.55, 0.55);
+      this.seat = null;
       this.#push();
     } else {
       const d = (s) => Math.hypot(s.x - this.at.x, s.z - this.at.z);
-      const seat = this.space.seats.reduce((a, b) => (d(b) < d(a) ? b : a));
+      const here = this.space.seats.filter((s) => (s.room === 'cab') === this.inCab);
+      const seat = here.reduce((a, b) => (d(b) < d(a) ? b : a));
       this.at.set(seat.x, this.space.floor, seat.z);
       this.posture = 'sit';
-      this.euler.set(-0.04, seat.yaw, 0);
+      this.seat = seat;
+      this.euler.set(seat.eye ? -0.2 : -0.04, seat.yaw, 0);
     }
-    this.eye = EYE[this.posture];
+    this.eye = this.seat?.eye ?? EYE[this.posture];
     this.velocity.set(0, 0, 0);
     this.#apply();
     this.onChange();
@@ -143,7 +157,7 @@ export class WalkControls {
     const { space, at } = this;
     this.bumped = null;
     const shut = Object.keys(space.doors).filter((end) => !this.isOpen?.(end));
-    for (const [x0, x1, z0, z1, end] of [...space.blocks, ...shut.map((e) => [...space.doors[e], e])]) {
+    for (const [x0, x1, z0, z1, end] of [...space.blocks, ...shut.map((e) => [...space.doors[e], e]), ...(this.openLeaves?.() ?? [])]) {
       const cx = MathUtils.clamp(at.x, x0, x1);
       const cz = MathUtils.clamp(at.z, z0, z1);
       let dx = at.x - cx;

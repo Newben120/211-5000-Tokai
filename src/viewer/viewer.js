@@ -58,13 +58,24 @@ export class Viewer {
     this.ride = new Ride();
     this.reach = new Reach(this.camera, canvas, this.inside);
     this.moves = new Map();              // what the visitor has set in motion by hand, see #move
-    this.walk.isOpen = (end) => (this.inside.car?.saloon?.gangways[end]?.open ?? 0) > 0.85;
+    this.walk.isOpen = (end) => {
+      const { saloon } = this.inside.car ?? {};
+      return (end === 'cab' ? saloon?.cab?.value('partition_door') : saloon?.gangways[end]?.open) > 0.85;
+    };
+    this.walk.openLeaves = () => {
+      const { car } = this.inside;
+      const { leaves = {} } = (car && this.inside.space(car).cab) ?? {};
+      return Object.keys(leaves).filter((name) => car.saloon?.cab?.value(name) > 0.95).map((name) => leaves[name]);
+    };
     this.walk.onBump = (end) => {        // walking up to a shut door opens it
       const { car } = this.inside;
-      if (!this.gangwayDoorOpen(car, end)) this.#warn(this.slideGangwayDoor(car, end, true));
+      if (end === 'cab') {
+        if (!this.cabDoorOpen(car, 'partition_door')) this.#warn(this.swingCabDoor(car, 'partition_door', true));
+      } else if (!this.gangwayDoorOpen(car, end)) this.#warn(this.slideGangwayDoor(car, end, true));
     };
     this.walk.onLeave = (end) => this.#stepOver(end);
     this.walk.onTap = (x, y) => this.#tap(x, y);
+    this.walk.onGrab = (x, y) => this.reach.grab(x, y, (name, v) => this.turnHandle(this.inside.car, name, v));
     canvas.addEventListener('pointermove', (e) => {
       if (this.mode === 'walk' && e.pointerType === 'mouse' && !e.buttons) canvas.style.cursor = this.reach.pick(e.clientX, e.clientY) ? 'pointer' : '';
     });
@@ -142,10 +153,15 @@ export class Viewer {
   /**
    * Stand in a saloon; it is loaded on the first visit.
    * @param {import('../vehicle/index.js').Car} car
-   * @param {{x: number, z: number, yaw: number, pitch?: number, posture?: 'stand' | 'sit'}} place in the frame of the car
+   * @param {{x: number, z: number, yaw: number, pitch?: number, posture?: 'stand' | 'sit'} | 'driver'} where in the frame of the car, or on the driver's seat
    */
-  async enterSaloon(car, place, onProgress) {
+  async enterSaloon(car, where, onProgress) {
     await this.loadSaloon(car, onProgress);
+    let place = where;
+    if (where === 'driver') {
+      const seat = this.inside.space(car).seats.find((s) => s.room === 'cab');
+      place = { x: seat.x, z: seat.z, yaw: seat.yaw, pitch: -0.2, posture: 'sit', seat };
+    }
     this.setCameraMode('walk');
     this.onModeChange?.('walk');
     if (this.inside.car !== car) this.inside.enter(car, this.formation.cars);
@@ -161,7 +177,9 @@ export class Viewer {
   async loadSaloon(car, onProgress) {
     const had = Boolean(car.saloon);
     await this.inside.ensure(car, onProgress);
-    if (!had) this.vehicleChanged();
+    if (had) return;
+    this.formation.showDoorState();
+    this.vehicleChanged();
   }
 
   setSaloonLamps(on) {
@@ -201,10 +219,29 @@ export class Viewer {
     return m ? m.to === 1 : (car.saloon?.gangways[end]?.open ?? 0) > 0.5;
   }
 
-  /** Something that a hand moves from where it is to another place. */
-  #move(key, { from, to, rate, apply, ease = false }) {
+  /** Hinged door of the cab. @param {'partition_door' | 'crew_door_L' | 'crew_door_R' | 'front_gangway_door'} name @param {boolean} open */
+  async swingCabDoor(car, name, open) {
+    await this.loadSaloon(car);
+    const { cab } = car.saloon;
+    if (cab) this.#move(`${car.id}/part/${name}`, { from: cab.value(name), to: open ? 1 : 0, rate: 0.85, ease: true, apply: (v) => car.setCabPart(name, v) });
+  }
+
+  /** @returns {boolean} open, or being opened */
+  cabDoorOpen(car, name) {
+    return (this.moves.get(`${car.id}/part/${name}`)?.to ?? car.saloon?.cab?.value(name) ?? 0) > 0.5;
+  }
+
+  /** A handle or a needle in the cab; a handle stops at the nearest notch. @param {number} value 0..1 */
+  turnHandle(car, name, value) {
+    const cab = car.saloon?.cab;
+    if (!cab) return;
+    this.#move(`${car.id}/part/${name}`, { from: cab.value(name), to: cab.notch(name, value), rate: 2.2, small: true, apply: (v) => car.setCabPart(name, v) });
+  }
+
+  /** Something that a hand moves from where it is to another place. `small` things do not show in reflections or shadows. */
+  #move(key, { from, to, rate, apply, ease = false, small = false }) {
     const old = this.moves.get(key);
-    this.moves.set(key, { at: old?.at ?? from, start: old?.at ?? from, to, rate, apply, ease });
+    this.moves.set(key, { at: old?.at ?? from, start: old?.at ?? from, to, rate, apply, ease, small });
     this.invalidate();
   }
 
@@ -218,8 +255,10 @@ export class Viewer {
       m.apply(m.at);
       moving = true;
       if (m.at !== m.to) continue;
-      this.inside.forgetProbes();
-      this.vehicleChanged();
+      if (!m.small) {
+        this.inside.forgetProbes();
+        this.vehicleChanged();
+      }
       this.onReach?.();
     }
     return moving;
@@ -233,6 +272,8 @@ export class Viewer {
     const t = this.reach.pick(x, y);
     if (!t) return;
     if (t.kind === 'blind') this.drawWindowBlind(car, t.index, t.down);
+    if (t.kind === 'cabBlind') this.drawBlind(car, t.name, car.saloon.blinds[t.name] < 0.5);
+    if (t.kind === 'cabDoor') this.#warn(this.swingCabDoor(car, t.name, !this.cabDoorOpen(car, t.name)));
     if (t.kind === 'gangway') this.#warn(this.slideGangwayDoor(car, t.end, !this.gangwayDoorOpen(car, t.end)));
   }
 

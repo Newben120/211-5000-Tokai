@@ -77,18 +77,21 @@
 ```
 車側灯のレンズは車体側の `side_lamp_<L|R>`。クモハだけにあるもう1つの灯は `side_lamp_other_<L|R>` (用途未確認、点灯しない)。
 
-### ノード名の予定 (手順3以降)
 ```
-gangway_door_<front|rear>    車両間の貫通扉 (引戸)
-blind_<L|R>_<n>              日よけ
-cab                          先頭車のみ
-├─ partition_door            客室との仕切り扉
-├─ crew_door_<L|R>           乗務員室扉
-├─ front_gangway_door        前面貫通扉 (開閉のみ。幌の接続は Phase 3)
+gangway_door_<front|rear>_in    車両間の貫通扉 (引戸)。extras.slide = 開く距離 (X)。車体側の同名の戸は、車内を表示している間は隠す
+shades                          窓の日よけ。extras.places = [側, z, 幅, 下端, 上端] の並び、extras.light = 光。shade_cloth と shade_bar を窓ごとに置く
+cab                             先頭車のみ
+├─ cab_lit / cab_fine / cab_glass / cab_print     大きな面 / 細かい部品 / ガラス / 印刷物
+├─ partition_door               客室との仕切り扉 (cab_blind_door を子に持つ)
+├─ crew_door_<L|R>_in           乗務員室扉の内側。車体側の crew_door_<L|R> と一緒に回る
+├─ front_gangway_door_in        前面貫通扉の内側。車体側の front_gangway_door と一緒に回る (幌の接続は Phase 3)
 ├─ master_controller / brake_valve / reverser     ハンドル
-├─ gauge_speed / gauge_pressure / gauge_voltage   計器の針
-└─ lamp_doors_closed         戸閉灯
+├─ gauge_speed / gauge_pressure_main / gauge_pressure_brake / gauge_voltage   計器の針
+├─ lamp_doors_closed            戸閉灯
+└─ cab_monitor_<1..4> / cab_monitor_open          扉が開いている号車の数字 / 「戸 開」
 ```
+- 回る部品は extras に `turn` = [軸 x, y, z, 始めの角度, 終わりの角度] (度、部品自身の座標)、`steps` = 段の数 (0 = 無段階)、`start` = 初期値 (0〜1) を持つ。扉は 0 = 閉、1 = 開。
+- 乗務員室の印刷物と表示器の画像は `assets/web/interior/cab.webp` (`blender/cab_art.py`)。車端の路線図は `map.webp` (`blender/railway_map.py`)。
 
 ### 車内の光 ★
 - 蛍光灯の光と昼光を、別々に Blender (Cycles) で計算して画像にする (`<車両ID>_lamp.webp`、`_day.webp`)。値は平方根で入れてある。倍率 `light` を掛けると、中央値の面の明るさが 1 になる。
@@ -109,7 +112,18 @@ cab                          先頭車のみ
 ### 遮光幕
 - `Viewer.drawBlind(car, 'driver' | 'door', down)` で動かして上げ下げする。`Car.setCabBlind(name, 0..1)` は位置を直接決める (1 = 下りた状態、初期値)。
 
+### 日よけ、貫通扉、乗務員室
+| 項目 | 値 |
+|---|---|
+| `Viewer.drawWindowBlind(car, 番号, 0..1)` / `drawWindowBlinds(car, 0..1)` | 窓の日よけ。1 = 下りた状態。途中で止まる |
+| `Viewer.slideGangwayDoor(car, 'front' | 'rear', open)` | 車両間の貫通扉。先に隣の車両を読み込む |
+| `Viewer.swingCabDoor(car, 名前, open)` | `partition_door`、`crew_door_L`、`crew_door_R`、`front_gangway_door` |
+| `Viewer.turnHandle(car, 名前, 0..1)` | ハンドルと計器の針。ハンドルは一番近い段で止まる |
+| `Car.setCabPart(名前, 0..1)` ほか `Car.setWindowBlind` / `setGangwayDoor` | 位置を直接決める (運転シミュレーター用) |
+| `Formation.showDoorState()` | 両運転台の扉の表示と戸閉灯を、今の扉の状態に合わせる。扉が動いた時は自動 |
+
 ### 視点とホーム
-- 車内の視点は歩行。壁、座席、閉じた扉を通り抜けない。乗務員室へ入り、運転席に座る視点を持つ。
+- 車内の視点は歩行。壁、座席、閉じた扉を通り抜けない。乗務員室へ入り、運転席に座る視点を持つ (`Viewer.enterSaloon(car, 'driver')`)。貫通扉を開けると隣の車両へ歩いて移れる。
+- 画面の中の貫通扉、日よけ、遮光幕、乗務員室の扉は押すと動く。ハンドルはつかんで動かす (`src/viewer/reach.js`)。
 - ホームは車両モデルとは別の部品 (4両分の長さ、黄色い線、駅名なし)。海側・山側・なしから選び、初期値はなし。降りられるのはホームのある側だけ。
 - ハンドルと計器は手で動かすだけで、走行とは連動しない。

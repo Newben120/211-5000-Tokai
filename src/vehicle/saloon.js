@@ -1,7 +1,8 @@
 import {
-  BufferAttribute, BufferGeometry, CanvasTexture, Color, CustomBlending, InstancedBufferAttribute, InstancedMesh, LinearMipmapLinearFilter, Matrix3, Matrix4, NoColorSpace, OneFactor,
+  Box3, BufferAttribute, BufferGeometry, CanvasTexture, Color, CustomBlending, InstancedBufferAttribute, InstancedMesh, LinearMipmapLinearFilter, Matrix3, Matrix4, NoColorSpace, OneFactor,
   Mesh, OneMinusSrcAlphaFactor, RepeatWrapping, Sphere, SRGBColorSpace, TextureLoader, Vector2, Vector3,
 } from 'three';
+import { Cab } from './cab.js';
 import { loadCarModel, VehicleLoadError } from './glb.js';
 import { StrapSway } from './straps.js';
 
@@ -28,6 +29,10 @@ const LOOK = {
   im_mat_yellow: { tile: 'mat', lo: [0.34, 0.3, 0.42], hi: [1.35, 1.35, 1.3], bump: 1 },
   im_moquette: { tile: 'moquette', lo: [0.55, 0.45, 0.45], hi: [1.6, 1.85, 1.8], bump: 0.7, pile: 0.8, blend: true, seat: [[0.58, 0.46, 0.55], [1.45, 1.78, 1.85]] },
   im_moquette_priority: { tile: 'priority', lo: [0.94, 0.86, 0.8], hi: [1.25, 1.95, 2.1], bump: 0.7, pile: 0.6, blend: true, seat: [[0.70, 0.66, 1.3], [1.22, 1.62, 3.6]] },
+  im_seat_driver: { tile: 'priority', lo: [0.8, 0.8, 0.8], hi: [1.3, 1.3, 1.3], bump: 0.7, pile: 0.6, blend: true },
+  im_cab_wall: { tile: 'wall', far: 0.4, lo: [0.93, 0.93, 0.92], hi: [1.07, 1.07, 1.08], bump: 0.4, rough: 0.1 },
+  im_cab_ceiling: { tile: 'wall', far: 0.4, lo: [0.96, 0.96, 0.95], hi: [1.04, 1.04, 1.05], bump: 0.2, rough: 0.06 },
+  im_cab_floor: { tile: 'floor', far: 0.25, lo: [0.8, 0.8, 0.8], hi: [1.25, 1.25, 1.25], bump: 0.7 },
   im_kick: { tile: 'perforated', lo: [0.02, 0.02, 0.02], hi: [1.1, 1.1, 1.1], bump: 0.6, metal: true },
   im_steel: { tile: 'steel', far: 0.4, lo: [0.86, 0.86, 0.86], hi: [1.12, 1.12, 1.12], bump: 1, rough: 0.12 },
   im_steel_dark: { tile: 'steel', far: 0.4, lo: [0.86, 0.86, 0.86], hi: [1.12, 1.12, 1.12], bump: 1, rough: 0.12 },
@@ -151,11 +156,13 @@ irradiance += PI * baked;
 }
 #endif`;
 
-const PRINTED = /^im_(print|decal|map)$/;   // the first texture coordinates are those of a picture
+const PRINTED = /^im_(print|decal|map|cab_print|cab_lit)$/;   // the first texture coordinates are those of a picture
+const PICTURED = /^(saloon_lit|saloon_seat|cab_lit|partition_door|((gangway_|front_gangway_|crew_)?door_.*|front_gangway_door)_in)$/;   // surfaces whose light is a picture
 const SHADE = new Matrix4();
 const SIZE = new Vector3();
 const load = (url, options = {}) => new TextureLoader().loadAsync(url).then((t) => Object.assign(t, options));
 let shared = null;                      // pictures used by all cars, fetched with the first saloon
+let cabPictures = null;                 // and by the two cabs
 
 /** Cut the strip of details into textures that repeat. */
 function cutTiles(image, { size, tiles }) {
@@ -186,22 +193,35 @@ function sharedPictures(base) {
   return shared;
 }
 
+function sharedCab(base) {
+  cabPictures ??= load(`${base}cab.webp`, { flipY: false, colorSpace: SRGBColorSpace, anisotropy: 8 }).catch((e) => {
+    cabPictures = null;
+    throw e;
+  });
+  return cabPictures;
+}
+
+/** A room that reflections are worked out for: a box in the frame of the car. */
+const room = (z, y = [1.18, 3.465]) => ({ min: new Vector3(-1.4, y[0], Math.min(...z)), max: new Vector3(1.4, y[1], Math.max(...z)) });
+const zone = (r) => ({
+  probeTurn: { value: new Matrix3() }, probeAt: { value: new Vector3() }, probeOn: { value: 0 }, roomMin: { value: r.min }, roomMax: { value: r.max },
+});
+
 export class Saloon {
-  constructor(car, scene, { atlas, map, seat, tiles, lamp, day }, [z0, z1]) {
+  /** @param {object} pictures @param {{saloon: [number, number], cab?: [number, number]}} rooms ends of the saloon and of the cab, z in the frame of the car */
+  constructor(car, scene, pictures, rooms) {
+    const { lamp, day } = pictures;
     this.car = car;
     this.root = scene.getObjectByName(`${car.id}_interior`) ?? scene;
     this.root.removeFromParent();
-    this.pictures = { atlas, map, seat, tiles, lamp, day };
-    /** The room for reflections, in the frame of the car. */
-    this.room = { min: new Vector3(-1.4, 1.18, z0), max: new Vector3(1.4, 3.465, z1) };
+    this.pictures = pictures;
+    /** Rooms for reflections, in the frame of the car. */
+    this.room = room(rooms.saloon);
+    this.cabRoom = rooms.cab ? room(rooms.cab) : null;
+    this.zones = { saloon: zone(this.room), ...(this.cabRoom && { cab: zone(this.cabRoom) }) };
     this.materials = new Map();
     this.uniforms = {
       carInverse: { value: new Matrix4() },
-      probeTurn: { value: new Matrix3() },
-      probeAt: { value: new Vector3() },
-      probeOn: { value: 0 },
-      roomMin: { value: this.room.min },
-      roomMax: { value: this.room.max },
       lampLevel: { value: new Color(0.5, 0.5, 0.5) },
       dayLevel: { value: new Color(0.3, 0.3, 0.3) },
       lightScale: { value: new Vector2(...(this.root.userData.light ?? [9, 9])) },
@@ -212,11 +232,19 @@ export class Saloon {
     this.level = { lamp: 0.5, day: [0.3, 0.3, 0.3] };
     this.cutoutLamps = [];
     this.lengths = [];
+    /** How far the blinds to the cab are lowered. */
+    this.blinds = { driver: 1, door: 1 };
     this.#bind();
     this.#straps();
     this.#shades();
     this.#attachLeaves();
     this.#gangwayDoors();
+    const cab = this.root.getObjectByName('cab');
+    /** The driver's cab, or null. */
+    this.cab = cab && this.cabRoom ? new Cab(cab, car) : null;
+    const cloth = this.cab && this.root.getObjectByName('cab_blind_driver');
+    /** Where the blind behind the driver hangs, in the frame of the car. */
+    this.cabWindow = cloth ? new Box3().setFromObject(cloth) : null;
     this.place();
     this.#light();
   }
@@ -232,12 +260,17 @@ export class Saloon {
       if (light) g.setAttribute('lightUv', light);
       if (g.attributes.uv1) g.deleteAttribute('uv1');
       let picture = false;
+      let own = false;                   // light of its own, corner by corner
+      let inCab = false;
       for (let p = mesh; p && p !== this.root; p = p.parent) {
-        if (p.name === 'saloon_lit' || p.name === 'saloon_seat' || /^(gangway_)?door_.*_in$/.test(p.name)) picture = true;
-        if (/_(fine|print)$/.test(p.name)) break;
+        if (p.name === 'cab') inCab = true;
+        if (picture || own) continue;
+        if (PICTURED.test(p.name)) picture = true;
+        if (/_(fine|print|glass)$|^cab_blind_/.test(p.name)) own = true;
       }
       const lampNode = /^cutout_lamp_([LR])_(\d)/.exec(mesh.name);
-      mesh.material = this.#material(mesh.material, picture, lampNode?.[0]);
+      const pilot = [mesh.name, mesh.parent.name].includes('lamp_doors_closed') ? 'pilot' : undefined;
+      mesh.material = this.#material(mesh.material, picture, lampNode?.[0] ?? pilot, inCab && this.cabRoom ? 'cab' : 'saloon');
       if (lampNode) this.cutoutLamps.push({ side: lampNode[1], door: Number(lampNode[2]), material: mesh.material });
       mesh.castShadow = !mesh.material.transparent && mesh.material.name !== 'im_tube';
       mesh.receiveShadow = true;
@@ -245,6 +278,7 @@ export class Saloon {
       mesh.updateMatrix();
       if (mesh.parent !== this.root && /^saloon_(fine|seat)$/.test(mesh.parent.name)) this.#cut(mesh, mesh.parent.name === 'saloon_fine');
       else if (/^saloon_(fine|seat)$/.test(mesh.name)) this.#cut(mesh, mesh.name === 'saloon_fine');
+      if (this.cabRoom && [mesh.name, mesh.parent?.name].includes('cab_fine')) this.lengths.push({ mesh, z: [this.cabRoom.min.z, this.cabRoom.max.z] });
     }
   }
 
@@ -286,14 +320,15 @@ export class Saloon {
     for (const l of this.lengths) l.mesh.visible = Math.max(l.z[0] - z, z - l.z[1]) < FAR;
   }
 
-  #material(source, picture, own = '') {
-    const key = `${source.name}|${picture}|${own}`;
+  #material(source, picture, own, zoneName) {
+    const key = `${source.name}|${picture}|${own ?? ''}|${zoneName}`;
     if (this.materials.has(key)) return this.materials.get(key);
     const m = source.clone();
+    m.userData.zone = zoneName;
     this.materials.set(key, m);
     const look = LOOK[m.name];
     const tile = look && this.pictures.tiles[look.tile];
-    const uniforms = { ...this.uniforms };
+    const uniforms = { ...this.uniforms, ...this.zones[zoneName] };
     m.defines = { ...m.defines };
     if (picture) m.defines.LIGHT_PICTURE = 1;
     if (tile) {
@@ -312,7 +347,7 @@ export class Saloon {
       m.defines.SEAT = 1;
       Object.assign(uniforms, { seatMap: { value: this.pictures.seat }, seatLo: { value: new Vector3(...look.seat[0]) }, seatHi: { value: new Vector3(...look.seat[1]) } });
     }
-    if (PRINTED.test(m.name)) m.map = m.name === 'im_map' ? this.pictures.map : this.pictures.atlas;
+    if (PRINTED.test(m.name)) m.map = this.pictures[{ im_map: 'map', im_cab_print: 'cab', im_cab_lit: 'cab' }[m.name] ?? 'atlas'];
     if (m.name === 'im_tube') m.emissive.copy(LAMP_GLOW);
     if (look?.wax) [m.roughness, m.envMapIntensity] = look.wax;
     if (m.name === 'im_ring') m.color.multiplyScalar(1.3);      // milky plastic, lit through as well
@@ -463,6 +498,7 @@ export class Saloon {
     if (!cloth || !rail) return;
     const drop = (rail.userData.drop ??= cloth.position.y - rail.position.y);
     const v = 0.015 + 0.985 * Math.min(Math.max(down, 0), 1);
+    this.blinds[name] = down;
     cloth.scale.y = v;
     rail.position.y = cloth.position.y - drop * v;
     for (const o of [cloth, rail]) {
@@ -497,6 +533,7 @@ export class Saloon {
   dressForProbe(on) {
     for (const m of this.materials.values()) {
       if (m.name === 'im_tube') m.emissiveIntensity = !this.lampsOn ? 0 : on ? this.level.lamp * 45 : Math.max(this.level.lamp * 9, 2.4);
+      if (m.name === 'im_cab_lit') Cab.light(m, 0.35 + 3.6 * this.level.day[1]);
       if (m.name === 'im_shade') m.emissive.setRGB(...this.level.day.map((v) => v * 0.16));   // daylight that comes through the mesh
       if (m.name === 'im_glass') m.emissive.setRGB(...(on ? this.level.day.map((v) => v * 9) : [0, 0, 0]));
     }
@@ -513,13 +550,16 @@ export class Saloon {
   /**
    * Reflections of the room.
    * @param {import('three').Texture | null} texture filtered cube picture taken at `at` (frame of the car)
+   * @param {'saloon' | 'cab'} zoneName the room it belongs to
    */
-  setProbe(texture, at) {
-    this.uniforms.probeOn.value = texture ? 1 : 0;
-    if (at) this.uniforms.probeAt.value.copy(at);
-    this.uniforms.probeTurn.value.setFromMatrix4(this.root.matrixWorld);
+  setProbe(texture, at, zoneName = 'saloon') {
+    const u = this.zones[zoneName];
+    u.probeOn.value = texture ? 1 : 0;
+    if (at) u.probeAt.value.copy(at);
+    u.probeTurn.value.setFromMatrix4(this.root.matrixWorld);
     if (!texture) return;
     for (const m of this.materials.values()) {
+      if (m.userData.zone !== zoneName) continue;
       if (!m.envMap) m.needsUpdate = true;
       m.envMap = texture;
     }
@@ -551,18 +591,19 @@ export class Saloon {
 /**
  * Load the saloon of a car.
  * @param {import('./car.js').Car} car
- * @param {{base: string, room: [number, number], signal?: AbortSignal, onProgress?: Function}} options base: folder of the car models, ending with a slash;
- *   room: ends of the saloon, z in the frame of the car
+ * @param {{base: string, rooms: {saloon: [number, number], cab?: [number, number]}, signal?: AbortSignal, onProgress?: Function}} options base: folder of the car models, ending with a slash;
+ *   rooms: ends of the saloon and of the cab, z in the frame of the car
  */
-export async function loadSaloon(car, { base, room, signal, onProgress }) {
+export async function loadSaloon(car, { base, rooms, signal, onProgress }) {
   const pictures = `${base}interior/`;
   try {
-    const [gltf, common, lamp, day] = await Promise.all([
+    const [gltf, common, cab, lamp, day] = await Promise.all([
       loadCarModel(`${base}${car.id}_interior.glb`, { carId: car.id, signal, onProgress }),
       sharedPictures(pictures),
+      rooms.cab ? sharedCab(pictures) : null,
       ...['lamp', 'day'].map((k) => load(`${pictures}${car.id}_${k}.webp`, { flipY: false, colorSpace: NoColorSpace, anisotropy: 4 })),
     ]);
-    return new Saloon(car, gltf.scene, { ...common, lamp, day }, room);
+    return new Saloon(car, gltf.scene, { ...common, cab, lamp, day }, rooms);
   } catch (cause) {
     throw cause instanceof VehicleLoadError ? cause : new VehicleLoadError('network', { carId: car.id, cause });
   }

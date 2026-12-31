@@ -19,16 +19,28 @@ const HELP = {
   },
 };
 
+/** Handles and needles of the cab. The number of notches and what they are called is not known for certain (KNOWN_ISSUES.md). */
+const CAB_PARTS = [
+  { name: 'master_controller', label: '主幹制御器', max: 5, step: 1, format: (n) => (n ? `${n}段` : '切') },
+  { name: 'brake_valve', label: 'ブレーキ弁', max: 9, step: 1, format: (n) => (n ? `${n}段` : '0') },
+  { name: 'reverser', label: '逆転ハンドル', max: 2, step: 1, format: (n) => ['前', '切', '後'][n] },
+  { name: 'gauge_speed', label: '速度計', max: 140, step: 1, format: (n) => `${n} km/h` },
+  { name: 'gauge_pressure_main', label: '圧力計 (赤針)', max: 1000, step: 10, format: (n) => `${n} kPa` },
+  { name: 'gauge_pressure_brake', label: '圧力計 (黒針)', max: 1000, step: 10, format: (n) => `${n} kPa` },
+  { name: 'gauge_voltage', label: '電圧計', max: 150, step: 1, format: (n) => `${n} V` },
+];
+
 /** Where a visitor starts in a saloon. */
 const place = (id, label, x, z, turned) => ({ id, label, place: { x, z, yaw: turned ? Math.PI : 0, pitch: -0.08 } });
 const FRONT_END = place('front', '中津川方', 0, 6.3, true);
 const MIDDLE = place('middle', '中央', 0, 1.2, false);
 const REAR_END = place('rear', '名古屋方', 0, -6.3, false);
+const DRIVER = { id: 'driver', label: '運転席', place: 'driver' };
 const SALOONS = {
-  'kumoha211-5046': [place('cab', '乗務員室側', 0.05, 4.9, true), MIDDLE, REAR_END],
+  'kumoha211-5046': [DRIVER, place('cab', '乗務員室側', 0.05, 4.9, true), MIDDLE, REAR_END],
   'moha210-5046': [FRONT_END, MIDDLE, REAR_END],
   'saha211-5003': [FRONT_END, MIDDLE, REAR_END],
-  'kuha210-5315': [place('toilet', '便所側', -0.25, 6.4, true), MIDDLE, place('cab', '乗務員室側', 0.05, -4.9, false)],
+  'kuha210-5315': [place('toilet', '便所側', -0.25, 6.4, true), MIDDLE, place('cab', '乗務員室側', 0.05, -4.9, false), DRIVER],
 };
 
 /**
@@ -47,6 +59,8 @@ export function createUi({ viewer, formation, stage, placeholder }) {
   };
 
   const has = formation.capabilities;
+  const watchers = [];                   // to be told when the visitor is in another car or has moved something
+  viewer.onCarChange = viewer.onReach = () => watchers.forEach((w) => w());
   const tabs = [
     { id: 'view', label: '視点', content: viewTab() },
     placeholder ? null : { id: 'saloon', label: '車内', content: saloonTab() },
@@ -133,7 +147,7 @@ export function createUi({ viewer, formation, stage, placeholder }) {
       try {
         await viewer.enterSaloon(car, place);
         busy.textContent = '';
-        seat.textContent = '座席に座る';
+        seat.textContent = viewer.walk.posture === 'sit' ? '立つ' : '座席に座る';
         if (phone.matches) setOpen(false);
         else viewer.canvas.focus({ preventScroll: true });
       } catch (error) {
@@ -166,10 +180,39 @@ export function createUi({ viewer, formation, stage, placeholder }) {
       group('入る場所', rows, busy, inside, h('p', { class: 'hint inside-only', text: HELP[touch.matches ? 'touch' : 'desk'].walk })),
       group('客室', check('客室の蛍光灯', true, (on) => viewer.setSaloonLamps(on)), check('走行中につり革を揺らす', viewer.swayOn, (on) => viewer.setSway(on))),
       here,
+      cabGroup(),
       blindGroup(cars),
       doorGroup(),
       speedGroup(),
     ];
+  }
+
+  /** Doors, handles and needles of the cab, while the visitor is in an end car. */
+  function cabGroup() {
+    if (!formation.cars.some((c) => c.def.cab)) return null;
+    const at = () => viewer.inside.car;
+    const doors = [
+      ['partition_door', '仕切り扉'], ['crew_door_R', '乗務員室扉 海側'], ['crew_door_L', '乗務員室扉 山側'], ['front_gangway_door', '前面貫通扉'],
+    ].map(([name, label]) => {
+      const b = h('button', { type: 'button', onclick: () => viewer.swingCabDoor(at(), name, !viewer.cabDoorOpen(at(), name)).then(refresh, (error) => console.warn(error)) });
+      return { name, label, b };
+    });
+    const levers = CAB_PARTS.map(({ name, label, max, step, format }) => ({
+      name, max, row: slider({ label, max, step, format, oninput: (n) => viewer.turnHandle(at(), name, n / max) }),
+    }));
+    const root = h('div', { class: 'inside-only' }, group('乗務員室',
+      h('div', { class: 'cells' }, doors.map((d) => d.b)),
+      levers.map((l) => l.row),
+      h('p', { class: 'hint', text: 'ハンドルは画面の中でつかんでも動かせます。扉は押すと開きます。ハンドルと計器は手で動かすだけで、走行とは連動しません。' })));
+    const refresh = () => {
+      const car = at();
+      root.hidden = !car?.def.cab;
+      if (root.hidden || !car.saloon?.cab) return;
+      for (const { name, label, b } of doors) b.textContent = `${label}を${viewer.cabDoorOpen(car, name) ? '閉める' : '開ける'}`;
+      for (const { name, max, row } of levers) row.set(Math.round(car.saloon.cab.value(name) * max));
+    };
+    watchers.push(refresh);
+    return root;
   }
 
   /** Doors to the next cars and window blinds of the car the visitor is in. The same things answer to a tap in the picture. */
@@ -191,8 +234,7 @@ export function createUi({ viewer, formation, stage, placeholder }) {
         b.textContent = `${end.label}を${open ? '閉める' : '開ける'}`;
       }
     };
-    viewer.onCarChange = refresh;
-    viewer.onReach = refresh;
+    watchers.push(refresh);
     return h('div', { class: 'inside-only' }, group('この車両', number, doorRow,
       h('div', { class: 'field' }, h('span', { text: '窓の日よけ' }), h('div', { class: 'cells' }, blind('すべて上げる', 0), blind('半分', 0.5), blind('すべて下げる', 1))),
       h('p', { class: 'hint', text: '画面の中の貫通扉や窓を押しても動きます。日よけは押した高さで止まります。貫通扉を開ければ、隣の車両へ歩いて移れます。' })));

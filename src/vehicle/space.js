@@ -3,12 +3,18 @@
 const SEAT_FRONT = 0.83;                // front edge of the long seats, distance from the car axis
 const WALL = 1.36;
 const PASSAGE = 0.36;                   // free half width in the passage to the next car
+const PARTITION = [8.24, 8.28];         // wall between saloon and cab
+const DRIVER_EYE = 1.57;                // of a driver on the seat, above the floor
 
 /**
  * @param {object} interior contents of data/interior.json
  * @param {string} carId
- * @returns {{floor: number, x: [number, number], z: [number, number], blocks: number[][], seats: {x: number, z: number, yaw: number}[], doors: {front?: number[], rear?: number[]}}}
- *   blocks: [x0, x1, z0, z1]; doors: what a shut gangway door blocks, by end; yaw: direction of view of somebody sitting there, 0 = -z, positive to the left
+ * @returns {{floor: number, x: [number, number], z: [number, number], blocks: number[][], seats: Seat[], doors: {front?: number[], rear?: number[], cab?: number[]},
+ *   cab: null | {end: 1 | -1, z: number, doorX: number[], leaves: Record<string, number[]>}}}
+ *   blocks: [x0, x1, z0, z1]; doors: what a shut door blocks, by end, and the door to the cab; cab.end: 1 = the cab is at the 中津川 end;
+ *   cab.z: the partition; cab.leaves: what the leaves of the hinged doors block when they stand open
+ * @typedef {{x: number, z: number, yaw: number, eye?: number, room?: 'cab', stand?: {x: number, z: number}}} Seat
+ *   yaw: direction of view of somebody sitting there, 0 = -z, positive to the left; eye: above the floor; stand: where he gets up to
  */
 export function saloonSpace(interior, carId) {
   const car = interior.cars[carId];
@@ -41,5 +47,28 @@ export function saloonSpace(interior, carId) {
     doors[end] = [-PASSAGE, PASSAGE, ...[z[i] + out * 0.06, z[i] + out * 0.11].sort((p, q) => p - q)];
     z[i] = out * 10.8;
   }
-  return { floor: interior.section.floorY.value, x: [-WALL, WALL], z, blocks, seats, doors };
+  let cab = null;
+  if (car.cab) {
+    // Written in a frame whose cab points to +z; the other end is the same, turned round.
+    const room = interior.cabRoom;
+    const q = car.cab === 'front' ? 1 : -1;
+    const turn = ([x0, x1, z0, z1]) => [Math.min(q * x0, q * x1), Math.max(q * x0, q * x1), Math.min(q * z0, q * z1), Math.max(q * z0, q * z1)];
+    const [d0, d1] = interior.cabWall.doorX.value.map((v) => -v).reverse();
+    const wall = room.frontWallZ.value;
+    const { desk, assist, seat } = Object.fromEntries(['desk', 'assist', 'seat'].map((k) => [k, room[k].value]));
+    blocks.push(...[
+      [d1, 1.6, ...PARTITION], [-1.6, d0, ...PARTITION],
+      [0.44, 1.6, desk.front, wall], [-1.6, -assist.x[0], assist.front, wall],
+      [seat.x - 0.215, seat.x + 0.215, seat.z - 0.2, seat.z + 0.2],
+    ].map(turn));
+    doors.cab = turn([d0, d1, ...PARTITION]);
+    seats.push({ x: q * seat.x, z: q * (seat.z + 0.04), yaw: q > 0 ? Math.PI : 0, eye: DRIVER_EYE, room: 'cab', stand: { x: q * 0.12, z: q * 8.78 } });
+    const hinge = d0 - 0.01;
+    cab = {
+      end: q, z: q * PARTITION[1], doorX: turn([d0, d1, 0, 0]).slice(0, 2),
+      leaves: { partition_door: turn([hinge - 0.03, hinge + 0.05, PARTITION[1], 8.95]), front_gangway_door: turn([-0.43, -0.32, 9.08, wall]) },
+    };
+    z[q > 0 ? 1 : 0] = q * wall;
+  }
+  return { floor: interior.section.floorY.value, x: [-WALL, WALL], z, blocks, seats, doors, cab };
 }

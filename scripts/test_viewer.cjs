@@ -1,5 +1,5 @@
 // Drives the built site in a headless browser and checks that each control does what it says.
-//   npm run build && node scripts/test_viewer.cjs [desk|sign|phone|inside] [outDir]
+//   npm run build && node scripts/test_viewer.cjs [desk|sign|phone|inside|cab] [outDir]
 const path = require('path');
 const { devices } = require('playwright');
 const { openSite } = require('./open_site.cjs');

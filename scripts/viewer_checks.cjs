@@ -248,3 +248,92 @@ exports.inside = async ({ page, click, tab, settle, shot, ok }) => {
   const [near, far] = [await seenFrom(5), await seenFrom(30)];
   ok('furnished saloon only close by', near[0] && !near[1] && !far[0] && far[1], `${near} | ${far}`);
 };
+
+/** The driver's cab, blinds of the windows, and walking from car to car. */
+exports.cab = async ({ page, click, tab, slide, settle, shot, ok }) => {
+  const now = () => state(page, () => {
+    const { viewer } = window.k20;
+    const { saloon, id } = viewer.inside.car;
+    return {
+      car: id, at: viewer.walk.at.toArray().map((n) => +n.toFixed(2)), eye: viewer.walk.eye, posture: viewer.walk.posture, inCab: viewer.walk.inCab,
+      parts: Object.fromEntries([...(saloon.cab?.parts ?? [])].map(([n, p]) => [n, +p.value.toFixed(2)])),
+      shades: saloon.shades.map((s) => +s.down.toFixed(2)), gangways: Object.fromEntries(Object.entries(saloon.gangways).map(([e, g]) => [e, +g.open.toFixed(2)])),
+    };
+  });
+  // What a hand has set in motion is finished at once: frames are slow here.
+  const finish = () => state(page, () => { const v = window.k20.viewer; for (const m of v.moves.values()) { m.at = m.to; m.apply(m.at); } v.onReach(); });
+  const walk = (x, y, s) => state(page, ([a, b, t]) => { const w = window.k20.viewer.walk; w.setStick(a, b); for (let i = 0; i < t * 30; i++) w.update(1 / 30); w.setStick(0, 0); w.velocity.set(0, 0, 0); }, [x, y, s]);
+  const look = (yaw, pitch = 0) => state(page, ([a, b]) => { const w = window.k20.viewer.walk; w.euler.set(b, a, 0); w.look(0, 0); }, [yaw, pitch]);
+  await tab('車内');
+  await page.getByRole('button', { name: 'クハ210-5315 運転席に入る' }).click();
+  await page.waitForFunction(() => window.k20.viewer.mode === 'walk', null, { timeout: 60000 });
+  await settle();
+  const seat = await now();
+  ok('on the driver\'s seat', seat.inCab && seat.posture === 'sit' && seat.eye > 1.5 && seat.at[0] < -0.8, JSON.stringify(seat.at));
+  await shot('desk');
+
+  // Handles: a drag takes them from notch to notch, a tap moves them by one, the sliders do the same.
+  await look(0, -0.5); await settle();
+  const tip = (name) => state(page, (n) => {
+    const v = window.k20.viewer; const { cab } = v.inside.car.saloon;
+    const p = cab.tip(n, cab.value(n), v.camera.position.clone()).project(v.camera); const r = v.canvas.getBoundingClientRect();
+    return [r.left + ((p.x + 1) / 2) * r.width, r.top + ((1 - p.y) / 2) * r.height];
+  }, name);
+  const [x, y] = await tip('master_controller');
+  await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x, y + 70, { steps: 5 }); await page.mouse.up(); await finish();
+  const pulled = (await now()).parts.master_controller;
+  ok('handle follows the pointer', pulled >= 0.6 && Math.abs(pulled * 5 - Math.round(pulled * 5)) < 1e-6 && Math.abs((await now()).at[0] - seat.at[0]) < 0.01, `${pulled}`);
+  await slide('ブレーキ弁', 4); await slide('速度計', 70); await finish();
+  const set = (await now()).parts;
+  ok('sliders turn handle and needle', Math.abs(set.brake_valve - 4 / 9) < 0.01 && set.gauge_speed === 0.5, `${set.brake_valve} ${set.gauge_speed}`);
+
+  // Pilot lamp and door display.
+  const lamps = () => state(page, () => window.k20.formation.cars.filter((c) => c.saloon?.cab).map(({ saloon: { cab } }) => [cab.closedLamp[0].material.emissiveIntensity > 0, cab.monitors.filter((m) => m.node.visible).map((m) => m.car)]).flat());
+  const run = (act) => state(page, (a) => { const { formation } = window.k20; formation[a]('R'); for (let i = 0; i < 240; i++) formation.update(1 / 60, { speed: 0 }); }, act);
+  const shut = await lamps(); await run('openDoors'); const open = await lamps(); await run('closeDoors'); const again = await lamps();
+  ok('pilot lamp and door display', shut[0] && !shut[1].length && !open[0] && [1, 2, 3, 4].every((n) => open[1].includes(n)) && again[0], JSON.stringify([shut, open, again]));
+
+  // Doors of the cab; the outer face turns with the inner one.
+  await click('乗務員室扉 海側を開ける'); await finish(); await click('前面貫通扉を開ける'); await finish();
+  const leaves = await state(page, () => { const { car } = window.k20.viewer.inside; return ['crew_door_R', 'front_gangway_door', 'crew_door_L'].map((n) => +car.root.getObjectByName(n).rotation.y.toFixed(2)); });
+  ok('doors of the cab open', Math.abs(leaves[0]) > 1.4 && Math.abs(leaves[1]) > 1.4 && leaves[2] === 0, leaves.join());
+  await shot('doors');
+  await click('乗務員室扉 海側を閉める'); await click('前面貫通扉を閉める'); await finish();
+  await click('立つ');
+  const up = await now();
+  ok('gets up beside the seat', up.inCab && Math.abs(up.at[0]) < 0.3, `${up.at}`);
+  await walk(0, -1, 4);
+  ok('stops at the front', (await now()).at[2] > -9.6, `${(await now()).at}`);
+  await look(Math.PI); await walk(0, -1, 3);
+  const wall = await now();
+  await finish(); await walk(0, -1, 3);
+  const through = await now();
+  ok('door to the saloon opens and lets through', wall.at[2] < -8.3 && wall.inCab && through.at[2] > -7 && !through.inCab, `${wall.at} -> ${through.at}`);
+
+  // Window blinds.
+  await click('半分'); await finish();
+  const half = (await now()).shades;
+  await click('すべて上げる'); await finish();
+  ok('window blinds', half.length > 5 && half.every((v) => v === 0.5) && (await now()).shades.every((v) => v === 0), `${half.length}`);
+  const box = await state(page, () => {
+    const v = window.k20.viewer; const { car } = v.inside; const s = car.saloon.shades.find((q) => q.side > 0 && Math.abs(q.z) < 5);
+    v.walk.at.set(0, 1.18, s.z); v.walk.euler.set(0.1, -Math.PI / 2, 0); v.walk.look(0, 0); v.camera.updateMatrixWorld();
+    const p = v.camera.position.clone().set(1.37, (s.low + s.high) / 2, s.z).add(car.root.position).project(v.camera); const r = v.canvas.getBoundingClientRect();
+    return [r.left + ((p.x + 1) / 2) * r.width, r.top + ((1 - p.y) / 2) * r.height, car.saloon.shades.indexOf(s)];
+  });
+  await page.mouse.click(box[0], box[1]); await finish();
+  const tapped = (await now()).shades[box[2]];
+  ok('a tap draws one blind', Math.abs(tapped - 0.5) < 0.06, `${tapped}`);
+
+  // Into the next car.
+  await state(page, () => { const v = window.k20.viewer; v.walk.at.set(0, 1.18, 8.9); v.walk.euler.set(0, Math.PI, 0); v.walk.look(0, 0); });
+  await walk(0, -1, 2);
+  const door = await now();
+  await page.waitForFunction(() => window.k20.viewer.gangwayDoorOpen(window.k20.viewer.inside.car, 'front'), null, { timeout: 90000 });
+  await finish(); await walk(0, -1, 1.2);
+  const next = await now();
+  ok('walks into the next car', door.car === 'kuha210-5315' && door.at[2] < 9.6 && next.car === 'saha211-5003' && next.at[2] < -8, `${door.at} -> ${next.car} ${next.at}`);
+  await finish(); await walk(0, -1, 2); await finish(); await walk(0, -1, 2);
+  await settle(); await shot('next');
+  ok('its own door opens as well', (await now()).at[2] > -9, `${(await now()).at}`);
+};

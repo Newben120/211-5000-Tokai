@@ -86,6 +86,13 @@ export class Formation {
   /** Put the doors in a position at once. @param {'L' | 'R' | 'both'} side L = +x, R = -x @param {number} open 0..1 */
   setDoors(side, open) {
     for (const s of side === 'both' ? ['L', 'R'] : [side]) this.doors.set(s, open);
+    this.showDoorState();
+  }
+
+  /** Door display and pilot lamp in both cabs. Call it after a cab was loaded. */
+  showDoorState() {
+    const open = this.cars.filter((car) => [...car.opening.values()].some((v) => v > 0)).map((car) => car.def.index);
+    for (const car of this.cars) car.saloon?.cab?.showDoors(open);
   }
 
   /**
@@ -126,6 +133,7 @@ export class Formation {
     const d = this.displays.update(dt);
     const step = Math.min(dt, 0.1);                         // time without frames does not count for what moves
     const doors = this.doors.update(step);
+    if (doors) this.showDoorState();
     let sway = false;
     for (const car of this.cars) if (car.saloon) sway = car.saloon.update(step, state.motion) || sway;
     return { active: d.active || speed !== 0 || doors || sway, changed: d.changed || speed !== 0 || doors || sway, doors, nextIn: d.nextIn };

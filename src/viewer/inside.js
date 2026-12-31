@@ -5,6 +5,7 @@ const PROBES = [6.5, 0, -6.5];           // places along the car where reflectio
 const AHEAD = 7;                         // the next car is loaded when the visitor comes this close to the door that leads there
 const PROBE_Y = 2.45;
 const HALF = [1.5, 10];                  // half width and half length of a body, metres
+const CAB = { y: 2.5, z: 8.95, near: 7 };  // place where the reflections of a cab are taken; from how far away they are needed
 const NEAR = 10;                         // beyond this distance a car shows the plain interior of its body
 const UNSEEN = /^(bogie_|coupler_|roof$|underfloor$)/;   // parts of a car that nobody sees from inside it
 const SMALL = /^(decal_|display_|side_|window_|door_|crew_|front_|headlight|taillight|gangway_front|skirt)/;   // nor those of the next car
@@ -30,10 +31,16 @@ export class Inside {
     return this.spaces.get(car.id);
   }
 
+  #rooms(car) {
+    const { cab, interior: { z } } = this.interior.cars[car.id];
+    const front = this.interior.cabRoom.frontWallZ.value;
+    return { saloon: z, ...(cab && { cab: cab === 'front' ? [z[1], front] : [-front, z[0]] }) };
+  }
+
   /** Load the saloon of a car once. @returns {Promise<import('../vehicle/index.js').Saloon>} */
   ensure(car, onProgress) {
     if (!this.loading.has(car.id)) {
-      const work = loadSaloon(car, { base: this.base, room: this.interior.cars[car.id].interior.z, onProgress }).then((saloon) => {
+      const work = loadSaloon(car, { base: this.base, rooms: this.#rooms(car), onProgress }).then((saloon) => {
         car.setSaloon(saloon);
         this.ready.push(car);
         saloon.setLamps(this.lampsOn);
@@ -102,16 +109,30 @@ export class Inside {
       if (!car.root.visible) continue;
       const z = camera.position.z - car.root.position.z;
       const away = Math.hypot(Math.max(Math.abs(camera.position.x) - HALF[0], 0), Math.max(Math.abs(z) - HALF[1], 0));
-      const near = away < (car.saloon.root.visible ? NEAR + 1 : NEAR);
+      const far = car.saloon.cab?.isOpen ? NEAR * 3 : NEAR;     // through an open door of the cab the plain interior would show
+      const near = away < (car.saloon.root.visible ? far + 1 : far);
       if (near !== car.saloon.root.visible) car.showSaloon(near);
       if (!near) continue;
       car.saloon.thin(z);
+      this.#cab(car, z);
       const now = this.shown.get(car.id);
       let best = PROBES.reduce((b, p, i) => (Math.abs(p - z) < Math.abs(PROBES[b] - z) ? i : b), 0);
       if (now !== undefined && Math.abs(PROBES[now] - z) < 3.9) best = now;      // no flicker half way between two places
       if (best === now) continue;
       this.#use(car, best);
     }
+  }
+
+  /** Reflections of the cab are taken when somebody is near enough to see them. */
+  #cab(car, z) {
+    const { cab, cabRoom } = car.saloon;
+    if (!cab) return;
+    const key = `${car.id}/cab`;
+    const side = Math.sign(cabRoom.max.z);
+    if (this.probes.has(key) || z * side < CAB.z - CAB.near) return;
+    const at = new Vector3(0, CAB.y, side * CAB.z);
+    this.probes.set(key, this.#take(car, at));
+    car.saloon.setProbe(this.probes.get(key).texture, at, 'cab');
   }
 
   #use(car, i) {

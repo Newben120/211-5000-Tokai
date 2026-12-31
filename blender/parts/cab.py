@@ -153,12 +153,14 @@ class Cab:
         k = lining(1.5) - .012
         S.sheet([(-lining(FLOOR), FLOOR), (lining(FLOOR), FLOOR), (k, 1.6), (XW - .02, 1.95), (XW - .02, yb + .02), (-(XW - .02), yb + .02), (-(XW - .02), 1.95), (-k, 1.6)], 0, 'im_cab_wall', [gate, *holes])
         # way to the front door: steel all round, rubber at its edge
-        zi = CAB_Z - .046
+        zi = CAB_Z - .020
         for q in (1, -1):
             S.sheet_x(q * g, -(zi - ZF), .002, g0, g1, -q, 'im_steel')
         S.box((0, g0 + .001, -(zi - ZF) / 2), (2 * g, .006, zi - ZF), 'im_plate')
         S.box((0, g1 - .001, -(zi - ZF) / 2), (2 * g, .004, zi - ZF), 'im_steel')
         T.loft((0, (g0 + g1) / 2, 2 * g, g1 - g0, .085), [(.016, .001), (.014, .009), (.002, .010), (-.004, .002), (-.004, -.02)], 'im_rubber')
+        zs = ZF - CAB_Z + .0205                                   # strip that the door shuts against
+        T.loft((0, 2.115, .716, 1.866, .085), [(.002, zs), (-.020, zs + .0004)], 'im_rubber')
         for q in (1, -1):                                        # sills of the windscreens
             x0, x1 = (.50, 1.36)
             y = 2.40 if q > 0 else 1.965

@@ -179,7 +179,7 @@ export class Car {
       if (leaf) leaf.visible = !(furnished && this.saloon.gangways[end]);
     }
     this.root.getObjectByName('interior_provisional')?.traverse((o) => {
-      if (o.isMesh && (/^mat_interior_/.test(o.material.name) || o.material.name === 'mat_paint_cab_panel')) o.visible = !furnished;
+      if (o.isMesh) o.visible = !furnished;
     });
   }
 
@@ -196,6 +196,15 @@ export class Car {
   /** Sliding door to the next car; only a loaded saloon has one that moves. @param {'front' | 'rear'} end @param {number} open 0..1 */
   setGangwayDoor(end, open) {
     this.saloon?.setGangwayDoor(end, open);
+  }
+
+  /**
+   * Turn something in the driver's cab: 'partition_door', 'crew_door_L', 'crew_door_R', 'front_gangway_door', 'master_controller',
+   * 'brake_valve', 'reverser', 'gauge_speed', 'gauge_pressure_main', 'gauge_pressure_brake', 'gauge_voltage'.
+   * Only a loaded saloon has them. @param {string} name @param {number} value 0..1
+   */
+  setCabPart(name, value) {
+    this.saloon?.cab?.set(name, value);
   }
 
   /** The panes of the body are tinted for the view from outside; somebody inside looks through one of them only. */
