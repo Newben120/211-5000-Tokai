@@ -19,7 +19,7 @@ const GROUND_Y = -0.62;
 const NEAR_TILES = 7; // tiles with loose stones in close views
 
 /** Small deterministic generator, so every visit shows the same stones. */
-function random(seed) {
+export function random(seed) {
   let s = seed;
   return () => {
     s = (s + 0x6d2b79f5) | 0;
@@ -30,7 +30,7 @@ function random(seed) {
 }
 
 /** Tiling crushed-stone colour and normal maps: many-sided stones laid over each other in random order. */
-function stoneMaps(size, cells, seed, tints, contrast = 1) {
+export function stoneMaps(size, cells, seed, tints, contrast = 1) {
   const rnd = random(seed);
   const height = new Float32Array(size * size);
   const tone = new Float32Array(size * size * 3).fill(0.42 - 0.18 * contrast);
@@ -306,16 +306,23 @@ export class Track {
     this.instanced = [sleepers, fastenings, this.stones];
   }
 
+  /** @param {number} tiles how many tiles of loose stones to draw around the camera, odd */
+  setStones(tiles) {
+    this.stones.count = Math.min(tiles, NEAR_TILES);
+    this.detailTile = undefined;
+  }
+
   /** Lay the loose stones around a position on the track; null removes them (distant views do not resolve them). */
   setDetail(z) {
     this.stones.visible = z !== null;
     if (z === null) return;
-    const first = Math.round(z / TILE) - (NEAR_TILES - 1) / 2;
+    const { count } = this.stones;
+    const first = Math.round(z / TILE) - (count - 1) / 2;
     if (first === this.detailTile) return;
     this.detailTile = first;
     const matrix = new Matrix4();
     // Tiles start on a sleeper boundary, as LENGTH is a multiple of TILE counted from the end of the track.
-    for (let i = 0; i < NEAR_TILES; i++) this.stones.setMatrixAt(i, matrix.makeTranslation(0, 0, (first + i) * TILE));
+    for (let i = 0; i < count; i++) this.stones.setMatrixAt(i, matrix.makeTranslation(0, 0, (first + i) * TILE));
     this.stones.instanceMatrix.needsUpdate = true;
   }
 

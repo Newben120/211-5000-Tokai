@@ -89,6 +89,14 @@ export class Shading {
       }`);
   }
 
+  /** The platform: the train stands close to its edge, and little light gets under the slabs. */
+  applyToPlatform(material) {
+    patch(material, 'shade-platform', {}, '', /* glsl */ `
+      float off = abs(vShadeWorld.x);
+      float shade = 1.0 - 0.45 * smoothstep(3.4, 1.55, off) * smoothstep(1.02, 1.08, vShadeWorld.y);
+      shade *= mix(1.0, mix(0.28, 0.5, smoothstep(0.9, -0.5, vShadeWorld.y)), step(vShadeWorld.y, 0.95) * step(off, 2.2));`);
+  }
+
   /** Vehicle materials take the under-floor shading; the interior receives little sky light. */
   applyToVehicle(material) {
     if (material.transparent && /^mat_(glass|lens)/.test(material.name)) {

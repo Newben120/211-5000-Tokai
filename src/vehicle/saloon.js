@@ -318,9 +318,9 @@ export class Saloon {
     mesh.removeFromParent();
   }
 
-  /** Leave out the small parts of lengths that are far away. @param {number} z the eye, in the frame of the car */
-  thin(z) {
-    for (const l of this.lengths) l.mesh.visible = Math.max(l.z[0] - z, z - l.z[1]) < FAR;
+  /** Leave out the small parts of lengths that are far away. @param {number} z the eye, in the frame of the car @param {number} [reach] factor on the distance */
+  thin(z, reach = 1) {
+    for (const l of this.lengths) l.mesh.visible = Math.max(l.z[0] - z, z - l.z[1]) < FAR * reach;
   }
 
   #material(source, picture, own, zoneName) {

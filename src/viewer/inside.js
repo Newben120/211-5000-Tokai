@@ -79,6 +79,16 @@ export class Inside {
     this.forgetProbes();
   }
 
+  /** @param {{parts: number, probe: number}} quality see quality.js */
+  setQuality(quality) {
+    if (this.quality && quality.probe !== this.quality.probe) {
+      this.cube?.dispose();
+      this.cube = this.eye = null;
+      this.forgetProbes();
+    }
+    this.quality = quality;
+  }
+
   /** Lamps in the ceilings of both cabs. */
   setCabLamp(on) {
     this.cabLampOn = on;
@@ -122,7 +132,7 @@ export class Inside {
       const near = away < (car.saloon.root.visible ? far + 1 : far);
       if (near !== car.saloon.root.visible) car.showSaloon(near);
       if (!near) continue;
-      car.saloon.thin(z);
+      car.saloon.thin(z, this.quality?.parts);
       this.#cab(car, z);
       const now = this.shown.get(car.id);
       let best = PROBES.reduce((b, p, i) => (Math.abs(p - z) < Math.abs(PROBES[b] - z) ? i : b), 0);
@@ -154,7 +164,7 @@ export class Inside {
 
   #take(car, at) {
     const { renderer, scene } = this;
-    this.cube ??= new WebGLCubeRenderTarget(256, { type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter });
+    this.cube ??= new WebGLCubeRenderTarget(this.quality?.probe ?? 256, { type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter });
     this.eye ??= new CubeCamera(0.05, 200, this.cube);
     this.pmrem ??= new PMREMGenerator(renderer);
     this.eye.position.copy(at).add(car.root.position);

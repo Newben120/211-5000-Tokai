@@ -174,6 +174,17 @@ export class Lighting {
     this.setFocus(this.focus.z, this.focus.half, true);
   }
 
+  /** @param {number} size width of the shadow map in pixels */
+  setShadowSize(size) {
+    const { shadow } = this.key;
+    const width = Math.min(size, this.renderer.capabilities.maxTextureSize);
+    if (shadow.mapSize.width === width) return;
+    shadow.mapSize.set(width, width / 2);
+    shadow.map?.dispose();
+    shadow.map = null;                   // made anew at the next frame
+    this.renderer.shadowMap.needsUpdate = true;
+  }
+
   /** Expose for the saloon (the world outside gets brighter, as on a photograph) or for the train in the open. */
   setInside(inside) {
     this.isInside = inside;

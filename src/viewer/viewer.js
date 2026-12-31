@@ -6,6 +6,8 @@ import { FlyControls } from './fly.js';
 import { Halos } from './halos.js';
 import { Inside } from './inside.js';
 import { Lighting, LIGHTING } from './lighting.js';
+import { Platform } from './platform.js';
+import { QUALITY, QualityGuide, storedQuality, storeQuality } from './quality.js';
 import { Ride } from './ride.js';
 import { Shading } from './shading.js';
 import { Track } from './track.js';
@@ -23,12 +25,14 @@ const BED_Y = -0.2; // below this the camera is under the track bed and the bed 
 export class Viewer {
   /**
    * @param {{canvas: HTMLCanvasElement, compact: boolean, reducedMotion: boolean, models: string, interior: object}} options
-   *   compact = phone-sized device; models = folder of the car models; interior = data/interior.json
+   *   compact = phone-sized device: starts at a lower quality; models = folder of the car models; interior = data/interior.json
    */
   constructor({ canvas, compact, reducedMotion, models, interior }) {
     this.canvas = canvas;
     this.reducedMotion = reducedMotion;
-    this.maxPixelRatio = compact ? 1.5 : 2;
+    this.guide = new QualityGuide(compact ? 'mid' : 'high');
+    this.qualityId = storedQuality();
+    this.quality = QUALITY[this.qualityId] ?? QUALITY[this.guide.level];
     this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.toneMapping = NeutralToneMapping;
     this.renderer.shadowMap.enabled = true;
@@ -40,11 +44,12 @@ export class Viewer {
     this.camera = new PerspectiveCamera(FOV, 1, 0.1, 500);
     this.camera.position.set(-40, 14, 70);
 
-    this.lighting = new Lighting(this.renderer, this.scene, { shadowSize: compact ? 2048 : 4096 });
+    this.lighting = new Lighting(this.renderer, this.scene, { shadowSize: this.quality.shadow });
     this.shading = new Shading(this.renderer);
     this.track = new Track({ textureSize: compact ? 512 : 1024, stones: compact ? 1100 : 2600, prepareMaterial: (m) => this.shading.applyToGround(m) });
     this.halos = new Halos();
-    this.scene.add(this.track.group, this.halos.group);
+    this.platform = new Platform({ prepareMaterial: (m) => this.shading.applyToPlatform(m) });
+    this.scene.add(this.track.group, this.platform.group, this.halos.group);
 
     this.orbit = new OrbitControls(this.camera, canvas);
     Object.assign(this.orbit, {
@@ -98,12 +103,33 @@ export class Viewer {
     this.box = new Box3();
 
     this.setLighting('neutral');
+    this.#applyQuality(this.quality);
     this.resizeObserver = new ResizeObserver(() => {
       this.#refit();
       this.resize();
     });
     this.resizeObserver.observe(canvas.parentElement);
     this.resize();
+  }
+
+  // ---- Picture quality ----
+
+  /** @param {'auto' | 'low' | 'mid' | 'high' | 'max'} id kept for later visits */
+  setQuality(id) {
+    this.qualityId = id;
+    storeQuality(id);
+    this.guide.reset();
+    this.scale = 1;
+    this.#applyQuality(QUALITY[id] ?? QUALITY[this.guide.level]);
+    this.resize();
+  }
+
+  #applyQuality(quality) {
+    this.quality = quality;
+    this.lighting.setShadowSize(quality.shadow);
+    this.inside.setQuality(quality);
+    this.track.setStones(quality.stones);
+    this.invalidate();
   }
 
   // ---- Contents ----
@@ -127,10 +153,22 @@ export class Viewer {
   vehicleChanged({ contact = false } = {}) {
     if (contact) {
       this.scene.updateMatrixWorld();
-      this.shading.update(this.scene, [this.track.group, this.lighting.group, this.halos.group]);
+      this.shading.update(this.scene, [this.track.group, this.platform.group, this.lighting.group, this.halos.group]);
       this.box.makeEmpty();
       for (const car of this.formation.cars) if (car.root.visible) this.box.union(car.bounds() ?? new Box3());
     }
+    this.renderer.shadowMap.needsUpdate = true;
+    this.invalidate();
+  }
+
+  /** A plain platform beside the train. @param {null | 'L' | 'R'} side L = 山側, R = 海側 */
+  setPlatform(side) {
+    this.platform.setSide(side);
+    this.#platformChanged();
+  }
+
+  #platformChanged() {
+    this.inside.forgetProbes();
     this.renderer.shadowMap.needsUpdate = true;
     this.invalidate();
   }
@@ -502,7 +540,7 @@ export class Viewer {
   resize() {
     const { clientWidth: w, clientHeight: h } = this.canvas.parentElement;
     if (!w || !h) return;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.maxPixelRatio) * this.scale);
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.quality.pixels) * this.scale);
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.#updateLens();
@@ -562,8 +600,9 @@ export class Viewer {
       active ||= riding;
       if (speed) {
         if (!this.reducedMotion) this.track.scroll(speed * step);
+        this.platform.scroll(this.reducedMotion ? 1000 : speed * step);
         active = true;
-      }
+      } else if (this.platform.arrive()) this.#platformChanged();
       active ||= r.active;
       this.dirty ||= r.changed;
       nextIn = r.nextIn;
@@ -574,10 +613,14 @@ export class Viewer {
     else if (!this.frame && nextIn < Infinity) this.timer = setTimeout(() => { this.frame ||= requestAnimationFrame((t) => this.#tick(t)); }, nextIn * 1000 + 20);
   }
 
-  /** Lower the resolution while a slow device is moving, and restore it for the still image. */
+  /** Lower the resolution while a slow device is moving, and restore it for the still image. A chosen quality stays as it is. */
   #adapt(dt, moving) {
     clearTimeout(this.sharpen);
-    if (moving && dt > 0 && dt < 0.5) {
+    if (this.qualityId === 'auto' && moving && dt > 0 && dt < 0.5) {
+      if (this.guide.frame(dt, this.scale <= 0.5)) {
+        this.#applyQuality(QUALITY[this.guide.level]);
+        this.resize();
+      }
       this.slow = dt > 0.045 ? this.slow + 1 : 0;
       if (this.slow > 5 && this.scale > 0.5) {
         this.slow = 0;
@@ -608,6 +651,7 @@ export class Viewer {
     // From below the track there is nothing to shade the floor, and the ground's light is brought up for inspection.
     const below = p.y < BED_Y;
     track.group.visible = !below;
+    this.platform.prepare(p);
     this.shading.uniforms.underStrength.value = below ? 0 : lighting.mode.under;
     this.scene.environmentIntensity = lighting.mode.env * (below ? 1.7 : 1);
     lighting.sky.position.copy(p);
@@ -663,6 +707,7 @@ export class Viewer {
     this.formation?.dispose();
     this.halos.dispose();
     this.track.dispose();
+    this.platform.dispose();
     this.shading.dispose();
     this.lighting.dispose();
     this.renderer.dispose();

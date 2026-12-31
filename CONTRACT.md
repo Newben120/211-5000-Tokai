@@ -122,6 +122,8 @@ cab                             先頭車のみ
 | `Viewer.turnHandle(car, 名前, 0..1)` | ハンドルと計器の針。ハンドルは一番近い段で止まる |
 | `Car.setCabPart(名前, 0..1)` ほか `Car.setWindowBlind` / `setGangwayDoor` | 位置を直接決める (運転シミュレーター用) |
 | `Viewer.setCabLamp(on)` / `Saloon.setCabLamp(on)` | 乗務員室の灯 (両先頭車)。最初は消えている。客室の蛍光灯とは別 |
+| `Viewer.setQuality(id)` | 画質。`auto` / `low` / `mid` / `high` / `max` (`src/viewer/quality.js`)。`auto` は端末に合わせて始め、描画の速さで上下する。ほかは選んだまま変えない。選んだ値はブラウザに残る |
+| `Viewer.setPlatform(side)` | 簡易ホーム。`null` / `'R'` (海側) / `'L'` (山側)。4両分、高さ 1.10 m、縁は軌道中心から 1.56 m (`src/viewer/platform.js`)。走行を始めると後ろへ流れ、停車すると戻る。カメラが縁より下に入ると描かない。車両とは別の部品で、GLB には含めない |
 | `Formation.showDoorState()` | 両運転台の扉の表示と戸閉灯を、今の扉の状態に合わせる。扉が動いた時は自動 |
 
 ### 視点とホーム

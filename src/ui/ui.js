@@ -1,4 +1,5 @@
 import { LIGHTING } from '../viewer/lighting.js';
+import { QUALITY } from '../viewer/quality.js';
 import { CAB_VIEWS, PART_VIEWS, TARGET_VIEWS } from '../viewer/views.js';
 import { choice, group, h, icon, slider, uid } from './dom.js';
 
@@ -64,7 +65,7 @@ export function createUi({ viewer, formation, stage, placeholder }) {
   const tabs = [
     { id: 'view', label: '視点', content: viewTab() },
     placeholder ? null : { id: 'saloon', label: '車内', content: saloonTab() },
-    { id: 'light', label: '照明', content: lightTab() },
+    { id: 'light', label: '照明・画質', content: lightTab() },
     has.displaySide || has.displayFront ? { id: 'display', label: '表示器', content: displayTab() } : null,
     { id: 'device', label: '機器', content: deviceTab() },
   ].filter((t) => t?.content);
@@ -124,6 +125,11 @@ export function createUi({ viewer, formation, stage, placeholder }) {
       showMode(id);
     };
     showMode('orbit');
+    const platform = choice({
+      label: 'ホームの位置', value: 'none',
+      options: [{ id: 'none', label: 'なし' }, ...SIDES],
+      onchange: (id) => viewer.setPlatform(id === 'none' ? null : id),
+    });
 
     return [
       group('車両', cars.root, only),
@@ -131,6 +137,7 @@ export function createUi({ viewer, formation, stage, placeholder }) {
       partsGroup,
       cabs.length ? group('先頭部', cabs.map((c) => row(c, (v) => () => viewer.applyView(v.id, null)))) : null,
       group('カメラ', mode.root, help),
+      group('ホーム', platform.root, h('p', { class: 'hint', text: '4両分の簡単なホームです。実在の駅ではありません。走行を始めると後ろへ流れ、停車すると戻ります。' })),
     ];
   }
 
@@ -294,7 +301,15 @@ export function createUi({ viewer, formation, stage, placeholder }) {
       options: Object.entries(LIGHTING).map(([id, m]) => ({ id, label: m.label })),
       onchange: (id) => viewer.setLighting(id),
     });
-    return [group('照明', modes.root, h('p', { class: 'hint', text: '中立検証は色のない均一な照明です。塗色と形状の確認に使います。' }))];
+    const quality = choice({
+      label: '画質', value: viewer.qualityId,
+      options: [{ id: 'auto', label: '自動' }, ...Object.entries(QUALITY).map(([id, q]) => ({ id, label: q.label }))],
+      onchange: (id) => viewer.setQuality(id),
+    });
+    return [
+      group('照明', modes.root, h('p', { class: 'hint', text: '中立検証は色のない均一な照明です。塗色と形状の確認に使います。' })),
+      group('画質', quality.root, h('p', { class: 'hint', text: '「自動」は端末の速さに合わせます。動きが重いときは低い方を選んでください。' })),
+    ];
   }
 
   // ---- 表示器 ----

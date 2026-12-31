@@ -51,6 +51,18 @@ exports.desk = async ({ page, click, tab, slide, settle, shot, moved, ok }) => {
   await slide('速度', 0);
   ok('wheels turn on all cars', w1.every((a, i) => Math.abs(a - w0[i]) > 0.01));
   await tab('視点');
+  const platform = () => state(page, () => { const { platform: p } = window.k20.viewer; return [p.group.visible, p.side, +p.group.position.z.toFixed(1)]; });
+  await groupRow('側面', '海側');
+  await page.getByRole('radiogroup', { name: 'ホームの位置' }).getByRole('radio', { name: '海側', exact: true }).check();
+  await settle();
+  ok('platform on the sea side', (await platform()).join() === 'true,R,0', (await platform()).join());
+  await shot('platform');
+  await groupRow('床下', '海側');
+  await settle();
+  ok('platform does not hide the parts under the floor', !(await platform())[0]);
+  await page.getByRole('radiogroup', { name: 'ホームの位置' }).getByRole('radio', { name: 'なし', exact: true }).check();
+  ok('platform taken away', !(await platform())[0]);
+  await tab('視点');
   await moved('back to side view', () => groupRow('側面', '海側'));
   await page.getByRole('radio', { name: /^クモハ211-5046/ }).check();
   await shot('open');
@@ -115,17 +127,28 @@ exports.sign = async ({ page, click, option, tab, settle, shot, ok }) => {
   await option('中津川方の灯火', '前照灯'); await option('名古屋方の灯火', '尾灯');
   await tab('視点');
   await page.getByRole('button', { name: '中津川方 斜め', exact: true }).click();
-  await tab('照明');
+  await tab('照明・画質');
   for (const [id, name] of [['day', '昼間'], ['dusk', '夕暮れ'], ['night', '夜間'], ['neutral', '中立検証']]) {
     await option('照明の種類', name);
     ok(`lighting ${name}`, await state(page, () => window.k20.viewer.lightingId) === id);
     await shot(`light_${id}`);
   }
+  const cost = async (name) => {
+    await option('画質', name);
+    await settle();
+    return state(page, () => { const { viewer: v } = window.k20; return [v.canvas.width / v.canvas.clientWidth, v.lighting.key.shadow.mapSize.width, v.track.stones.count]; });
+  };
+  const levels = [];
+  for (const name of ['低', '中', '高', '最高']) levels.push(await cost(name));
+  ok('quality: finer from step to step', levels.every((q, i) => !i || (q[0] >= levels[i - 1][0] && q[1] > levels[i - 1][1])) && levels[3][0] > levels[0][0] - 0.01, JSON.stringify(levels));
+  await shot('quality_max');
+  ok('quality is kept for the next visit', await state(page, () => localStorage.getItem('k20.quality')) === 'max');
+  await option('画質', '自動');
 };
 
 /** Phone layout and touch. */
 exports.phone = async ({ page, tab, settle, shot, camera, ok }) => {
-  const TABS = ['視点', '車内', '照明', '表示器', '機器'];
+  const TABS = ['視点', '車内', '照明・画質', '表示器', '機器'];
   await shot('start');
   const fit = await state(page, () => ({ w: document.documentElement.scrollWidth, i: innerWidth }));
   ok('no sideways scroll', fit.w <= fit.i, JSON.stringify(fit));
