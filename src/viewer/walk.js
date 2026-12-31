@@ -6,6 +6,8 @@ const KEYS = {
 const EYE = { stand: 1.58, sit: 1.16 };
 const BODY = 0.2;                       // radius of the visitor
 const PACE = 1.35;                      // m/s
+const COUPLING = 10;                    // from the middle of a car to the plane where it meets the next, metres
+const TAP = { time: 350, way: 7 };      // a touch that stays shorter and moves less is meant for what lies under it
 
 /** Walking inside a car: drag to look, keys or a stick to move, walls and seats are solid. */
 export class WalkControls {
@@ -24,16 +26,22 @@ export class WalkControls {
     const { signal } = this.abort;
     element.addEventListener('pointerdown', (e) => {
       if (!this.enabled || this.pointer) return;
-      this.pointer = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      this.pointer = { id: e.pointerId, x: e.clientX, y: e.clientY, way: 0, since: performance.now() };
       element.setPointerCapture(e.pointerId);
     }, { signal });
     element.addEventListener('pointermove', (e) => {
       if (!this.enabled || this.pointer?.id !== e.pointerId) return;
+      this.pointer.way += Math.abs(e.clientX - this.pointer.x) + Math.abs(e.clientY - this.pointer.y);
       this.look(e.clientX - this.pointer.x, e.clientY - this.pointer.y);
       Object.assign(this.pointer, { x: e.clientX, y: e.clientY });
     }, { signal });
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-      element.addEventListener(type, (e) => { if (this.pointer?.id === e.pointerId) this.pointer = null; }, { signal });
+      element.addEventListener(type, (e) => {
+        if (this.pointer?.id !== e.pointerId) return;
+        const { way, since } = this.pointer;
+        this.pointer = null;
+        if (type === 'pointerup' && way < TAP.way && performance.now() - since < TAP.time) this.onTap?.(e.clientX, e.clientY);
+      }, { signal });
     }
     element.addEventListener('keydown', (e) => {
       this.fast = e.shiftKey;
@@ -63,6 +71,13 @@ export class WalkControls {
     this.eye = EYE[posture];
     this.euler.set(pitch, yaw, 0);
     this.#apply();
+  }
+
+  /** The visitor has stepped over into another car: same place in the scene, other walls. */
+  handOver(space, origin) {
+    this.at.add(this.origin).sub(origin);
+    this.space = space;
+    this.origin.copy(origin);
   }
 
   /** Sit down on the nearest seat, or get up again. @returns {boolean} seated */
@@ -118,19 +133,24 @@ export class WalkControls {
     this.at.addScaledVector(this.velocity, dt);
     this.#push();
     this.#apply();
+    if (this.bumped && wish) this.onBump?.(this.bumped);
+    if (Math.abs(this.at.z) > COUPLING) this.onLeave?.(this.at.z > 0 ? 'front' : 'rear');
     return true;
   }
 
   /** Keep the visitor out of walls and furniture. */
   #push() {
     const { space, at } = this;
-    for (const [x0, x1, z0, z1] of space.blocks) {
+    this.bumped = null;
+    const shut = Object.keys(space.doors).filter((end) => !this.isOpen?.(end));
+    for (const [x0, x1, z0, z1, end] of [...space.blocks, ...shut.map((e) => [...space.doors[e], e])]) {
       const cx = MathUtils.clamp(at.x, x0, x1);
       const cz = MathUtils.clamp(at.z, z0, z1);
       let dx = at.x - cx;
       let dz = at.z - cz;
       const d = Math.hypot(dx, dz);
       if (d >= BODY) continue;
+      if (end) this.bumped = end;
       if (d > 1e-5) {
         at.x = cx + (dx / d) * BODY;
         at.z = cz + (dz / d) * BODY;

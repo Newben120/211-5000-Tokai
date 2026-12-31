@@ -237,19 +237,20 @@ def build_gangway_front(cx):
     bpy.data.meshes.remove(d)
     outer, inner = rrect(0, 2.115, .716, 1.866, .085), rrect(0, 2.115, .690, 1.840, .072)
     loop_strip(b, [[(*q, zd - .004) for q in P] for P in (outer, inner)], 'mat_rubber')            # dark gap around the door
-    door_panel(b, zd, .692, 1.19, 3.038, (0, 2.50, .585, .98, .05))
+    leaf = Build()                                             # opens into the cab, pivot on the assistant's side
+    door_panel(leaf, zd, .692, 1.19, 3.038, (0, 2.50, .585, .98, .05))
     b.box((0, 1.065, zf - .16), (2 * H, .16, .012), 'mat_paint_black')                             # dark space under the sill
     b.box((0, 1.137, zf - .09), (2 * xs, .012, .14), 'mat_paint_black')
     for s in (1, -1):
         b.box((s * (xs + .004), 1.065, zf - .09), (.008, .13, .14), 'mat_paint_black')
     for y in (1.82, 1.50):                                     # grab bars across the door (M3)
         L = .27 if y > 1.6 else .16
-        b.tube([(-L, y, zd - .002), (-L, y, zd + .034), (L, y, zd + .034), (L, y, zd - .002)], .008, 'mat_stainless_body', 10, .015)
+        leaf.tube([(-L, y, zd - .002), (-L, y, zd + .034), (L, y, zd + .034), (L, y, zd - .002)], .008, 'mat_stainless_body', 10, .015)
         for k in (-1, 1):
-            b.cyl((k * L, y, zd + .002), .016, .005, 'z', 'mat_stainless_dull', 14)
-    b.box((.330, 1.925, zd + .004), (.032, .092, .012), 'mat_paint_white', .004)
-    b.rod((.324, 1.918, zd + .010), (.324, 1.918, zd + .030), .010, 'mat_paint_black', 12)
-    b.rod((.330, 1.918, zd + .028), (.235, 1.914, zd + .030), .009, 'mat_paint_black', 12)
+            leaf.cyl((k * L, y, zd + .002), .016, .005, 'z', 'mat_stainless_dull', 14)
+    leaf.box((.330, 1.925, zd + .004), (.032, .092, .012), 'mat_paint_white', .004)
+    leaf.rod((.324, 1.918, zd + .010), (.324, 1.918, zd + .030), .010, 'mat_paint_black', 12)
+    leaf.rod((.330, 1.918, zd + .028), (.235, 1.914, zd + .030), .009, 'mat_paint_black', 12)
     # foot plate folded up against the door, on two hinges with a catch between them
     P = [(-.298, 1.175), (.298, 1.175), (.298, 1.265)] + [(.175 + .123 * math.cos(math.radians(a)), 1.265 + .098 * math.sin(math.radians(a))) for a in range(15, 91, 15)]
     P += [(-x, y) for x, y in P[:1:-1]]
@@ -288,6 +289,7 @@ def build_gangway_front(cx):
             b.box((x, 3.205, CAB_Z + .030), (.040, .050, .050), 'mat_paint_bogie', .008)
             b.cyl((x, 3.170, CAB_Z + .118), .013, .012, 'z', 'mat_steel_cast', 6)
     cx.out(b, 'gangway_front')
+    cx.out(leaf, 'front_gangway_door', loc=(-.346, 0, zd - .030))
 
 
 def hood(b, z0, z1, n, y0=1.10, y1=3.09, w=.92, t=.07):

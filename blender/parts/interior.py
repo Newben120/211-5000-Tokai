@@ -8,6 +8,7 @@ Output groups
     saloon_lit     large matt surfaces, lit by a light map (second UV set)
     saloon_seat    seat covers, lit by the same map; first UV set = picture of the cover
     saloon_fine    tubes, metal and small parts, lit per vertex (second UV set = lamp, daylight)
+    cab            the driver's cab, see cab.py
     door_*_in      inner faces of the door leaves, attached to the outer leaves by the viewer
     strap_*        one strap of each kind; the places of all straps are listed on the node 'straps'
 """
@@ -21,7 +22,6 @@ from body import rrect, rpoly, width
 
 ROOT = os.path.join(os.path.dirname(__file__), '..', '..')
 INT = json.load(open(os.path.join(ROOT, 'data', 'interior.json'), encoding='utf-8'))
-ATLAS = os.path.join(ROOT, 'assets', 'web', 'interior', 'atlas.json')
 V = lambda d: d['value']
 SEC, DW, EW, CW = INT['section'], INT['doorway'], INT['endWall'], INT['cabWall']
 DOORS = [6.5, 0.0, -6.5]
@@ -827,7 +827,7 @@ class Saloon:
         half = [(XW, 3.05), *arc, (1.0, CEIL + .012), (V(SEC['lampHousing'])[1], CEIL + .036)]       # ends hidden above the ceiling
         return [*half, *[(-x, y) for x, y in half[::-1]]]
 
-    def blind(self, F, name, x0, x1, y0, y1, z):
+    def blind(self, F, name, x0, x1, y0, y1, z, on=None):
         """Roller blind on the cab side of a window. The cloth hangs from y1, the origin of its node; its lower rail is a part of its own."""
         cloth, rail, up = FB(), FB(), Matrix.Translation((0, -y1, 0))
         nx, ny = 6, max(2, round((y1 - y0) / .12))
@@ -840,9 +840,14 @@ class Saloon:
                     bm.faces.new(q if k == z else q[::-1])
             cloth.at(M).add(bm, 'im_blind')
         rail.at(Matrix.Translation((0, -y0, 0)) @ F).box(((x0 + x1) / 2, y0, z), (x1 - x0, .016, .009), 'im_steel_dark', .003)
-        self.T.at(F).cyl(((x0 + x1) / 2, y1 + .012, z - .006), .017, x1 - x0 + .02, 'x', 'im_grey', 16)
-        self.T.at(F)
-        self.blinds.append((name, cloth, rail, y0, y1))
+        if on is None:
+            self.T.at(F).cyl(((x0 + x1) / 2, y1 + .012, z - .006), .017, x1 - x0 + .02, 'x', 'im_grey', 16)
+        else:                                                    # hangs on the door: written in the frame of its leaf
+            back = on.inverted()
+            self.cabin.attach('partition_door').at(back @ F).cyl(((x0 + x1) / 2, y1 + .012, z - .006), .017, x1 - x0 + .02, 'x', 'im_grey', 16)
+            for b in (cloth, rail):
+                b.bm.transform(back)
+        self.blinds.append((name, cloth, rail, y0, y1, on))
 
     def cab_wall(self):
         z = -8.25 if self.cab < 0 else 8.25
@@ -863,11 +868,20 @@ class Saloon:
         S.sheet(assist, 0, 'im_wall')
         S.sheet(self.section(), 0, 'im_wall')
         # the cab side of the wall
-        self.S.at(F @ Matrix.Rotation(math.pi, 4, 'Y')).sheet([(-x, y) for x, y in [(p1, FLOOR), (p1, 3.05)] + [(-x, y) for x, y in low[::-1]]][::-1], .02, 'im_cab_back', [[(-x, y) for x, y in rrect(*W1)]])
-        self.S.at(F @ Matrix.Rotation(math.pi, 4, 'Y')).sheet([(-x, y) for x, y in assist][::-1], .02, 'im_cab_back')
-        S.at(F)
+        K, back = self.cabin.S.at(F @ Matrix.Rotation(math.pi, 4, 'Y')), lambda P: [(-x, y) for x, y in P][::-1]
+        K.sheet(back([(p1, FLOOR), (p1, 3.05)] + [(-x, y) for x, y in low[::-1]]), .02, 'im_cab_wall', [back(rrect(*W1))])
+        K.sheet(back(assist), .02, 'im_cab_wall')
+        K.sheet(back(self.section()), .02, 'im_cab_wall')
         # door leaf, a little behind the wall, with its window up to the black mullion
-        S.sheet([(d0, FLOOR + .015), (d1 - .004, FLOOR + .015), (d1 - .004, dy), (d0, dy)], -.012, 'im_wall', [door_window(k0, ay0, ay1)])
+        hinge = (d1 - .010, 0, -.024)
+        D, L = Matrix.Translation(-Vector(hinge)), F @ Matrix.Translation(hinge)
+        leaf, lg, lq = self.cabin.move('partition_door', L, (0, 1, 0, 0, -88), big=True)
+        flip = lambda P: [(-x, y) for x, y in P][::-1]
+        edge = [(d0, FLOOR + .015), (d1 - .004, FLOOR + .015), (d1 - .004, dy), (d0, dy)]
+        leaf.at(D).sheet(edge, -.012, 'im_wall', [door_window(k0, ay0, ay1)], .024)
+        leaf.at(D @ Matrix.Rotation(math.pi, 4, 'Y')).sheet(flip(edge), .036, 'im_cab_wall', [flip(door_window(k0, ay0, ay1))])
+        small = self.cabin.attach('partition_door')             # its fittings, lit per vertex
+        small.at(D)
         T.box(((d0 + d1) / 2, FLOOR + .008, 0), (d1 - d0, .014, .05), 'im_steel', .003)
         # stainless post beside the door and the frames of door and wall
         T.box(((p0 + p1) / 2, (FLOOR + 3.41) / 2, .010), (p1 - p0 - .012, 3.41 - FLOOR, .022), 'im_steel', .004)
@@ -878,37 +892,35 @@ class Saloon:
         T.box((d0 - .002, (FLOOR + dy) / 2, -.006), (.006, dy - FLOOR, .010), 'im_dark')
         T.box((d1 + .010, 3.035, .006), (.014, .12, .022), 'im_alu', .002)
         # black mullion between the windows of the door and the wall
-        T.box(((k0 + d1) / 2 - .002, (ay0 + ay1) / 2, -.006), (d1 - k0 - .006, ay1 - ay0 + .01, .018), 'im_rubber', .003)
+        small.box(((k0 + d1) / 2 - .002, (ay0 + ay1) / 2, -.012), (d1 - k0 - .006, ay1 - ay0 + .01, .018), 'im_rubber', .003)
         T.box(((k1 + d1) / 2 + .002, (ay0 + ay1) / 2, .000), (k1 - d1 - .004, ay1 - ay0 + .01, .018), 'im_rubber', .003)
         # window rims
         rim = [(.018, 0), (.018, .006), (.013, .009), (.003, .009), (0, .004), (0, -.020)]
         T.loft(W1, rim, 'im_steel')
         T.loft(W1, [(.0005, -.003), (-.008, -.004), (-.010, -.016)], 'im_rubber')
         T.tube([(x, y, .004) for x, y in [(k1, ay1), *arc_corner(ax1, ay1, .075, 1), *arc_corner(ax1, ay0, .075, 0), (k1, ay0)]], .0085, 'im_steel', 8)
-        T.tube([(x, y, -.008) for x, y in door_window(k0, ay0, ay1)[1:]], .0095, 'im_steel', 8)
+        small.tube([(x, y, -.008) for x, y in door_window(k0, ay0, ay1)[1:]], .0095, 'im_steel', 8)
         # panes; the blinds of the driver's window and of the door are down, as in N4-08
-        G.sheet(rrect(*W1), -.010, 'im_glass'); G.sheet(door_window(k0, ay0, ay1), -.018, 'im_glass')
+        G.sheet(rrect(*W1), -.010, 'im_glass'); lg.at(D).sheet(door_window(k0, ay0, ay1), -.024, 'im_glass')
         G.sheet([(k1, ay0), *arc_corner(ax1, ay0, .075, 0)[::-1], *arc_corner(ax1, ay1, .075, 1)[::-1], (k1, ay1)], -.010, 'im_glass')
-        flip = lambda P: [(-x, y) for x, y in P][::-1]
-        self.S.at(F @ Matrix.Rotation(math.pi, 4, 'Y')).sheet(flip([(d0, FLOOR + .015), (d1 - .004, FLOOR + .015), (d1 - .004, dy), (d0, dy)]), .024, 'im_cab_back', [flip(door_window(k0, ay0, ay1))])
-        S.at(F)
         self.blind(F, 'driver', W1[0] - W1[2] / 2 - .02, W1[0] + W1[2] / 2 + .02, dw['y'][0] - .02, dw['y'][1] + .035, -.045)
-        self.blind(F, 'door', d0 + .012, k0 + .02, ay0 - .02, ay1 + .025, -.050)
+        self.blind(F, 'door', d0 + .012, k0 + .02, ay0 - .02, ay1 + .025, -.056, L)
         # rail across the door window, handle, key hole
         ry = V(CW['railY'])
-        T.tube(dense([(-.188, ry, .032), (.425, ry, .032)], .2), .0085, 'im_chrome', 10)
-        for x in (-.182, .418):
-            T.box((x, ry, .012), (.022, .026, .044), 'im_chrome', .004)
+        small.tube(dense([(-.188, ry, .032), (.415, ry, .032)], .2), .0085, 'im_chrome', 10)
+        for x in (-.182, .408):
+            small.box((x, ry, .012), (.022, .026, .044), 'im_chrome', .004)
         hx, hy = V(CW['handle'])
-        T.box((-.207, hy + .010, -.006), (.036, .105, .014), 'im_steel', .003)
-        T.tube(bent([(-.205, hy, -.002), (-.205, hy, .040), (-.112, hy - .004, .040)], .012), .0085, 'im_chrome', 10)
+        small.box((-.207, hy + .010, -.006), (.036, .105, .014), 'im_steel', .003); small.box((-.207, hy + .010, -.040), (.036, .105, .010), 'im_steel', .003)
+        small.tube(bent([(-.205, hy, -.042), (-.205, hy, -.085), (-.112, hy - .004, -.085)], .012), .0085, 'im_chrome', 10)
+        small.tube(bent([(-.205, hy, -.002), (-.205, hy, .040), (-.112, hy - .004, .040)], .012), .0085, 'im_chrome', 10)
         x, y = V(CW['keyhole'])
-        T.cyl((x, y, -.008), .013, .008, 'z', 'im_steel', 14, bevel=.002)
-        T.box((x, y - .001, -.0035), (.003, .012, .001), 'im_dark')
+        small.cyl((x, y, -.008), .013, .008, 'z', 'im_steel', 14, bevel=.002)
+        small.box((x, y - .001, -.0035), (.003, .012, .001), 'im_dark')
         # kick plates
-        for a, b, n in ((-lining(1.25) + .004, p0, .002), (d0 + .002, d1 - .006, -.010), (d1 + .010, lining(1.25) - .004, .002)):
-            T.box(((a + b) / 2, (FLOOR + kick) / 2, n), (b - a, kick - FLOOR, .004), 'im_steel', .001)
-            T.screws([(a + .03 + (b - a - .06) * i / 3, kick - .014) for i in range(4)], n + .003, .004)
+        for t, a, b, n in ((T, -lining(1.25) + .004, p0, .002), (small, d0 + .002, d1 - .006, -.010), (T, d1 + .010, lining(1.25) - .004, .002)):
+            t.box(((a + b) / 2, (FLOOR + kick) / 2, n), (b - a, kick - FLOOR, .004), 'im_steel', .001)
+            t.screws([(a + .03 + (b - a - .06) * i / 3, kick - .014) for i in range(4)], n + .003, .004)
         # framed panel below the driver's window
         a0, a1, b0, b1 = V(CW['lowerPanel'])
         for q in ((a0, b0, a1, b0), (a0, b1, a1, b1), (a0, b0, a0, b1), (a1, b0, a1, b1)):
@@ -933,7 +945,7 @@ class Saloon:
         lid(p1 + .012, k1 - .012, y0, y1)
         T.cyl((.11, y0 + .038, .007), .009, .004, 'z', 'im_steel', 12)
         self.call_unit(F, {k: V(CW[k]) for k in ('sosBox', 'displayBox', 'upperRight', 'speaker', 'numberPlate', 'sosSign')})
-        self.quad(F, .030, .221, 2.048, 2.103, -.0095, 'cab_notice')
+        lq.append((D, .030, .221, 2.048, 2.103, -.0095, 'cab_notice', False))
         T.box((0, 3.448, .012), (.98, .030, .012), 'im_frame', .002)    # hanger for a poster over the door
         self.trim_edges(F)
 
@@ -1248,6 +1260,8 @@ class Saloon:
         self.seats()
         self.wheelchair()
         if self.cab:
+            import cab
+            self.cabin = cab.Cab(self)
             self.cab_wall()
         for z, out in ((self.z1, -1), (self.z0, 1)):
             if not (self.cab and z * self.cab > 0):
@@ -1260,9 +1274,12 @@ class Saloon:
         self.E.obj('saloon_lamp', parent)
         for name, k in self.lamps:
             k.obj(name, parent)
-        for name, cloth, rail, y0, y1 in self.blinds:
-            cloth.obj(f'cab_blind_{name}', parent, (0, y1, 0))
-            rail.obj(f'cab_blind_{name}_rail', parent, (0, y0, 0))
+        if self.cab:
+            self.cabin.build(parent)
+        for name, cloth, rail, y0, y1, on in self.blinds:
+            to = parent if on is None else bpy.data.objects['partition_door']
+            cloth.obj(f'cab_blind_{name}', to, (0, y1, 0))
+            rail.obj(f'cab_blind_{name}_rail', to, (0, y0, 0))
         printed(self.quads, 'saloon_print', parent)
         for name, d, b, t, F, Q in self.leaves:
             o = b.obj(name, parent, (0, 0, d))
@@ -1365,19 +1382,32 @@ def strap(belt, ring):
     return b
 
 
+def pictures(name):
+    """Places in one of the pictures with printed matter: 'atlas' (saloon) or 'cab'."""
+    if name not in PICTURES:
+        PICTURES[name] = json.load(open(os.path.join(ROOT, 'assets', 'web', 'interior', name + '.json'), encoding='utf-8'))
+    return PICTURES[name]
+
+
+PICTURES = {}
+PRINT_MATERIALS = ('im_print', 'im_decal', 'im_map', 'im_cab_print', 'im_cab_lit')
+
+
 def printed(quads, name, parent):
     """Stickers, posters and signs as one mesh with its picture coordinates in the first UV set."""
-    at = json.load(open(ATLAS, encoding='utf-8'))
-    size = at['size']
     vs, fs, uvs, clear = [], [], [], []
     for M, x0, x1, y0, y1, z, pic, mode in quads:
         if pic == 'railway_map':                                # a sheet of its own: assets/web/interior/map.webp
             alpha, U = 2, lambda s, t: (s, t)
         else:
-            px, py, pw, ph, alpha = at['items'][pic]
+            at = pictures('cab' if pic.startswith('cab:') else 'atlas')
+            size = at['size']
+            px, py, pw, ph, alpha = at['items'][pic.removeprefix('cab:')]
+            if pic.startswith('cab:'):
+                alpha = 4 if mode == 'lit' else 3
             e = .5
-            U = lambda s, t: ((px + e + (pw - 2 * e) * s) / size[0], 1 - (py + ph - e - (ph - 2 * e) * t) / size[1])
-        nx, ny = {'cove': (4, 8), 'paper': (4, 3), 'round': (12, 1)}.get(mode, (1, 1))
+            U = lambda s, t, px=px, py=py, pw=pw, ph=ph, size=size: ((px + e + (pw - 2 * e) * s) / size[0], 1 - (py + ph - e - (ph - 2 * e) * t) / size[1])
+        nx, ny = {'cove': (4, 8), 'paper': (4, 3), 'round': (12, 1), 'cone': (24, 1)}.get(mode, (1, 1))
         k = len(vs)
         for j in range(ny + 1):
             for i in range(nx + 1):
@@ -1387,6 +1417,9 @@ def printed(quads, name, parent):
                     p = (x0 + (x1 - x0) * s, y, -r + .0028)
                 elif mode == 'round':                           # around a cylinder of radius z; x0..x1 = angle
                     p = (z * math.sin(x0 + (x1 - x0) * s), y0 + (y1 - y0) * t, z * math.cos(x0 + (x1 - x0) * s))
+                elif mode == 'cone':                            # around a sloping edge: x0, x1 = radius below and above, y0..y1 = angle, z = height
+                    r, q = x0 + (x1 - x0) * t, y0 + (y1 - y0) * s
+                    p = (r * math.cos(q), z * t, r * math.sin(q))
                 else:                                           # hanging paper is never quite flat
                     p = (x0 + (x1 - x0) * s, y0 + (y1 - y0) * t, z + (.004 * math.sin(math.pi * s) * (1 - t) if mode == 'paper' else 0))
                 vs.append(M @ Vector(p))
@@ -1401,11 +1434,11 @@ def printed(quads, name, parent):
     lay = me.uv_layers.new(name='UVMap')
     for l in me.loops:
         lay.data[l.index].uv = uvs[l.vertex_index]
-    used = [m for m, k in (('im_print', 0), ('im_decal', 1), ('im_map', 2)) if k in clear]
+    used = [m for k, m in enumerate(PRINT_MATERIALS) if k in clear]
     for m in used:
         me.materials.append(mat(m))
     for p, k in zip(me.polygons, clear):
-        p.material_index = used.index(('im_print', 'im_decal', 'im_map')[k])
+        p.material_index = used.index(PRINT_MATERIALS[k])
     me.shade_smooth()
     o = bpy.data.objects.new(name, me)
     bpy.context.scene.collection.objects.link(o)

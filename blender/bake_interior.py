@@ -37,6 +37,8 @@ def shell(car):
             bpy.data.objects.remove(o, do_unlink=True)
     b = core.Build()
     for d in (1, -1):                                             # the next car stands before the end doors
+        if car['cab'] == ('front' if d > 0 else 'rear'):
+            continue
         b.box((0, 2.0, d * 10.02), (1.6, 2.4, .02), 'mat_interior_wall')
     b.obj('_next', r)
     objs = [r, *r.children_recursive]
@@ -332,8 +334,9 @@ if __name__ == '__main__':
     car = next(c for c in FORMATION['cars'] if c['id'] == a.car)
     root, sal = interior.build(car)
     mesh = [o for o in root.children_recursive if o.type == 'MESH']
-    big = [o for o in mesh if o.name in ('saloon_lit', 'saloon_seat') or (o.name.startswith(('door_', 'gangway_door_')) and o.name.endswith('_in'))]
-    small = [o for o in mesh if o.name == 'saloon_fine' or o.name.endswith('_fine') or o.name.endswith('_print') or o.name.startswith(('cutout_lamp', 'cab_blind'))]
+    big = [o for o in mesh if o.name in ('saloon_lit', 'saloon_seat') or (o.name.startswith(('door_', 'gangway_door_')) and o.name.endswith('_in')) or o.get('bake') == 'big']
+    small = [o for o in mesh if o.name == 'saloon_fine' or o.name.endswith('_fine') or o.name.endswith('_print') or o.name.startswith(('cutout_lamp', 'cab_blind')) or o.get('bake') == 'small']
+    small = list(dict.fromkeys(small))
     around = shell(car)
     drop_uv(mesh)
     unwrap(big)
@@ -406,6 +409,9 @@ if __name__ == '__main__':
         bpy.data.objects.remove(o, do_unlink=True)
     b = bpy.data.materials['im_tube'].node_tree.nodes['Principled BSDF']
     b.inputs['Emission Strength'].default_value = 0
+    for o in mesh:
+        if 'bake' in o:
+            del o['bake']
     out = os.path.join(ROOT, 'build', car['id'] + '_interior.glb')
     export_glb(root, out)
     tick(f'BUILT {tris(root.children_recursive)} tris {os.path.getsize(out) / 1e6:.2f} MB')

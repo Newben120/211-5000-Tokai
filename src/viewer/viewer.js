@@ -9,11 +9,13 @@ import { Lighting, LIGHTING } from './lighting.js';
 import { Ride } from './ride.js';
 import { Shading } from './shading.js';
 import { Track } from './track.js';
+import { Reach } from './reach.js';
 import { resolveView } from './views.js';
 import { WalkControls } from './walk.js';
 
 const FOV = 28;
 const FOV_INSIDE = { wide: 58, tall: 76 }; // vertical, for a landscape and for a portrait screen
+const BLIND_PACE = 0.55; // m/s
 const BED_Y = -0.2; // below this the camera is under the track bed and the bed is hidden
 
 /** Scene, camera and on-demand rendering around a Formation. */
@@ -54,7 +56,18 @@ export class Viewer {
     this.walk = new WalkControls(this.camera, canvas, () => this.invalidate());
     this.inside = new Inside({ renderer: this.renderer, scene: this.scene, base: models, interior });
     this.ride = new Ride();
-    this.blinds = new Map();             // 'carId/name' -> blind in the hand of the visitor
+    this.reach = new Reach(this.camera, canvas, this.inside);
+    this.moves = new Map();              // what the visitor has set in motion by hand, see #move
+    this.walk.isOpen = (end) => (this.inside.car?.saloon?.gangways[end]?.open ?? 0) > 0.85;
+    this.walk.onBump = (end) => {        // walking up to a shut door opens it
+      const { car } = this.inside;
+      if (!this.gangwayDoorOpen(car, end)) this.#warn(this.slideGangwayDoor(car, end, true));
+    };
+    this.walk.onLeave = (end) => this.#stepOver(end);
+    this.walk.onTap = (x, y) => this.#tap(x, y);
+    canvas.addEventListener('pointermove', (e) => {
+      if (this.mode === 'walk' && e.pointerType === 'mouse' && !e.buttons) canvas.style.cursor = this.reach.pick(e.clientX, e.clientY) ? 'pointer' : '';
+    });
     this.swayOn = !reducedMotion;
     this.motion = null;                  // acceleration given from outside, see setMotion
     this.mode = 'orbit';
@@ -136,6 +149,7 @@ export class Viewer {
     this.setCameraMode('walk');
     this.onModeChange?.('walk');
     if (this.inside.car !== car) this.inside.enter(car, this.formation.cars);
+    this.onCarChange?.(car);
     this.lighting.setInside(true);
     this.walk.enter({ space: this.inside.space(car), origin: car.root.position, ...place });
     this.ride.jump(this.speed);
@@ -157,24 +171,95 @@ export class Viewer {
 
   /** Draw a blind between cab and saloon up or down, at the pace of a hand. @param {'driver' | 'door'} name @param {boolean} down */
   drawBlind(car, name, down) {
-    const now = this.blinds.get(`${car.id}/${name}`)?.at ?? 1;
-    this.blinds.set(`${car.id}/${name}`, { car, name, at: now, to: down ? 1 : 0 });
+    this.#move(`${car.id}/cab/${name}`, { from: 1, to: down ? 1 : 0, rate: down ? 0.77 : 1, apply: (v) => car.setCabBlind(name, v) });
+  }
+
+  /** Draw the blind of a window. @param {number} index see Saloon.shades @param {number} down 0 = rolled up, 1 = lowered; it stops anywhere */
+  drawWindowBlind(car, index, down) {
+    const s = car.saloon?.shades[index];
+    if (!s) return;
+    this.#move(`${car.id}/window/${index}`, { from: s.down, to: down, rate: BLIND_PACE / (s.high - s.low), apply: (v) => car.setWindowBlind(index, v) });
+  }
+
+  /** All window blinds of a car, one shortly after the other. */
+  drawWindowBlinds(car, down) {
+    car.saloon?.shades.forEach((_, i) => this.drawWindowBlind(car, i, down));
+  }
+
+  /** Slide the door to the next car open or shut. The next car is loaded first, so that there is something to walk into. @param {'front' | 'rear'} end */
+  async slideGangwayDoor(car, end, open) {
+    const next = this.inside.neighbour(car, end);
+    if (!next) return;
+    await Promise.all([this.loadSaloon(car), this.loadSaloon(next)]);
+    const g = car.saloon.gangways[end];
+    if (g) this.#move(`${car.id}/gangway/${end}`, { from: g.open, to: open ? 1 : 0, rate: 1.1, ease: true, apply: (v) => car.setGangwayDoor(end, v) });
+  }
+
+  /** @returns {boolean} open, or being opened */
+  gangwayDoorOpen(car, end) {
+    const m = this.moves.get(`${car.id}/gangway/${end}`);
+    return m ? m.to === 1 : (car.saloon?.gangways[end]?.open ?? 0) > 0.5;
+  }
+
+  /** Something that a hand moves from where it is to another place. */
+  #move(key, { from, to, rate, apply, ease = false }) {
+    const old = this.moves.get(key);
+    this.moves.set(key, { at: old?.at ?? from, start: old?.at ?? from, to, rate, apply, ease });
     this.invalidate();
   }
 
-  #stepBlinds(dt) {
+  #stepMoves(dt) {
     let moving = false;
-    for (const b of this.blinds.values()) {
-      if (b.at === b.to) continue;
-      const step = dt / (b.to ? 1.3 : 1.0);
-      b.at = b.at < b.to ? Math.min(b.at + step, b.to) : Math.max(b.at - step, b.to);
-      b.car.setCabBlind(b.name, b.at);
+    for (const m of this.moves.values()) {
+      if (m.at === m.to) continue;
+      const k = m.ease ? 0.25 + 1.5 * Math.sqrt(Math.max(1 - Math.abs((2 * (m.at - m.start)) / (m.to - m.start) - 1), 0)) : 1;      // a heavy leaf starts and stops gently
+      const step = dt * m.rate * k;
+      m.at = m.at < m.to ? Math.min(m.at + step, m.to) : Math.max(m.at - step, m.to);
+      m.apply(m.at);
       moving = true;
-      if (b.at !== b.to) continue;
+      if (m.at !== m.to) continue;
       this.inside.forgetProbes();
       this.vehicleChanged();
+      this.onReach?.();
     }
     return moving;
+  }
+
+  // ---- Walking from car to car ----
+
+  /** Work what lies under a point of the screen. */
+  #tap(x, y) {
+    const { car } = this.inside;
+    const t = this.reach.pick(x, y);
+    if (!t) return;
+    if (t.kind === 'blind') this.drawWindowBlind(car, t.index, t.down);
+    if (t.kind === 'gangway') this.#warn(this.slideGangwayDoor(car, t.end, !this.gangwayDoorOpen(car, t.end)));
+  }
+
+  #warn(work) {
+    work.catch((error) => console.warn(error));
+  }
+
+  /** The next car is made ready while the visitor walks up to the door. */
+  #lookAhead() {
+    const { inside, walk } = this;
+    const end = inside.near(walk.at.z);
+    const next = end && inside.neighbour(inside.car, end);
+    if (next && !next.saloon && next.root.visible) this.#warn(this.loadSaloon(next));
+  }
+
+  /** Over the coupling plane into the next car. */
+  #stepOver(end) {
+    const { inside, walk } = this;
+    const next = inside.neighbour(inside.car, end);
+    if (!next?.saloon) {                                       // still on its way
+      walk.at.z = end === 'front' ? 9.99 : -9.99;
+      return;
+    }
+    walk.handOver(inside.space(next), next.root.position);
+    inside.enter(next, this.formation.cars);
+    this.onCarChange?.(next);
+    this.vehicleChanged();
   }
 
   /** Straps swing with the ride, or hang still. */
@@ -218,6 +303,7 @@ export class Viewer {
     this.#takeOver();
     if (wasInside) {
       this.inside.enter(null);
+      this.canvas.style.cursor = '';
       this.lighting.setInside(false);
       this.#updateLens();
       this.vehicleChanged();
@@ -393,7 +479,9 @@ export class Viewer {
       this.#stepFlight(step);
       active = true;
     } else if (this.mode === 'orbit' && this.orbit.enableDamping) this.orbit.update();
-    active = this.fly.update(step) || this.walk.update(step) || this.#stepBlinds(step) || active;
+    active = this.fly.update(step) || this.walk.update(step) || active;
+    active = this.#stepMoves(step) || active;
+    if (this.mode === 'walk') this.#lookAhead();
 
     let nextIn = Infinity;
     if (this.formation) {

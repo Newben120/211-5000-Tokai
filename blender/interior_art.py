@@ -621,24 +621,24 @@ def car_number():
         put('car_number_' + car, im, True)
 
 
-def pack():
-    im = Image.new('RGBA', (W, H), (236, 232, 220, 0))
+def pack(name='atlas', W=W, H=H, ground=(236, 232, 220, 0)):
+    im = Image.new('RGBA', (W, H), ground)
     at, sky = {}, [0] * (W // 4)                                # height already used, in columns of 4 pixels
-    for name, (p, alpha) in sorted(items.items(), key=lambda q: (-q[1][0].height, -q[1][0].width, q[0])):
+    for key, (p, alpha) in sorted(items.items(), key=lambda q: (-q[1][0].height, -q[1][0].width, q[0])):
         n = math.ceil((p.width + 3) / 4)
         y, c = min((max(sky[i:i + n]), i) for i in range(len(sky) - n + 1))
         if y + p.height + 3 > H:
-            raise SystemExit('the atlas is full: ' + name)
+            raise SystemExit('the atlas is full: ' + key)
         sky[c:c + n] = [y + math.ceil((p.height + 3) / 4) * 4] * n
         x = 4 * c
         for dx, dy in ((0, 0), (2, 0), (0, 2), (2, 2)):        # a repeated edge keeps the mip levels clean
             im.paste(p, (x + dx, y + dy))
         im.paste(p, (x + 1, y + 1))
-        at[name] = [x + 1, y + 1, p.width, p.height, int(alpha)]
+        at[key] = [x + 1, y + 1, p.width, p.height, int(alpha)]
     os.makedirs(OUT, exist_ok=True)
-    im.save(os.path.join(OUT, 'atlas.webp'), quality=88, method=6)
-    json.dump({'size': [W, H], 'items': dict(sorted(at.items()))}, open(os.path.join(OUT, 'atlas.json'), 'w'), ensure_ascii=False, indent=0)
-    print('ATLAS', len(at), 'pictures, used height', max(sky), os.path.getsize(os.path.join(OUT, 'atlas.webp')) // 1024, 'KB')
+    im.save(os.path.join(OUT, name + '.webp'), quality=88, method=6)
+    json.dump({'size': [W, H], 'items': dict(sorted(at.items()))}, open(os.path.join(OUT, name + '.json'), 'w'), ensure_ascii=False, indent=0)
+    print('ATLAS', len(at), 'pictures, used height', max(sky), os.path.getsize(os.path.join(OUT, name + '.webp')) // 1024, 'KB')
     return im
 
 

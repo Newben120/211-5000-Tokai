@@ -1,6 +1,6 @@
 import {
-  CanvasTexture, Color, CustomBlending, InstancedBufferAttribute, InstancedMesh, LinearMipmapLinearFilter, Matrix3, Matrix4, NoColorSpace, OneFactor,
-  OneMinusSrcAlphaFactor, RepeatWrapping, SRGBColorSpace, TextureLoader, Vector2, Vector3,
+  BufferAttribute, BufferGeometry, CanvasTexture, Color, CustomBlending, InstancedBufferAttribute, InstancedMesh, LinearMipmapLinearFilter, Matrix3, Matrix4, NoColorSpace, OneFactor,
+  Mesh, OneMinusSrcAlphaFactor, RepeatWrapping, Sphere, SRGBColorSpace, TextureLoader, Vector2, Vector3,
 } from 'three';
 import { loadCarModel, VehicleLoadError } from './glb.js';
 import { StrapSway } from './straps.js';
@@ -10,8 +10,9 @@ import { StrapSway } from './straps.js';
 // average surface with radiance 1. See blender/bake_interior.py for how the two lights are stored.
 
 const LAMP_GLOW = new Color(1, 0.965, 0.87);
-/** The room for reflections, in the frame of the car. */
-const ROOM = { min: new Vector3(-1.4, 1.18, -8.25), max: new Vector3(1.4, 3.465, 9.5) };
+const CUTS = [-3.25, 3.25];             // small parts and seats are drawn in three lengths of the car, so that what is out of sight costs nothing
+const FAR = 13;                         // small parts of a length this far from the eye are left out, metres to its near edge
+const BLIND = { x: 1.36, slack: 0.012 };   // window blinds: distance from the axis, and what is seen of one that is rolled up
 
 /** Surface detail per material: tile, colour multipliers at tone 0 and 1, strength of the relief, and roughness gained per tone; wax = roughness and strength of the reflections on a polished floor (N1). */
 const LOOK = {
@@ -150,6 +151,9 @@ irradiance += PI * baked;
 }
 #endif`;
 
+const PRINTED = /^im_(print|decal|map)$/;   // the first texture coordinates are those of a picture
+const SHADE = new Matrix4();
+const SIZE = new Vector3();
 const load = (url, options = {}) => new TextureLoader().loadAsync(url).then((t) => Object.assign(t, options));
 let shared = null;                      // pictures used by all cars, fetched with the first saloon
 
@@ -171,10 +175,11 @@ function cutTiles(image, { size, tiles }) {
 function sharedPictures(base) {
   shared ??= Promise.all([
     load(`${base}atlas.webp`, { flipY: false, colorSpace: SRGBColorSpace, anisotropy: 8 }),
+    load(`${base}map.webp`, { flipY: false, colorSpace: SRGBColorSpace, anisotropy: 8 }),
     load(`${base}seat.webp`, { flipY: false, colorSpace: NoColorSpace, wrapS: RepeatWrapping, anisotropy: 8 }),
     load(`${base}detail.webp`),
     fetch(`${base}detail.json`).then((r) => r.json()),
-  ]).then(([atlas, seat, strip, meta]) => ({ atlas, seat, tiles: cutTiles(strip.image, meta) })).catch((e) => {
+  ]).then(([atlas, map, seat, strip, meta]) => ({ atlas, map, seat, tiles: cutTiles(strip.image, meta) })).catch((e) => {
     shared = null;
     throw e;
   });
@@ -182,19 +187,21 @@ function sharedPictures(base) {
 }
 
 export class Saloon {
-  constructor(car, scene, { atlas, seat, tiles, lamp, day }) {
+  constructor(car, scene, { atlas, map, seat, tiles, lamp, day }, [z0, z1]) {
     this.car = car;
     this.root = scene.getObjectByName(`${car.id}_interior`) ?? scene;
     this.root.removeFromParent();
-    this.pictures = { atlas, seat, tiles, lamp, day };
+    this.pictures = { atlas, map, seat, tiles, lamp, day };
+    /** The room for reflections, in the frame of the car. */
+    this.room = { min: new Vector3(-1.4, 1.18, z0), max: new Vector3(1.4, 3.465, z1) };
     this.materials = new Map();
     this.uniforms = {
       carInverse: { value: new Matrix4() },
       probeTurn: { value: new Matrix3() },
       probeAt: { value: new Vector3() },
       probeOn: { value: 0 },
-      roomMin: { value: ROOM.min },
-      roomMax: { value: ROOM.max },
+      roomMin: { value: this.room.min },
+      roomMax: { value: this.room.max },
       lampLevel: { value: new Color(0.5, 0.5, 0.5) },
       dayLevel: { value: new Color(0.3, 0.3, 0.3) },
       lightScale: { value: new Vector2(...(this.root.userData.light ?? [9, 9])) },
@@ -204,9 +211,12 @@ export class Saloon {
     this.lampsOn = true;
     this.level = { lamp: 0.5, day: [0.3, 0.3, 0.3] };
     this.cutoutLamps = [];
+    this.lengths = [];
     this.#bind();
     this.#straps();
+    this.#shades();
     this.#attachLeaves();
+    this.#gangwayDoors();
     this.place();
     this.#light();
   }
@@ -218,12 +228,12 @@ export class Saloon {
     this.root.traverse((o) => o.isMesh && meshes.push(o));
     for (const mesh of meshes) {
       const g = mesh.geometry;
-      const light = g.attributes.uv1 ?? (mesh.material.name === 'im_print' || mesh.material.name === 'im_decal' ? null : g.attributes.uv);
+      const light = g.attributes.uv1 ?? (PRINTED.test(mesh.material.name) ? null : g.attributes.uv);
       if (light) g.setAttribute('lightUv', light);
       if (g.attributes.uv1) g.deleteAttribute('uv1');
       let picture = false;
       for (let p = mesh; p && p !== this.root; p = p.parent) {
-        if (p.name === 'saloon_lit' || p.name === 'saloon_seat' || /^door_.*_in$/.test(p.name)) picture = true;
+        if (p.name === 'saloon_lit' || p.name === 'saloon_seat' || /^(gangway_)?door_.*_in$/.test(p.name)) picture = true;
         if (/_(fine|print)$/.test(p.name)) break;
       }
       const lampNode = /^cutout_lamp_([LR])_(\d)/.exec(mesh.name);
@@ -233,7 +243,47 @@ export class Saloon {
       mesh.receiveShadow = true;
       mesh.matrixAutoUpdate = false;
       mesh.updateMatrix();
+      if (mesh.parent !== this.root && /^saloon_(fine|seat)$/.test(mesh.parent.name)) this.#cut(mesh, mesh.parent.name === 'saloon_fine');
+      else if (/^saloon_(fine|seat)$/.test(mesh.name)) this.#cut(mesh, mesh.name === 'saloon_fine');
     }
+  }
+
+  /** Replace a mesh by one for each length of the car. They share their vertices. */
+  #cut(mesh, small) {
+    const { index, attributes } = mesh.geometry;
+    const z = attributes.position;
+    const lists = [[], [], []];
+    for (let i = 0; i < index.count; i += 3) {
+      const t = [index.getX(i), index.getX(i + 1), index.getX(i + 2)];
+      const at = (z.getZ(t[0]) + z.getZ(t[1]) + z.getZ(t[2])) / 3;
+      lists[at < CUTS[0] ? 0 : at < CUTS[1] ? 1 : 2].push(...t);
+    }
+    const p = new Vector3();
+    for (const [k, list] of lists.entries()) {
+      if (!list.length) continue;
+      const g = new BufferGeometry();
+      for (const [name, a] of Object.entries(attributes)) g.setAttribute(name, a);
+      g.setIndex(new BufferAttribute(new (z.count > 65535 ? Uint32Array : Uint16Array)(list), 1));
+      const lo = new Vector3(Infinity, Infinity, Infinity);
+      const hi = new Vector3(-Infinity, -Infinity, -Infinity);
+      for (const i of list) {
+        p.fromBufferAttribute(z, i);
+        lo.min(p);
+        hi.max(p);
+      }
+      g.boundingSphere = new Sphere(lo.clone().add(hi).multiplyScalar(0.5), lo.distanceTo(hi) / 2);
+      const part = new Mesh(g, mesh.material);
+      Object.assign(part, { name: `${mesh.name}_${k}`, castShadow: mesh.castShadow, receiveShadow: true, matrixAutoUpdate: false });
+      part.matrix.copy(mesh.matrix);
+      mesh.parent.add(part);
+      if (small) this.lengths.push({ mesh: part, z: [CUTS[k - 1] ?? this.room.min.z, CUTS[k] ?? this.room.max.z] });
+    }
+    mesh.removeFromParent();
+  }
+
+  /** Leave out the small parts of lengths that are far away. @param {number} z the eye, in the frame of the car */
+  thin(z) {
+    for (const l of this.lengths) l.mesh.visible = Math.max(l.z[0] - z, z - l.z[1]) < FAR;
   }
 
   #material(source, picture, own = '') {
@@ -262,7 +312,7 @@ export class Saloon {
       m.defines.SEAT = 1;
       Object.assign(uniforms, { seatMap: { value: this.pictures.seat }, seatLo: { value: new Vector3(...look.seat[0]) }, seatHi: { value: new Vector3(...look.seat[1]) } });
     }
-    if (m.name === 'im_print' || m.name === 'im_decal') m.map = this.pictures.atlas;
+    if (PRINTED.test(m.name)) m.map = m.name === 'im_map' ? this.pictures.map : this.pictures.atlas;
     if (m.name === 'im_tube') m.emissive.copy(LAMP_GLOW);
     if (look?.wax) [m.roughness, m.envMapIntensity] = look.wax;
     if (m.name === 'im_ring') m.color.multiplyScalar(1.3);      // milky plastic, lit through as well
@@ -326,6 +376,70 @@ export class Saloon {
     }
   }
 
+  /** Roller blinds of the windows: one cloth and one bar, drawn once for every window. */
+  #shades() {
+    this.shades = [];
+    const node = this.root.getObjectByName('shades');
+    if (!node) return;
+    const { places, light = [] } = node.userData;
+    for (let i = 0; i < places.length; i += 5) {
+      const [side, z, width, low, high] = places.slice(i, i + 5);
+      this.shades.push({ side, z, width, low, high, down: 0 });
+    }
+    const lights = new Float32Array(this.shades.flatMap((_, i) => [light[i * 2] ?? 0.4, light[i * 2 + 1] ?? 0.5]));
+    this.shadeMeshes = [];
+    for (const kind of ['shade_cloth', 'shade_bar']) {
+      const source = node.getObjectByName(kind);
+      if (!source) continue;
+      const parts = [];
+      source.traverse((o) => o.isMesh && parts.push(o));
+      for (const part of parts) {
+        const mesh = new InstancedMesh(part.geometry, part.material, this.shades.length);
+        mesh.name = kind;
+        mesh.geometry.setAttribute('lightUv', new InstancedBufferAttribute(lights, 2));
+        mesh.castShadow = mesh.receiveShadow = true;
+        mesh.frustumCulled = false;
+        this.shadeMeshes.push({ mesh, cloth: kind === 'shade_cloth' });
+        node.add(mesh);
+      }
+      source.removeFromParent();
+    }
+    this.shades.forEach((_, i) => this.setShade(i, 0));
+  }
+
+  /** Blind of a window. @param {number} index place in `shades` @param {number} down 0 = rolled up, 1 = lowered; it stops anywhere */
+  setShade(index, down) {
+    const s = this.shades[index];
+    if (!s) return;
+    s.down = Math.min(Math.max(down, 0), 1);
+    const drop = BLIND.slack + (s.high - s.low - BLIND.slack) * s.down;
+    for (const { mesh, cloth } of this.shadeMeshes) {
+      // The cloth is made to face +z: turn it towards the aisle.
+      SHADE.makeRotationY((-s.side * Math.PI) / 2).scale(SIZE.set(s.width, cloth ? drop : 1, 1)).setPosition(s.side * BLIND.x, cloth ? s.high : s.high - drop, s.z);
+      mesh.setMatrixAt(index, SHADE);
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+  }
+
+  /** Leaves of the sliding doors to the next cars. */
+  #gangwayDoors() {
+    this.gangways = {};
+    for (const end of ['front', 'rear']) {
+      const leaf = this.root.getObjectByName(`gangway_door_${end}_in`);
+      if (!leaf) continue;
+      leaf.traverse((o) => { o.matrixAutoUpdate = true; });
+      this.gangways[end] = { leaf, slide: leaf.userData.slide, closed: leaf.position.x, open: 0 };
+    }
+  }
+
+  /** @param {'front' | 'rear'} end @param {number} open 0..1 */
+  setGangwayDoor(end, open) {
+    const g = this.gangways[end];
+    if (!g) return;
+    g.open = Math.min(Math.max(open, 0), 1);
+    g.leaf.position.x = g.closed + g.slide * g.open;
+  }
+
   /** The inner faces of the doors ride on the leaves of the body. */
   #attachLeaves() {
     this.leaves = [];
@@ -383,6 +497,7 @@ export class Saloon {
   dressForProbe(on) {
     for (const m of this.materials.values()) {
       if (m.name === 'im_tube') m.emissiveIntensity = !this.lampsOn ? 0 : on ? this.level.lamp * 45 : Math.max(this.level.lamp * 9, 2.4);
+      if (m.name === 'im_shade') m.emissive.setRGB(...this.level.day.map((v) => v * 0.16));   // daylight that comes through the mesh
       if (m.name === 'im_glass') m.emissive.setRGB(...(on ? this.level.day.map((v) => v * 9) : [0, 0, 0]));
     }
   }
@@ -436,9 +551,10 @@ export class Saloon {
 /**
  * Load the saloon of a car.
  * @param {import('./car.js').Car} car
- * @param {{base: string, signal?: AbortSignal, onProgress?: Function}} options base: folder of the car models, ending with a slash
+ * @param {{base: string, room: [number, number], signal?: AbortSignal, onProgress?: Function}} options base: folder of the car models, ending with a slash;
+ *   room: ends of the saloon, z in the frame of the car
  */
-export async function loadSaloon(car, { base, signal, onProgress }) {
+export async function loadSaloon(car, { base, room, signal, onProgress }) {
   const pictures = `${base}interior/`;
   try {
     const [gltf, common, lamp, day] = await Promise.all([
@@ -446,7 +562,7 @@ export async function loadSaloon(car, { base, signal, onProgress }) {
       sharedPictures(pictures),
       ...['lamp', 'day'].map((k) => load(`${pictures}${car.id}_${k}.webp`, { flipY: false, colorSpace: NoColorSpace, anisotropy: 4 })),
     ]);
-    return new Saloon(car, gltf.scene, { ...common, lamp, day });
+    return new Saloon(car, gltf.scene, { ...common, lamp, day }, room);
   } catch (cause) {
     throw cause instanceof VehicleLoadError ? cause : new VehicleLoadError('network', { carId: car.id, cause });
   }

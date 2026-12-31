@@ -175,6 +175,22 @@
   "numberPlate": {"value": [0.644, 0.97, 3.41, 3.45], "confidence": "measured", "ref": "N4-08", "note": "文字の範囲。札の形 (両端をねじ止めした細い板) は モハ210-5049 の写真 (N10) から"},
   "sosSign": {"value": [0.55, 0.66, 2.96, 3.09], "confidence": "measured", "ref": "N5-11"}
  },
+ "cabRoom": {
+  "note": "先頭車の乗務員室。運転台が +z を向く向きで書く (x = + が運転士の左)。N6-20 は、水平線の高さ、前面窓の左右の縁、窓下の高さを基準にして、写真の画素から位置を求めた (±0.03 m 程度)",
+  "photo": {"value": {"scale": 1700, "eye": [0.957, 2.53, 8.60]}, "confidence": "measured", "ref": "N6-20", "note": "1 m 先での 1 m あたりの画素数 (横幅 2352 画素に縮めた写真) と、カメラの位置"},
+  "frontWallZ": {"value": 9.585, "confidence": "estimated", "ref": "M3", "note": "前面の内張り。前面窓の奥の暗い縁 (Phase 1) の奥端に合わせた"},
+  "header": {"value": {"bottom": 3.03, "depth": 0.16}, "confidence": "estimated", "ref": "M3", "note": "前面窓の上の箱。下端は外から見える灰色の板の下端、奥行きは推定"},
+  "desk": {"value": {"y": 2.18, "front": 9.213, "x": [0.545, 1.345], "bottom": 2.092, "roll": 0.075, "rollTo": 1.068}, "confidence": "measured", "ref": "N6-20, N8", "note": "運転台の机。x が rollTo より大きい所 (主幹制御器から左) は前縁が大きく丸い"},
+  "panel": {"value": {"lean": 7}, "confidence": "measured", "ref": "N6-20, N8", "note": "計器板。傾きは推定、各計器の位置は写真の画素から直接求める (blender/parts/cab.py)"},
+  "controller": {"value": {"width": 0.088, "notches": 5}, "confidence": "measured", "ref": "N6-20", "note": "主幹制御器の覆い。ノッチ数と1段の角度は未確認 (5段、計75度で仮置き)"},
+  "footRest": {"value": {"top": 1.43, "z": 9.14}, "confidence": "unconfirmed", "ref": "N6-20, N4-08", "note": "机の高さと運転士の頭の高さから、足もとが客室の床より高いと判断した。台の形と高さは写真に写っていない"},
+  "seat": {"value": {"x": 0.90, "z": 8.60, "cushionTop": 1.98}, "confidence": "estimated", "ref": "N5-11, N5-12", "note": "背もたれの上端が仕切り窓越しに 2.45 m 前後に見える。座面と脚は推定"},
+  "assist": {"value": {"x": [0.50, 1.34], "front": 9.24, "top": 2.02}, "confidence": "estimated", "ref": "N4-08, N5-11", "note": "助士側の白い箱とステンレスの天板。奥行きは推定"},
+  "conductor": {"value": {"z": 8.425, "y": 2.60}, "confidence": "estimated", "ref": "N5-12", "note": "車掌スイッチ。仕切りと乗務員室扉の間に赤い枠の箱が見える。文字と細部は推定"},
+  "crewDoor": {"value": {"hinge": "front", "angle": 84}, "confidence": "estimated", "ref": "M6, M7", "note": "取っ手が客室寄りなので、前寄りを軸に内側へ開くとした"},
+  "frontDoor": {"value": {"hinge": "assist", "angle": 88}, "confidence": "estimated", "ref": "M3, N8", "note": "取っ手が運転台側なので、助士側を軸に内側へ開くとした"},
+  "partitionDoor": {"value": {"hinge": "assist", "angle": 88}, "confidence": "estimated", "ref": "N4-08", "note": "取っ手が運転台側で、戸が枠より奥にあるため、助士側を軸に乗務員室側へ開くとした"}
+ },
  "strapRule": {
   "betweenDoors": {"value": 14, "confidence": "measured", "ref": "N1, N2, N6-12", "note": "1列。約 0.36 m おき"},
   "overDoor": {"value": 4, "confidence": "measured", "ref": "N2, N4-05", "note": "1列。扉前の高い棒"},
@@ -242,11 +258,11 @@
     "z": [8.3, 9.7],
     "driverSide": "mountain",
     "crewDoors": {"centre": 8.89, "width": 0.68, "ref": "dimensions.json"},
-    "desk": {"side": "mountain", "z": [9.15, 9.68], "x": [0.38, 1.36], "confidence": "estimated", "ref": "N8, N6-20"},
-    "driverSeat": {"side": "mountain", "z": [8.5, 8.92], "x": [0.66, 1.1], "confidence": "estimated", "ref": "N1 (仕切り窓越し)"},
-    "assistDesk": {"side": "sea", "z": [9.3, 9.68], "x": [0.38, 1.36], "confidence": "estimated", "ref": "N4-08, N5-11"},
+    "desk": {"side": "mountain", "z": [9.21, 9.58], "x": [0.545, 1.345], "confidence": "measured", "ref": "N8, N6-20"},
+    "driverSeat": {"side": "mountain", "z": [8.40, 8.80], "x": [0.685, 1.115], "confidence": "estimated", "ref": "N1 (仕切り窓越し)"},
+    "assistDesk": {"side": "sea", "z": [9.24, 9.58], "x": [0.50, 1.34], "confidence": "estimated", "ref": "N4-08, N5-11"},
     "frontGangwayDoor": {"half": 0.353, "opens": true, "note": "前面貫通扉。幌の接続は Phase 3", "confidence": "confirmed", "ref": "M3"},
-    "note": "乗務員室の奥行き方向の寸法は、乗務員室の制作時に改めて実測する"
+    "note": "寸法と配置の定義元は cabRoom (最上位)。ここは配置図用の範囲"
    }
   },
   "moha210-5046": {
@@ -466,11 +482,11 @@
     "z": [-9.7, -8.3],
     "driverSide": "sea",
     "crewDoors": {"centre": -8.89, "width": 0.68, "ref": "dimensions.json"},
-    "desk": {"side": "sea", "z": [-9.68, -9.15], "x": [0.38, 1.36], "confidence": "estimated", "ref": "N8, N6-20"},
-    "driverSeat": {"side": "sea", "z": [-8.92, -8.5], "x": [0.66, 1.1], "confidence": "estimated", "ref": "N1 (仕切り窓越し)"},
-    "assistDesk": {"side": "mountain", "z": [-9.68, -9.3], "x": [0.38, 1.36], "confidence": "estimated", "ref": "N4-08, N5-11"},
+    "desk": {"side": "sea", "z": [-9.58, -9.21], "x": [0.545, 1.345], "confidence": "measured", "ref": "N8, N6-20"},
+    "driverSeat": {"side": "sea", "z": [-8.80, -8.40], "x": [0.685, 1.115], "confidence": "estimated", "ref": "N1 (仕切り窓越し)"},
+    "assistDesk": {"side": "mountain", "z": [-9.58, -9.24], "x": [0.50, 1.34], "confidence": "estimated", "ref": "N4-08, N5-11"},
     "frontGangwayDoor": {"half": 0.353, "opens": true, "note": "前面貫通扉。幌の接続は Phase 3", "confidence": "confirmed", "ref": "M3"},
-    "note": "乗務員室の奥行き方向の寸法は、乗務員室の制作時に改めて実測する"
+    "note": "寸法と配置の定義元は cabRoom (最上位)。ここは配置図用の範囲"
    }
   }
  },

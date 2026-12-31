@@ -2,11 +2,12 @@ import { CubeCamera, HalfFloatType, LinearMipmapLinearFilter, PMREMGenerator, Ve
 import { loadSaloon, saloonSpace } from '../vehicle/index.js';
 
 const PROBES = [6.5, 0, -6.5];           // places along the car where reflections are taken: in front of the doors
+const AHEAD = 7;                         // the next car is loaded when the visitor comes this close to the door that leads there
 const PROBE_Y = 2.45;
 const HALF = [1.5, 10];                  // half width and half length of a body, metres
 const NEAR = 10;                         // beyond this distance a car shows the plain interior of its body
 const UNSEEN = /^(bogie_|coupler_|roof$|underfloor$)/;   // parts of a car that nobody sees from inside it
-const SMALL = /^(decal_|display_|side_|window_|door_|crew_|front_|headlight|taillight|gangway_front|skirt|end_front)/;   // nor those of the next car
+const SMALL = /^(decal_|display_|side_|window_|door_|crew_|front_|headlight|taillight|gangway_front|skirt)/;   // nor those of the next car
 
 /** Loads saloons, shows the one the visitor is in, and keeps its reflections up to date. */
 export class Inside {
@@ -15,6 +16,8 @@ export class Inside {
     Object.assign(this, { renderer, scene, base, interior });
     this.car = null;                     // the car the visitor is in
     this.loading = new Map();
+    this.cars = [];                      // the whole set, in order from the front
+    this.spaces = new Map();
     this.ready = [];                     // cars with a finished saloon
     this.lampsOn = true;
     this.level = null;
@@ -23,13 +26,14 @@ export class Inside {
   }
 
   space(car) {
-    return saloonSpace(this.interior, car.id);
+    if (!this.spaces.has(car.id)) this.spaces.set(car.id, saloonSpace(this.interior, car.id));
+    return this.spaces.get(car.id);
   }
 
   /** Load the saloon of a car once. @returns {Promise<import('../vehicle/index.js').Saloon>} */
   ensure(car, onProgress) {
     if (!this.loading.has(car.id)) {
-      const work = loadSaloon(car, { base: this.base, onProgress }).then((saloon) => {
+      const work = loadSaloon(car, { base: this.base, room: this.interior.cars[car.id].interior.z, onProgress }).then((saloon) => {
         car.setSaloon(saloon);
         this.ready.push(car);
         saloon.setLamps(this.lampsOn);
@@ -40,6 +44,18 @@ export class Inside {
       this.loading.set(car.id, work);
     }
     return this.loading.get(car.id);
+  }
+
+  /** The car coupled to one end, or null. @param {'front' | 'rear'} end */
+  neighbour(car, end) {
+    const i = this.cars.indexOf(car);
+    return this.cars[end === 'front' ? i - 1 : i + 1] ?? null;
+  }
+
+  /** The end of the car that the visitor is close to, if a door leads on from there. @param {number} z in the frame of the car */
+  near(z) {
+    const end = z > 0 ? 'front' : 'rear';
+    return Math.abs(z) > 9.5 - AHEAD && this.space(this.car).doors[end] ? end : null;
   }
 
   setLevel(level) {
@@ -63,6 +79,7 @@ export class Inside {
     this.hidden?.forEach((o) => { o.visible = true; });
     this.car?.setInside(false);
     this.car = car;
+    this.cars = cars;
     this.hidden = [];
     if (!car) return;
     car.setInside(true);
@@ -88,6 +105,7 @@ export class Inside {
       const near = away < (car.saloon.root.visible ? NEAR + 1 : NEAR);
       if (near !== car.saloon.root.visible) car.showSaloon(near);
       if (!near) continue;
+      car.saloon.thin(z);
       const now = this.shown.get(car.id);
       let best = PROBES.reduce((b, p, i) => (Math.abs(p - z) < Math.abs(PROBES[b] - z) ? i : b), 0);
       if (now !== undefined && Math.abs(PROBES[now] - z) < 3.9) best = now;      // no flicker half way between two places

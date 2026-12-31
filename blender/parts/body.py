@@ -635,11 +635,12 @@ def recess_outline(z, y0, y1, w, r, g=0.0):
 
 
 def build_crew_doors(cx):
-    b, gl = Build(), Build()
-    wy, ww, wh = CREW_WIN
+    """Frames ('crew_doors') and, for each side, the leaf as a node of its own with its pivot at the front edge."""
+    f, wy, ww, wh = Build(), *CREW_WIN
     for side in (1, -1):
         z = CREW_Z
-        ring_frame(b, side, z, *CREW, .03, .045, .008, 'mat_stainless_dull', .002)
+        b, gl = Build(), Build()
+        ring_frame(f, side, z, *CREW, .03, .045, .008, 'mat_stainless_dull', .002)
         y0, y1 = CREW[0] - CREW[2] / 2 + .005, CREW[0] + CREW[2] / 2 - .005
         X = lambda y, o=0.0: side * (width(y) - .050 + o)         # skin of the leaf
         o = _obj(prism_bm(leaf_section(y0, y1, .050, .03, side), 'z', z - .228, z + .228), '_cd')
@@ -684,17 +685,20 @@ def build_crew_doors(cx):
             b.cyl((X(yl, .006), yl, z - .228 + .030), .011, .020, 'x', 'mat_aluminium', 16)
             b.box((X(yl, .016), yl, z - .228 + .075), (.010, .015, .110), 'mat_stainless_bright', .004)
         for q in (-1, 1):                                     # deep dark channels beside the leaf, with the grab rails in them (R1, M6, M7)
-            b.prism(leaf_section(y0, y1, .092, .02, side), 'z', *sorted((z + q * .200, z + q * .306)), 'mat_seam')
+            f.prism(leaf_section(y0, y1, .092, .02, side), 'z', *sorted((z + q * .229, z + q * .306)), 'mat_seam')
             zz, Xr = z + q * .262, lambda y: side * (width(y) - .004)
             t, u = 2.485, 1.24
-            b.tube([(Xr(t) - side * .036, t, zz), (Xr(t), t, zz), (Xr(1.9), 1.9, zz), (Xr(1.55), 1.55, zz), (Xr(u), u, zz), (Xr(u) - side * .036, u, zz)], .0165, 'mat_stainless_bright', 12, .02)
+            f.tube([(Xr(t) - side * .036, t, zz), (Xr(t), t, zz), (Xr(1.9), 1.9, zz), (Xr(1.55), 1.55, zz), (Xr(u), u, zz), (Xr(u) - side * .036, u, zz)], .0165, 'mat_stainless_bright', 12, .02)
             for y in (t, u):
-                b.box((Xr(y) - side * .034, y, zz), (.008, .055, .045), 'mat_stainless_body', .003)
+                f.box((Xr(y) - side * .034, y, zz), (.008, .055, .045), 'mat_stainless_body', .003)
         yl = y0 - .018                                        # threshold and the sheet below it
-        b.box((side * (width(yl) + .008), yl, z), (.05, .02, .62), 'mat_stainless_bright', .004)
-        b.prism(leaf_section(SIDE['sill']['sheetBottom'], yl - .012, -.003, .005, side), 'z', z - .345, z + .345, 'mat_stainless_body')
-    cx.out(b, 'crew_doors')
-    cx.out(gl, 'crew_door_glass')
+        f.box((side * (width(yl) + .008), yl, z), (.05, .02, .62), 'mat_stainless_bright', .004)
+        f.prism(leaf_section(SIDE['sill']['sheetBottom'], yl - .012, -.003, .005, side), 'z', z - .345, z + .345, 'mat_stainless_body')
+        name = 'crew_door_' + ('L' if side * cx.s > 0 else 'R')
+        hinge = (side * (HALF - .065), 0, z + .228)
+        gl.bm.transform(cx.R @ Matrix.Translation(-Vector(hinge)))
+        gl.obj(name + '_glass', cx.out(b, name, loc=hinge))
+    cx.out(f, 'crew_doors')
 
 
 # ---- provisional interior (Phase 2 replaces this node) ------------------------------------

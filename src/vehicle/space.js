@@ -2,12 +2,13 @@
 
 const SEAT_FRONT = 0.83;                // front edge of the long seats, distance from the car axis
 const WALL = 1.36;
+const PASSAGE = 0.36;                   // free half width in the passage to the next car
 
 /**
  * @param {object} interior contents of data/interior.json
  * @param {string} carId
- * @returns {{floor: number, x: [number, number], z: [number, number], blocks: number[][], seats: {x: number, z: number, yaw: number}[]}}
- *   blocks: [x0, x1, z0, z1]; yaw: direction of view of somebody sitting there, 0 = -z, positive to the left
+ * @returns {{floor: number, x: [number, number], z: [number, number], blocks: number[][], seats: {x: number, z: number, yaw: number}[], doors: {front?: number[], rear?: number[]}}}
+ *   blocks: [x0, x1, z0, z1]; doors: what a shut gangway door blocks, by end; yaw: direction of view of somebody sitting there, 0 = -z, positive to the left
  */
 export function saloonSpace(interior, carId) {
   const car = interior.cars[carId];
@@ -30,5 +31,15 @@ export function saloonSpace(interior, carId) {
     const x = i.x ?? [1.2, 1.42];
     blocks.push([...(i.side === 'sea' ? [-x[1], -x[0]] : x), ...i.z]);
   }
-  return { floor: interior.section.floorY.value, x: [-WALL, WALL], z: [...car.interior.z], blocks, seats };
+  // End walls with a door in the middle; behind it the passage leads on to the coupling plane, 10 m from the middle of the car.
+  const z = [...car.interior.z];
+  const doors = {};
+  for (const [i, end, out] of [[1, 'front', 1], [0, 'rear', -1]]) {
+    if (Math.abs(z[i]) < 9) continue;                       // the wall of a cab
+    const [a, b] = [z[i], out * 10.8].sort((p, q) => p - q);
+    blocks.push([PASSAGE, 1.6, a, b], [-1.6, -PASSAGE, a, b]);
+    doors[end] = [-PASSAGE, PASSAGE, ...[z[i] + out * 0.06, z[i] + out * 0.11].sort((p, q) => p - q)];
+    z[i] = out * 10.8;
+  }
+  return { floor: interior.section.floorY.value, x: [-WALL, WALL], z, blocks, seats, doors };
 }

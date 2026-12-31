@@ -173,6 +173,11 @@ export class Car {
   showSaloon(near) {
     const furnished = Boolean(this.saloon) && near;
     if (this.saloon) this.saloon.root.visible = furnished;
+    // The saloon has its own leaves of the gangway doors; those of the body stand in for them from afar.
+    for (const end of ['front', 'rear']) {
+      const leaf = this.root.getObjectByName(`gangway_door_${end}`);
+      if (leaf) leaf.visible = !(furnished && this.saloon.gangways[end]);
+    }
     this.root.getObjectByName('interior_provisional')?.traverse((o) => {
       if (o.isMesh && (/^mat_interior_/.test(o.material.name) || o.material.name === 'mat_paint_cab_panel')) o.visible = !furnished;
     });
@@ -181,6 +186,16 @@ export class Car {
   /** Roller blind between cab and saloon; kept for the time the saloon is loaded. @param {'driver' | 'door'} name @param {number} down 1 = lowered */
   setCabBlind(name, down) {
     this.saloon?.setBlind(name, down);
+  }
+
+  /** Roller blind of a window of the saloon; kept for the time the saloon is loaded. @param {number} index see Saloon.shades @param {number} down 0..1 */
+  setWindowBlind(index, down) {
+    this.saloon?.setShade(index, down);
+  }
+
+  /** Sliding door to the next car; only a loaded saloon has one that moves. @param {'front' | 'rear'} end @param {number} open 0..1 */
+  setGangwayDoor(end, open) {
+    this.saloon?.setGangwayDoor(end, open);
   }
 
   /** The panes of the body are tinted for the view from outside; somebody inside looks through one of them only. */

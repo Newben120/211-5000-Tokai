@@ -19,13 +19,16 @@ const HELP = {
   },
 };
 
-/** Cars whose saloon is finished, and where a visitor starts in them. */
+/** Where a visitor starts in a saloon. */
+const place = (id, label, x, z, turned) => ({ id, label, place: { x, z, yaw: turned ? Math.PI : 0, pitch: -0.08 } });
+const FRONT_END = place('front', '中津川方', 0, 6.3, true);
+const MIDDLE = place('middle', '中央', 0, 1.2, false);
+const REAR_END = place('rear', '名古屋方', 0, -6.3, false);
 const SALOONS = {
-  'kuha210-5315': [
-    { id: 'cab', label: '乗務員室側', place: { x: 0.05, z: -4.9, yaw: 0.02, pitch: -0.1 } },
-    { id: 'middle', label: '中央', place: { x: 0, z: 1.2, yaw: 0, pitch: -0.08 } },
-    { id: 'toilet', label: '便所側', place: { x: -0.25, z: 6.4, yaw: Math.PI, pitch: -0.08 } },
-  ],
+  'kumoha211-5046': [place('cab', '乗務員室側', 0.05, 4.9, true), MIDDLE, REAR_END],
+  'moha210-5046': [FRONT_END, MIDDLE, REAR_END],
+  'saha211-5003': [FRONT_END, MIDDLE, REAR_END],
+  'kuha210-5315': [place('toilet', '便所側', -0.25, 6.4, true), MIDDLE, place('cab', '乗務員室側', 0.05, -4.9, false)],
 };
 
 /**
@@ -153,6 +156,7 @@ export function createUi({ viewer, formation, stage, placeholder }) {
     viewer.walk.onStand = () => { seat.textContent = '座席に座る'; };
     const leave = h('button', { type: 'button', text: '車外に出る', onclick: () => viewer.applyView('oblique', viewer.inside.car) });
     const inside = h('div', { class: 'cells inside-only' }, seat, leave);
+    const here = hereGroup();
     const check = (label, checked, act) => {
       const box = h('input', { type: 'checkbox', onchange: () => act(box.checked) });
       box.checked = checked;
@@ -161,10 +165,37 @@ export function createUi({ viewer, formation, stage, placeholder }) {
     return [
       group('入る場所', rows, busy, inside, h('p', { class: 'hint inside-only', text: HELP[touch.matches ? 'touch' : 'desk'].walk })),
       group('客室', check('客室の蛍光灯', true, (on) => viewer.setSaloonLamps(on)), check('走行中につり革を揺らす', viewer.swayOn, (on) => viewer.setSway(on))),
+      here,
       blindGroup(cars),
       doorGroup(),
       speedGroup(),
     ];
+  }
+
+  /** Doors to the next cars and window blinds of the car the visitor is in. The same things answer to a tap in the picture. */
+  function hereGroup() {
+    const number = h('p', { class: 'where' });
+    const doors = ENDS.map((end) => {
+      const b = h('button', { type: 'button', onclick: () => viewer.slideGangwayDoor(viewer.inside.car, end.id, !viewer.gangwayDoorOpen(viewer.inside.car, end.id)).then(refresh, (error) => console.warn(error)) });
+      return { end, b };
+    });
+    const doorRow = h('div', { class: 'field' }, h('span', { text: '貫通扉' }), h('div', { class: 'cells' }, doors.map((d) => d.b)));
+    const blind = (text, down) => h('button', { type: 'button', text, onclick: () => viewer.drawWindowBlinds(viewer.inside.car, down) });
+    const refresh = () => {
+      const { car } = viewer.inside;
+      if (!car) return;
+      number.textContent = `現在地: ${car.def.number}`;
+      for (const { end, b } of doors) {
+        b.hidden = !viewer.inside.neighbour(car, end.id);
+        const open = viewer.gangwayDoorOpen(car, end.id);
+        b.textContent = `${end.label}を${open ? '閉める' : '開ける'}`;
+      }
+    };
+    viewer.onCarChange = refresh;
+    viewer.onReach = refresh;
+    return h('div', { class: 'inside-only' }, group('この車両', number, doorRow,
+      h('div', { class: 'field' }, h('span', { text: '窓の日よけ' }), h('div', { class: 'cells' }, blind('すべて上げる', 0), blind('半分', 0.5), blind('すべて下げる', 1))),
+      h('p', { class: 'hint', text: '画面の中の貫通扉や窓を押しても動きます。日よけは押した高さで止まります。貫通扉を開ければ、隣の車両へ歩いて移れます。' })));
   }
 
   /** Blinds on the windows between saloon and cab. */
