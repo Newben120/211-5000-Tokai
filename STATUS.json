@@ -1,7 +1,7 @@
 {
   "updated": "2026-12-31",
   "phase": 2,
-  "state": "phase2_ready_awaiting_approval",
+  "state": "phase2_approved_waiting_for_deploy_branch",
   "set": "K20",
   "repository": {
     "url": "https://github.com/Newben120/211-5000-Tokai",
@@ -61,8 +61,8 @@
     "4両の車内の最終の光の計算、操作試験10種類、形状検査、非公開の確認用ページの更新 (2026-12-31)"
   ],
   "next": [
-    "利用者の承認を待つ",
-    "承認後に公開 (site.yml を deploy: true で実行) し、README、CHANGELOG、STATUS.json を公開済みに直す"
+    "公開は承認済み (2026-12-31)。作業ブランチを環境 github-pages に登録してもらうか、既定のブランチへ取り込む許可をもらい、site.yml を deploy: true で実行する",
+    "公開URLで操作試験をし、README、CHANGELOG、STATUS.json を公開済みに直す"
   ],
   "checkpoint": "git log -1 で確認",
   "era": "final"

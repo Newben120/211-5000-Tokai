@@ -12,7 +12,7 @@
 - 空のリポジトリへ最初に push したため、GitHub の既定ブランチは `main` ではなく作業ブランチになっている。
 - サイトは公開済み: https://newben120.github.io/211-5000-Tokai/ (2026-12-30、利用者の承認による。実行 52855218156、コミット `5a45ad5`)。
 - 公開の更新は自動ではない。push ではビルドの確認だけを行う。公開内容を変えるときは、利用者の承認を得てから GitHub Actions の `site.yml` を `deploy: true` で手動実行する。
-- 公開できるのは、環境 `github-pages` の Deployment branches and tags に登録したブランチだけ (作業ブランチは登録済み)。
+- 公開できるのは、環境 `github-pages` の Deployment branches and tags に登録したブランチだけ。登録済みは既定のブランチ `claude/determined-feynman-72qov8`。Phase 2 の作業ブランチ `claude/vibrant-brown-u3syp6` は未登録で、2026-12-31 の公開 (利用者の承認済み、実行 52954088884) は公開の段で止まった。
 - 公開したサイトの確認: `SITE=https://newben120.github.io/211-5000-Tokai/ node scripts/test_viewer.cjs desk` (`sign`、`phone` も)。
 - 復元の確認: 2026-12-30 に `88abbb4` を新しい場所へ clone し、`npm ci`、`npm run build`、操作試験3種類の合格を確認した。
 - 比較画像の作り直し: `npm run build` の後に `node scripts/capture.cjs docs/qa/final`。オフライン描画は `python blender/render.py <視点名> --mode day --out docs/renders` (1枚1分前後)。
