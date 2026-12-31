@@ -355,7 +355,7 @@ class Cab:
             b.cyl((0, 0, .0006), .0052, .0018, 'z', m, 18)
         if cross:                                                # the maker's bright cross over the hub
             for a in (0, 90):
-                T.box((x, y, depth + .0052), (.024, .0085, .0010) if a else (.0085, .024, .0010), 'im_alu', .0004, 1)
+                T.box((x, y, depth + .0052), (.024, .0085, .0010) if a else (.0085, .024, .0010), 'im_white', .0004, 1)
         else:
             T.cyl((x, y, depth + .0054), .0038, .0012, 'z', 'im_alu', 16)
         bm = bmesh.new()
