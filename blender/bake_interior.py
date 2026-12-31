@@ -367,6 +367,12 @@ if __name__ == '__main__':
     me.materials.append(bpy.data.materials.new('_p'))
     for o in [*bpy.data.objects['straps'].children, *bpy.data.objects['shades'].children]:
         o.hide_render = True
+    # A sliding leaf stands open, right in front of the wall it slides along. It takes its light where it is shut, and shades nothing.
+    slid = [(o, Vector(list(o['slide']))) for o in root.children_recursive if hasattr(o.get('slide'), '__len__')]  # an end door has a plain number
+    for o, way in slid:
+        o.matrix_basis = o.matrix_basis @ Matrix.Translation(way)
+        for part in o.children_recursive:
+            part.visible_diffuse = part.visible_glossy = part.visible_transmission = part.visible_shadow = False
     # hidden glass of the inner frames is thin enough to ignore
     for o in mesh:
         if o.name.endswith('_glass'):
@@ -418,6 +424,8 @@ if __name__ == '__main__':
         if m.node_tree and m.node_tree.nodes.get('_bake'):
             m.node_tree.nodes.remove(m.node_tree.nodes['_bake'])
     solid_again()
+    for o, way in slid:
+        o.matrix_basis = o.matrix_basis @ Matrix.Translation(-way)
     for o in around + [probe]:
         bpy.data.objects.remove(o, do_unlink=True)
     for name in LAMPS:
