@@ -57,7 +57,7 @@ export class Reach {
   /** The nearest thing under a point of the screen. `down` is where a blind would be drawn to. */
   pick(clientX, clientY) {
     const { car } = this.inside;
-    if (!car?.saloon) return null;
+    if (!car?.saloon || this.inside.out) return null;
     this.#aim(clientX, clientY);
     this.ray.ray.origin.sub(car.root.position);
     const at = new Vector3();

@@ -14,7 +14,7 @@ const folder = placeholder ? 'placeholder/' : '';
 const models = `${import.meta.env.BASE_URL}${folder}`;
 
 const canvas = h('canvas', {
-  tabindex: 0, role: 'application', 'aria-label': '211系5000番台 K20編成の3D表示。矢印キーで視点を回転します。',
+  tabindex: 0, role: 'application',
 });
 const stage = h('main', { class: 'stage' }, canvas);
 document.body.append(stage);
@@ -27,6 +27,7 @@ function start() {
       reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
       models,
       interior,
+      side: dimensions.side,
     });
   } catch (error) {
     console.warn(error);

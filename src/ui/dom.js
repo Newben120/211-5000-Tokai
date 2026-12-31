@@ -21,7 +21,7 @@ export function group(title, ...children) {
   return h('div', { class: 'group', role: 'group', 'aria-labelledby': id }, h('h3', { id, text: title }), ...children);
 }
 
-/** Radio buttons shown as one row, a list or a grid of two columns. `set` changes the selection without calling onchange. */
+/** Radio buttons shown as one row, a list or a grid of two columns. `set` changes the selection without calling onchange; an unknown id leaves none selected. */
 export function choice({ label, options, value, onchange, list = false, grid = false }) {
   const name = uid('choice');
   const inputs = new Map();
@@ -32,7 +32,7 @@ export function choice({ label, options, value, onchange, list = false, grid = f
     return h('label', {}, input, h('span', {}, o.label, o.note ? h('small', { text: o.note }) : null));
   });
   const root = h('div', { class: `choice${list ? ' list' : ''}${grid ? ' grid' : ''}`, role: 'radiogroup', 'aria-label': label }, items);
-  return { root, set: (id) => { inputs.get(id).checked = true; } };
+  return { root, set: (id) => inputs.forEach((input, key) => { input.checked = key === id; }) };
 }
 
 /** Labelled slider with its value beside it. */

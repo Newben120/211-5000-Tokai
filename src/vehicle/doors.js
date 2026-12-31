@@ -62,11 +62,17 @@ export class DoorDriver {
   set(side, open) {
     for (const key of [...this.moves.keys()]) if (key.split('/')[1][0] === side) this.moves.delete(key);
     for (const car of this.cars) car.setDoors(side, open);
+    this.#cutout(side, false);
   }
 
   #cutout(side, on) {
     this.cutout[side] = on;
-    for (const car of this.cars) car.saloon?.setCutout(side, on);
+    this.showCutout();
+  }
+
+  /** The lamps, also of a saloon that was loaded since. */
+  showCutout() {
+    for (const side of ['L', 'R']) for (const car of this.cars) car.saloon?.setCutout(side, this.cutout[side]);
   }
 
   #start(side, action, takesPart) {
@@ -119,6 +125,11 @@ export class DoorDriver {
       }
     }
     return true;
+  }
+
+  /** How far the widest open door of the side stands open, 0..1. */
+  widest(side) {
+    return Math.max(0, ...this.cars.flatMap((car) => [...car.opening].filter(([key]) => key[0] === side).map(([, v]) => v)));
   }
 
   /** @returns {boolean} all doors of the side are shut */

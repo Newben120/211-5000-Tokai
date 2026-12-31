@@ -132,6 +132,7 @@ function applySky(material, mode) {
 export class Lighting {
   constructor(renderer, scene, { shadowSize }) {
     this.gain = 1;
+    this.open = 0;
     this.renderer = renderer;
     this.scene = scene;
     this.group = new Group();
@@ -190,6 +191,13 @@ export class Lighting {
     this.renderer.shadowMap.needsUpdate = true;
   }
 
+  /** Coming out of a door the eye gets used to the open. @param {number} open 0 = inside, 1 = outside */
+  setOpenness(open) {
+    if (open === this.open) return;
+    this.open = open;
+    this.#expose();
+  }
+
   /** Expose for the saloon (the world outside gets brighter, as on a photograph) or for the train in the open. */
   setInside(inside) {
     this.isInside = inside;
@@ -205,7 +213,8 @@ export class Lighting {
   }
 
   #expose() {
-    const exposure = this.isInside ? this.mode.inside.exposure * this.gain : this.mode.exposure;
+    const inside = this.isInside ? this.mode.inside.exposure * this.gain : this.mode.exposure;
+    const exposure = inside + (this.mode.exposure - inside) * this.open;
     this.scene.fog.color.setRGB(...neutralToneMap(this.mode.horizon, exposure));
     this.renderer.toneMappingExposure = exposure;
   }

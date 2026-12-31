@@ -89,8 +89,9 @@ export class Formation {
     this.showDoorState();
   }
 
-  /** Door display and pilot lamp in both cabs. Call it after a cab was loaded. */
+  /** Door display and pilot lamp in both cabs, lamps over doors that are cut out. Call it after a saloon was loaded. */
   showDoorState() {
+    this.doors.showCutout();
     const open = this.cars.filter((car) => [...car.opening.values()].some((v) => v > 0)).map((car) => car.def.index);
     for (const car of this.cars) car.saloon?.cab?.showDoors(open);
   }

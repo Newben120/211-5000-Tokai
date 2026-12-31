@@ -9,14 +9,16 @@ const DRIVER_EYE = 1.57;                // of a driver on the seat, above the fl
 /**
  * @param {object} interior contents of data/interior.json
  * @param {string} carId
+ * @param {{doorCentres: number[], doorOpening: number}} side from data/dimensions.json
  * @returns {{floor: number, x: [number, number], z: [number, number], blocks: number[][], seats: Seat[], doors: {front?: number[], rear?: number[], cab?: number[]},
+ *   exits: {door: 1 | 2 | 3, z: number}[], exitHalf: number,
  *   cab: null | {end: 1 | -1, z: number, doorX: number[], leaves: Record<string, number[]>}}}
- *   blocks: [x0, x1, z0, z1]; doors: what a shut door blocks, by end, and the door to the cab; cab.end: 1 = the cab is at the 中津川 end;
+ *   exits: the passenger doors, alike on both sides, and half their clear width; blocks: [x0, x1, z0, z1]; doors: what a shut door blocks, by end, and the door to the cab; cab.end: 1 = the cab is at the 中津川 end;
  *   cab.z: the partition; cab.leaves: what the leaves of the hinged doors block when they stand open
  * @typedef {{x: number, z: number, yaw: number, eye?: number, room?: 'cab', stand?: {x: number, z: number}}} Seat
  *   yaw: direction of view of somebody sitting there, 0 = -z, positive to the left; eye: above the floor; stand: where he gets up to
  */
-export function saloonSpace(interior, carId) {
+export function saloonSpace(interior, carId, { doorCentres, doorOpening }) {
   const car = interior.cars[carId];
   const blocks = [];
   const seats = [];
@@ -73,5 +75,6 @@ export function saloonSpace(interior, carId) {
     };
     z[q > 0 ? 1 : 0] = q * wall;
   }
-  return { floor: interior.section.floorY.value, x: [-WALL, WALL], z, blocks, seats, doors, cab };
+  const exits = [...doorCentres].sort((a, b) => b - a).map((at, i) => ({ door: i + 1, z: at }));       // number 1 is next to 中津川
+  return { floor: interior.section.floorY.value, x: [-WALL, WALL], z, blocks, seats, doors, exits, exitHalf: doorOpening / 2 - 0.03, cab };
 }

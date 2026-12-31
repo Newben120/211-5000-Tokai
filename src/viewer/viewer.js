@@ -17,16 +17,16 @@ import { WalkControls } from './walk.js';
 
 const FOV = 28;
 const FOV_INSIDE = { wide: 58, tall: 76 }; // vertical, for a landscape and for a portrait screen
-const BLIND_PACE = 0.55; // m/s
 const BED_Y = -0.2; // below this the camera is under the track bed and the bed is hidden
 
 /** Scene, camera and on-demand rendering around a Formation. */
 export class Viewer {
   /**
-   * @param {{canvas: HTMLCanvasElement, compact: boolean, reducedMotion: boolean, models: string, interior: object}} options
-   *   compact = phone-sized device: starts at a lower quality; models = folder of the car models; interior = data/interior.json
+   * @param {{canvas: HTMLCanvasElement, compact: boolean, reducedMotion: boolean, models: string, interior: object, side: object}} options
+   *   compact = phone-sized device: starts at a lower quality; models = folder of the car models; interior = data/interior.json;
+   *   side = side of data/dimensions.json
    */
-  constructor({ canvas, compact, reducedMotion, models, interior }) {
+  constructor({ canvas, compact, reducedMotion, models, interior, side }) {
     this.canvas = canvas;
     this.reducedMotion = reducedMotion;
     this.guide = new QualityGuide(compact ? 'mid' : 'high');
@@ -59,7 +59,8 @@ export class Viewer {
     this.orbit.addEventListener('start', () => this.#takeOver());
     this.fly = new FlyControls(this.camera, canvas, () => this.invalidate());
     this.walk = new WalkControls(this.camera, canvas, () => this.invalidate());
-    this.inside = new Inside({ renderer: this.renderer, scene: this.scene, base: models, interior });
+    this.inside = new Inside({ renderer: this.renderer, scene: this.scene, base: models, interior, side });
+    this.blindPace = interior.blind.dropSpeed;
     this.ride = new Ride();
     this.reach = new Reach(this.camera, canvas, this.inside);
     this.moves = new Map();              // what the visitor has set in motion by hand, see #move
@@ -74,8 +75,20 @@ export class Viewer {
       return [...Object.keys(leaves).filter((name) => at(name) > 0.95).map((name) => leaves[name]),
         ...Object.keys(shut).filter((name) => at(name) < 0.05).map((name) => shut[name])];
     };
+    this.walk.platform = () => (this.speed ? null : this.platform.ground);
+    this.walk.exitOpen = (side, door) => {
+      const { car } = this.inside;
+      return Boolean(car.saloon) && car.opening.get(`${side > 0 ? 'L' : 'R'}${door}`) > 0.85;
+    };
+    this.walk.onOut = (out) => {
+      this.inside.step(out);
+      this.lighting.setInside(!out);
+      this.onReach?.();
+      this.vehicleChanged();
+    };
     this.walk.onBump = (end) => {        // walking up to a shut door opens it
       const { car } = this.inside;
+      if (this.inside.resting(car) || (end !== 'cab' && this.inside.resting(this.inside.neighbour(car, end) ?? car))) return;
       if (end === 'cab') {
         if (!this.cabDoorOpen(car, 'partition_door')) this.#warn(this.swingCabDoor(car, 'partition_door', true));
       } else if (!this.gangwayDoorOpen(car, end)) this.#warn(this.slideGangwayDoor(car, end, true));
@@ -90,6 +103,7 @@ export class Viewer {
     this.motion = null;                  // acceleration given from outside, see setMotion
     this.mode = 'orbit';
     this.eyeInCab = 0;                   // 0..1, see #adaptEye
+    this.visit = 0;                      // counts what the visitor asks to see, see enterSaloon
 
     this.formation = null;
     this.speed = 0;
@@ -164,6 +178,7 @@ export class Viewer {
 
   /** A plain platform beside the train. @param {null | 'L' | 'R'} side L = 山側, R = 海側 */
   setPlatform(side) {
+    if (side !== this.platform.side) this.#aboard();
     this.platform.setSide(side);
     this.#platformChanged();
   }
@@ -187,7 +202,16 @@ export class Viewer {
   /** @param {number} speed m/s */
   setSpeed(speed) {
     this.speed = speed;
+    if (speed) this.#aboard();
     this.invalidate();
+  }
+
+  /** Somebody on the platform gets back into the car, because the platform is about to go. */
+  #aboard() {
+    if (this.mode !== 'walk' || !this.walk.out) return;
+    const { car } = this.inside;
+    if (car.saloon) this.walk.comeIn();
+    else this.applyView('oblique', car);
   }
 
   // ---- Saloon ----
@@ -196,9 +220,16 @@ export class Viewer {
    * Stand in a saloon; it is loaded on the first visit.
    * @param {import('../vehicle/index.js').Car} car
    * @param {{x: number, z: number, yaw: number, pitch?: number, posture?: 'stand' | 'sit'} | 'driver'} where in the frame of the car, or on the driver's seat
+   * @returns {Promise<boolean>} false when the visitor has chosen another view while it was loading
    */
   async enterSaloon(car, where, onProgress) {
+    const visit = ++this.visit;
     await this.loadSaloon(car, onProgress);
+    if (visit !== this.visit) return false;
+    if (this.formation.cars.some((c) => !c.root.visible)) {     // the next cars are seen through the doors
+      this.setVisibleCar(null);
+      this.onShowAll?.();
+    }
     let place = where;
     if (where === 'driver') {
       const seat = this.inside.space(car).seats.find((s) => s.room === 'cab');
@@ -209,12 +240,14 @@ export class Viewer {
     if (this.inside.car !== car) this.inside.enter(car, this.formation.cars);
     this.onCarChange?.(car);
     this.lighting.setInside(true);
+    this.inside.step(false);
     this.walk.enter({ space: this.inside.space(car), origin: car.root.position, ...place });
     this.eyeInCab = this.walk.inCab ? 1 : 0;
     this.#expose();
     this.ride.jump(this.speed);
     this.#updateLens();
     this.vehicleChanged();
+    return true;
   }
 
   /** Load the furnished saloon of a car, so that it is there when a door opens. */
@@ -237,15 +270,16 @@ export class Viewer {
   }
 
   /** Draw a blind between cab and saloon up or down, at the pace of a hand. @param {'driver' | 'door'} name @param {boolean} down */
-  drawBlind(car, name, down) {
-    this.#move(`${car.id}/cab/${name}`, { from: 1, to: down ? 1 : 0, rate: down ? 0.77 : 1, apply: (v) => car.setCabBlind(name, v) });
+  async drawBlind(car, name, down) {
+    await this.loadSaloon(car);
+    this.#move(`${car.id}/cab/${name}`, { from: car.saloon.blinds[name], to: down ? 1 : 0, rate: down ? 0.77 : 1, apply: (v) => car.setCabBlind(name, v) });
   }
 
   /** Draw the blind of a window. @param {number} index see Saloon.shades @param {number} down 0 = rolled up, 1 = lowered; it stops anywhere */
   drawWindowBlind(car, index, down) {
     const s = car.saloon?.shades[index];
     if (!s) return;
-    this.#move(`${car.id}/window/${index}`, { from: s.down, to: down, rate: BLIND_PACE / (s.high - s.low), apply: (v) => car.setWindowBlind(index, v) });
+    this.#move(`${car.id}/window/${index}`, { from: s.down, to: down, rate: this.blindPace / (s.high - s.low), apply: (v) => car.setWindowBlind(index, v) });
   }
 
   /** All window blinds of a car, one shortly after the other. */
@@ -289,8 +323,8 @@ export class Viewer {
 
   /** Something that a hand moves from where it is to another place. `small` things do not show in reflections or shadows. */
   #move(key, { from, to, rate, apply, ease = false, small = false }) {
-    const old = this.moves.get(key);
-    this.moves.set(key, { at: old?.at ?? from, start: old?.at ?? from, to, rate, apply, ease, small });
+    const at = this.moves.get(key)?.at ?? from;
+    this.moves.set(key, { at, start: at, to, rate, apply, ease, small });
     this.invalidate();
   }
 
@@ -312,8 +346,11 @@ export class Viewer {
 
   #stepMoves(dt) {
     let moving = false;
-    for (const m of this.moves.values()) {
-      if (m.at === m.to) continue;
+    for (const [key, m] of [...this.moves]) {
+      if (m.at === m.to) {
+        this.moves.delete(key);
+        continue;
+      }
       const k = m.ease ? 0.25 + 1.5 * Math.sqrt(Math.max(1 - Math.abs((2 * (m.at - m.start)) / (m.to - m.start) - 1), 0)) : 1;      // a heavy leaf starts and stops gently
       const step = dt * m.rate * k;
       m.at = m.at < m.to ? Math.min(m.at + step, m.to) : Math.max(m.at - step, m.to);
@@ -337,28 +374,32 @@ export class Viewer {
     const t = this.reach.pick(x, y);
     if (!t) return;
     if (t.kind === 'blind') this.drawWindowBlind(car, t.index, t.down);
-    if (t.kind === 'cabBlind') this.drawBlind(car, t.name, car.saloon.blinds[t.name] < 0.5);
+    if (t.kind === 'cabBlind') this.#warn(this.drawBlind(car, t.name, car.saloon.blinds[t.name] < 0.5));
     if (t.kind === 'cabDoor') this.#warn(this.swingCabDoor(car, t.name, !this.cabDoorOpen(car, t.name)));
     if (t.kind === 'gangway') this.#warn(this.slideGangwayDoor(car, t.end, !this.gangwayDoorOpen(car, t.end)));
   }
 
-  #warn(work) {
-    work.catch((error) => console.warn(error));
+  #warn(work, quiet = false) {
+    work.catch((error) => {
+      console.warn(error);
+      if (!quiet) this.onProblem?.(error);
+    });
   }
 
-  /** The next car is made ready while the visitor walks up to the door. */
+  /** The next car is made ready while the visitor walks up to the door, and the one he stands beside on a platform. */
   #lookAhead() {
     const { inside, walk } = this;
     const end = inside.near(walk.at.z);
     const next = end && inside.neighbour(inside.car, end);
-    if (next && !next.saloon && next.root.visible) this.#warn(this.loadSaloon(next));
+    for (const car of [inside.car, next]) if (car && !car.saloon && !inside.resting(car)) this.#warn(this.loadSaloon(car), true);
   }
 
   /** Over the coupling plane into the next car. */
   #stepOver(end) {
     const { inside, walk } = this;
     const next = inside.neighbour(inside.car, end);
-    if (!next?.saloon) {                                       // still on its way
+    if (walk.out && !next) return;                             // along the platform beyond the end of the train
+    if (!next?.saloon && !walk.out) {                          // still on its way
       walk.at.z = end === 'front' ? 9.99 : -9.99;
       return;
     }
@@ -399,10 +440,11 @@ export class Viewer {
 
   /** Frame the current preset again after the free area changed. */
   #refit() {
-    if (this.preset) this.applyView(this.preset.id, this.preset.car, { animate: Boolean(this.flight) });
+    if (this.preset) this.applyView(this.preset.id, this.preset.car, { animate: Boolean(this.flight), again: true });
   }
 
   setCameraMode(mode) {
+    if (mode !== 'walk') this.visit += 1;
     if (mode === this.mode) return;
     const wasInside = this.mode === 'walk';
     this.mode = mode;
@@ -434,10 +476,11 @@ export class Viewer {
   }
 
   /** @returns {boolean} false when the model has no such part */
-  applyView(id, car, { animate = true } = {}) {
+  applyView(id, car, { animate = true, again = false } = {}) {
     const free = this.#free();
     const view = this.formation && resolveView(id, this.formation, car, { portrait: free.w < free.h });
     if (!view) return false;
+    if (!again) this.visit += 1;
     if (this.mode !== 'orbit') this.#leaveFlyForView();
     this.preset = { id, car };
     const target = view.box.getCenter(new Vector3());
@@ -666,7 +709,8 @@ export class Viewer {
     this.halos.update(camera);
     const reach = this.mode === 'orbit' ? p.distanceTo(this.orbit.target) : gap;
     const focus = this.mode === 'orbit' ? this.orbit.target.z : p.z;
-    if (walking) lighting.setFocus(this.inside.car.root.position.z, 10.5);
+    lighting.setOpenness(walking ? this.walk.openness : 0);
+    if (walking && !this.walk.out) lighting.setFocus(this.inside.car.root.position.z, 10.5);
     else if (reach < 22) lighting.setFocus(MathUtils.clamp(focus, -40, 40), 13);
     else lighting.setFocus(0, 42);
     track.setDetail(reach < 22 ? focus : null);

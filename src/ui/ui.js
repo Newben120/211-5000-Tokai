@@ -6,12 +6,13 @@ import { choice, group, h, icon, slider, uid } from './dom.js';
 const ENDS = [{ id: 'front', label: '中津川方' }, { id: 'rear', label: '名古屋方' }];
 const SIDES = [{ id: 'R', label: '海側' }, { id: 'L', label: '山側' }];
 const phone = window.matchMedia('(max-width: 720px)');
+const small = window.matchMedia('(max-width: 720px), (max-height: 520px)');      // a phone, upright or on its side
 const touch = window.matchMedia('(pointer: coarse)');
 const HELP = {
   desk: {
     orbit: 'ドラッグで回転、右ドラッグで移動、ホイールで拡大縮小。3D画面を選択中は矢印キーで回転、Shift+矢印で移動、+ と - で拡大縮小。',
     fly: 'ドラッグで向きを変更。W A S D または矢印キーで移動、E と Q で上下、Shiftで速く。右下の移動ボタンも使えます。',
-    walk: 'ドラッグで見回す。W A S D または矢印キーで歩く、Shiftで速く。',
+    walk: 'ドラッグで見回す。W A S D で歩く、Shiftで速く。矢印キーは上下で前後に歩き、左右で向きを変える。PageUp と PageDown で上下を見る。',
   },
   touch: {
     orbit: '1本指で回転、2本指で移動と拡大縮小。',
@@ -19,6 +20,12 @@ const HELP = {
     walk: '画面をなぞって見回す。右下の丸を倒した方向へ歩きます。',
   },
 };
+
+const TITLE = '211系5000番台 K20編成の3D表示。';
+const KEYS = {
+  orbit: '矢印キーで視点を回転します。', fly: 'W A S D または矢印キーで移動します。', walk: '車内の視点。上下の矢印キーで歩き、左右の矢印キーで向きを変えます。',
+};
+const UNLOADED = '車内を読み込めませんでした。通信を確かめて、もう一度試してください。';
 
 /** Handles and needles of the cab. The number of notches and what they are called is not known for certain (KNOWN_ISSUES.md). */
 const CAB_PARTS = [
@@ -62,6 +69,11 @@ export function createUi({ viewer, formation, stage, placeholder }) {
   const has = formation.capabilities;
   const watchers = [];                   // to be told when the visitor is in another car or has moved something
   viewer.onCarChange = viewer.onReach = () => watchers.forEach((w) => w());
+  const failed = (error) => {
+    console.warn(error);
+    toast(UNLOADED, 6000);
+  };
+  viewer.onProblem = failed;
   const tabs = [
     { id: 'view', label: '視点', content: viewTab() },
     placeholder ? null : { id: 'saloon', label: '車内', content: saloonTab() },
@@ -81,6 +93,7 @@ export function createUi({ viewer, formation, stage, placeholder }) {
     const partsGroup = group('選択車両の部分', parts);
     const onlyBox = h('input', { type: 'checkbox', onchange: () => viewer.setVisibleCar(onlyBox.checked && car ? car.id : null) });
     const only = h('label', { class: 'check' }, onlyBox, '選択車両だけを表示');
+    viewer.onShowAll = () => { onlyBox.checked = false; };
 
     const refresh = () => {
       partsGroup.hidden = !car;
@@ -110,7 +123,8 @@ export function createUi({ viewer, formation, stage, placeholder }) {
       label: 'カメラの動かし方', value: 'orbit',
       options: [{ id: 'orbit', label: '周回' }, { id: 'fly', label: '自由移動' }],
       onchange: (id) => {
-        viewer.setCameraMode(id);
+        if (id === 'orbit' && viewer.mode === 'walk') viewer.applyView('oblique', viewer.inside.car);
+        else viewer.setCameraMode(id);
         showMode(id);
         if (id === 'fly' && !phone.matches) viewer.canvas.focus({ preventScroll: true });
       },
@@ -119,9 +133,11 @@ export function createUi({ viewer, formation, stage, placeholder }) {
     const showMode = (id) => {
       stage.dataset.camera = id;
       help.textContent = HELP[touch.matches ? 'touch' : 'desk'][id];
+      viewer.canvas.setAttribute('aria-label', TITLE + KEYS[id]);
+      onlyBox.disabled = id === 'walk';
     };
     viewer.onModeChange = (id) => {
-      if (id !== 'walk') mode.set(id);
+      mode.set(id);                      // neither of the two in a saloon
       showMode(id);
     };
     showMode('orbit');
@@ -137,7 +153,7 @@ export function createUi({ viewer, formation, stage, placeholder }) {
       partsGroup,
       cabs.length ? group('先頭部', cabs.map((c) => row(c, (v) => () => viewer.applyView(v.id, null)))) : null,
       group('カメラ', mode.root, help),
-      group('ホーム', platform.root, h('p', { class: 'hint', text: '4両分の簡単なホームです。実在の駅ではありません。走行を始めると後ろへ流れ、停車すると戻ります。' })),
+      group('ホーム', platform.root, h('p', { class: 'hint', text: '4両分の簡単なホームです。実在の駅ではありません。この側の扉を開けると、車内から歩いて降りられます。走行を始めると後ろへ流れ、停車すると戻ります。' })),
     ];
   }
 
@@ -152,14 +168,15 @@ export function createUi({ viewer, formation, stage, placeholder }) {
       buttons.forEach((b) => { b.disabled = true; });
       busy.textContent = car.saloon ? '' : '車内を読み込んでいます。';
       try {
-        await viewer.enterSaloon(car, place);
+        const there = await viewer.enterSaloon(car, place);
         busy.textContent = '';
-        seat.textContent = viewer.walk.posture === 'sit' ? '立つ' : '座席に座る';
-        if (phone.matches) setOpen(false);
+        if (!there) return;
+        showSeat();
+        if (small.matches) setOpen(false);
         else viewer.canvas.focus({ preventScroll: true });
       } catch (error) {
         console.warn(error);
-        busy.textContent = '車内を読み込めませんでした。通信を確かめて、もう一度押してください。';
+        busy.textContent = UNLOADED;
       } finally {
         buttons.forEach((b) => { b.disabled = false; });
       }
@@ -170,12 +187,16 @@ export function createUi({ viewer, formation, stage, placeholder }) {
         buttons.push(b);
         return b;
       }))));
-    const seat = h('button', {
-      type: 'button', text: '座席に座る',
-      onclick: () => { seat.textContent = viewer.walk.toggleSeat() ? '立つ' : '座席に座る'; },
-    });
-    viewer.walk.onStand = () => { seat.textContent = '座席に座る'; };
-    const leave = h('button', { type: 'button', text: '車外に出る', onclick: () => viewer.applyView('oblique', viewer.inside.car) });
+    const seat = h('button', { type: 'button', text: '座席に座る', onclick: () => { viewer.walk.toggleSeat(); showSeat(); } });
+    const showSeat = () => {
+      const { posture, out } = viewer.walk;
+      seat.textContent = posture === 'sit' ? '立つ' : '座席に座る';
+      seat.disabled = out;
+      stage.dataset.posture = posture;
+    };
+    viewer.walk.onStand = showSeat;
+    watchers.push(showSeat);
+    const leave = h('button', { type: 'button', text: '外から見る', onclick: () => viewer.applyView('oblique', viewer.inside.car) });
     const inside = h('div', { class: 'cells inside-only' }, seat, leave);
     const here = hereGroup();
     const check = (label, checked, act) => {
@@ -201,7 +222,7 @@ export function createUi({ viewer, formation, stage, placeholder }) {
     const doors = [
       ['partition_door', '仕切り扉'], ['driver_door', '運転台の引き戸'], ['crew_door_R', '乗務員室扉 海側'], ['crew_door_L', '乗務員室扉 山側'], ['front_gangway_door', '前面貫通扉'],
     ].map(([name, label]) => {
-      const b = h('button', { type: 'button', onclick: () => viewer.swingCabDoor(at(), name, !viewer.cabDoorOpen(at(), name)).then(refresh, (error) => console.warn(error)) });
+      const b = h('button', { type: 'button', onclick: () => viewer.swingCabDoor(at(), name, !viewer.cabDoorOpen(at(), name)).then(refresh, failed) });
       return { name, label, b };
     });
     const levers = CAB_PARTS.map(({ name, label, max, step, format }) => ({
@@ -228,7 +249,7 @@ export function createUi({ viewer, formation, stage, placeholder }) {
   function hereGroup() {
     const number = h('p', { class: 'where' });
     const doors = ENDS.map((end) => {
-      const b = h('button', { type: 'button', onclick: () => viewer.slideGangwayDoor(viewer.inside.car, end.id, !viewer.gangwayDoorOpen(viewer.inside.car, end.id)).then(refresh, (error) => console.warn(error)) });
+      const b = h('button', { type: 'button', onclick: () => viewer.slideGangwayDoor(viewer.inside.car, end.id, !viewer.gangwayDoorOpen(viewer.inside.car, end.id)).then(refresh, failed) });
       return { end, b };
     });
     const doorRow = h('div', { class: 'field' }, h('span', { text: '貫通扉' }), h('div', { class: 'cells' }, doors.map((d) => d.b)));
@@ -236,7 +257,7 @@ export function createUi({ viewer, formation, stage, placeholder }) {
     const refresh = () => {
       const { car } = viewer.inside;
       if (!car) return;
-      number.textContent = `現在地: ${car.def.number}`;
+      number.textContent = viewer.walk.out ? `現在地: ホーム (${car.def.number} の横)` : `現在地: ${car.def.number}`;
       for (const { end, b } of doors) {
         b.hidden = !viewer.inside.neighbour(car, end.id);
         const open = viewer.gangwayDoorOpen(car, end.id);
@@ -254,7 +275,7 @@ export function createUi({ viewer, formation, stage, placeholder }) {
     const cab = cars.filter((c) => c.def.cab);
     if (!cab.length) return null;
     return group('乗務員室の遮光幕', cab.flatMap((car) => [['driver', '運転席の後ろの窓'], ['door', '仕切り扉の窓']].map(([name, label]) => {
-      const pull = (down) => () => viewer.drawBlind(car, name, down);
+      const pull = (down) => () => viewer.drawBlind(car, name, down).catch(failed);
       const q = cab.length > 1 ? `${car.def.number} ` : '';
       return h('div', { class: 'field' }, h('span', { text: q + label }), h('div', { class: 'cells' },
         h('button', { type: 'button', text: '上げる', 'aria-label': `${q}${label}の幕を上げる`, onclick: pull(false) }),
@@ -269,7 +290,7 @@ export function createUi({ viewer, formation, stage, placeholder }) {
       h('button', {
         type: 'button', text: '開ける', 'aria-label': `${s.label}の扉を開ける`,
         onclick: () => {
-          for (const c of formation.cars) if (SALOONS[c.id]) viewer.loadSaloon(c).catch((error) => console.warn(error));
+          for (const c of formation.cars) if (SALOONS[c.id]) viewer.loadSaloon(c).catch(failed);
           formation.openDoors(s.id, { centreOnly: only.checked });
           viewer.invalidate();
         },
@@ -401,6 +422,10 @@ export function createUi({ viewer, formation, stage, placeholder }) {
       label: s.label, format: percent,
       oninput: (n) => { formation.setDoors(s.id, n / 100); viewer.vehicleChanged(); },
     }));
+    const sides = SIDES.filter((s) => has.doors[s.id]);
+    formation.doors.listen((type) => {   // moved by the buttons: the sliders show where the doors are now
+      if (type === 'door:end') sides.forEach((s, i) => doors[i].set(Math.round(formation.doors.widest(s.id) * 100)));
+    });
     const groups = [
       lamps.length ? group('灯火', lamps) : null,
       placeholder ? null : doorGroup(),
@@ -520,10 +545,12 @@ export function createUi({ viewer, formation, stage, placeholder }) {
   stick.addEventListener('pointermove', (e) => { if (stick.hasPointerCapture(e.pointerId)) push(e); });
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) stick.addEventListener(type, letGo);
 
-  const root = h('div', { class: 'ui' }, h('div', { class: 'dock' }, header, banner, panel), pad, stick);
+  const stand = h('button', { type: 'button', class: 'stand', text: '立つ', 'aria-label': '席を立つ', onclick: () => { viewer.walk.toggleSeat(); viewer.onReach(); } });
+
+  const root = h('div', { class: 'ui' }, h('div', { class: 'dock' }, header, banner, panel), pad, stick, stand);
   stage.append(root, status);
   select(0);
-  setOpen(!phone.matches);
+  setOpen(!small.matches);
 
   // ---- Free canvas area ----
 

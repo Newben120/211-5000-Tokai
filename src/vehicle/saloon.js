@@ -1,6 +1,6 @@
 import {
   Box3, BufferAttribute, BufferGeometry, CanvasTexture, Color, CustomBlending, InstancedBufferAttribute, InstancedMesh, LinearMipmapLinearFilter, Matrix3, Matrix4, NoColorSpace, OneFactor,
-  Mesh, OneMinusSrcAlphaFactor, RepeatWrapping, Sphere, SRGBColorSpace, TextureLoader, Vector2, Vector3,
+  Mesh, OneMinusSrcAlphaFactor, RepeatWrapping, Sphere, SRGBColorSpace, TextureLoader, TorusGeometry, Vector2, Vector3,
 } from 'three';
 import { Cab } from './cab.js';
 import { loadCarModel, VehicleLoadError } from './glb.js';
@@ -15,6 +15,7 @@ const CUTS = [-3.25, 3.25];             // small parts and seats are drawn in th
 const CAB_DAY = [1.03, 1, 0.95];
 const SPILL = 0.05;                     // light of the saloon that finds its way into a dark cab, as a part of what the cab's own lamp gives
 const FAR = 13;                         // small parts of a length this far from the eye are left out, metres to its near edge
+const STRAP_NEAR = 3.4;                 // straps further along the car than this are drawn with fewer faces, metres
 const BLIND = { x: 1.36, slack: 0.012 };   // window blinds: distance from the axis, and what is seen of one that is rolled up
 
 /** Surface detail per material: tile, colour multipliers at tone 0 and 1, strength of the relief, and roughness gained per tone; wax = roughness and strength of the reflections on a polished floor (N1). */
@@ -220,6 +221,14 @@ function sharedCab(base) {
   return cabPictures;
 }
 
+/** A ring of the same size as the given one, with a quarter of its faces. */
+function coarseRing(geometry) {
+  geometry.computeBoundingBox();
+  const { min, max } = geometry.boundingBox;
+  const tube = (max.z - min.z) / 2;
+  return new TorusGeometry((max.x - min.x) / 2 - tube, tube, 6, 14).translate(0, (min.y + max.y) / 2, 0);
+}
+
 /** A room that reflections are worked out for: a box in the frame of the car. */
 const room = (z, y = [1.18, 3.465]) => ({ min: new Vector3(-1.4, y[0], Math.min(...z)), max: new Vector3(1.4, y[1], Math.max(...z)) });
 const zone = (r) => ({
@@ -336,9 +345,10 @@ export class Saloon {
     mesh.removeFromParent();
   }
 
-  /** Leave out the small parts of lengths that are far away. @param {number} z the eye, in the frame of the car @param {number} [reach] factor on the distance */
-  thin(z, reach = 1) {
+  /** Leave out the small parts of lengths that are far away. @param {number} z the eye, in the frame of the car @param {number} [reach] factor on the distance @param {boolean} [close] near enough for the rivets of a strap */
+  thin(z, reach = 1, close = true) {
     for (const l of this.lengths) l.mesh.visible = Math.max(l.z[0] - z, z - l.z[1]) < FAR * reach;
+    this.#sortStraps(close ? z : Infinity);
   }
 
   #material(source, picture, own, zoneName) {
@@ -411,20 +421,46 @@ export class Saloon {
     this.strapMeshes = [];
     kinds.forEach((source, kind) => {
       if (!source) return;
-      const own = straps.map((s, i) => ({ ...s, i })).filter((s) => s.kind === kind);
+      const own = straps.map((s, i) => i).filter((i) => straps[i].kind === kind);
       const parts = [];
       source.traverse((o) => o.isMesh && parts.push(o));
-      for (const part of parts) {
-        const mesh = new InstancedMesh(part.geometry, part.material, own.length);
-        mesh.name = `straps_${kind}`;
-        mesh.geometry.setAttribute('lightUv', new InstancedBufferAttribute(new Float32Array(own.flatMap((s) => s.light)), 2));
-        mesh.castShadow = false;
-        mesh.receiveShadow = true;
-        this.strapMeshes.push({ mesh, index: own.map((s) => s.i) });
-        node.add(mesh);
+      for (const { geometry, material } of parts) {
+        const add = (g, far) => {
+          const mesh = new InstancedMesh(g, material, own.length);
+          mesh.name = `straps_${kind}${far ? '_far' : ''}`;
+          g.setAttribute('lightUv', new InstancedBufferAttribute(new Float32Array(own.length * 2), 2));
+          mesh.castShadow = false;
+          mesh.receiveShadow = true;
+          mesh.boundingSphere = new Sphere(new Vector3(0, 3, 0), 10);          // wherever its straps are in the car
+          this.strapMeshes.push({ mesh, own, far, index: [] });
+          node.add(mesh);
+        };
+        add(geometry, false);
+        // Far from the eye a strap is a belt and a coarser ring, without plates and rivets.
+        if (/^im_ring/.test(material.name)) add(coarseRing(geometry), true);
+        else if (/^im_belt(_orange)?$/.test(material.name)) add(geometry.clone(), true);
       }
       source.removeFromParent();
     });
+    this.#sortStraps(0);
+  }
+
+  /** Straps close to the eye are drawn in full. @param {number} z the eye, in the frame of the car */
+  #sortStraps(z) {
+    if (!this.sway) return;
+    const { straps } = this.sway;
+    const near = straps.map((s) => Math.abs(s.at.z - z) < STRAP_NEAR);
+    const key = near.map(Number).join('');
+    if (key === this.strapKey) return;
+    this.strapKey = key;
+    for (const m of this.strapMeshes) {
+      m.index = m.own.filter((i) => near[i] !== m.far);
+      m.mesh.count = m.index.length;
+      m.mesh.visible = m.index.length > 0;
+      const { lightUv } = m.mesh.geometry.attributes;
+      m.index.forEach((i, k) => lightUv.setXY(k, ...straps[i].light));
+      lightUv.needsUpdate = true;
+    }
     this.#poseStraps();
   }
 
@@ -432,7 +468,6 @@ export class Saloon {
     for (const { mesh, index } of this.strapMeshes ?? []) {
       index.forEach((i, k) => mesh.setMatrixAt(k, this.sway.matrix(i)));
       mesh.instanceMatrix.needsUpdate = true;
-      mesh.boundingSphere ??= (mesh.computeBoundingSphere(), mesh.boundingSphere);
     }
   }
 

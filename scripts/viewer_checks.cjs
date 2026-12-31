@@ -266,7 +266,7 @@ exports.inside = async ({ page, click, tab, settle, shot, ok }) => {
   const again = await blind();
   ok('blind goes up and down', down[1] === 1 && up[1] < 0.05 && up[0] === down[0] && again[1] === 1, `${down} -> ${up} -> ${again}`);
 
-  await click('車外に出る');
+  await click('外から見る');
   await settle();
   const out = await state(page, () => { const { viewer, formation } = window.k20; return [viewer.mode, viewer.camera.fov, formation.car('kuha210-5315').root.getObjectByName('bogie_1').visible]; });
   ok('outside again', out[0] === 'orbit' && out[1] < 30 && out[2], out.join());
@@ -404,4 +404,189 @@ exports.cab = async ({ page, click, tab, slide, settle, shot, ok }) => {
   await finish(); await walk(0, -1, 2); await finish(); await walk(0, -1, 2);
   await settle(); await shot('next');
   ok('its own door opens as well', (await now()).at[2] > -9, `${(await now()).at}`);
+};
+
+const enter = async (page, name) => {
+  await page.getByRole('button', { name: `${name}に入る` }).click();
+  await page.waitForFunction(() => window.k20.viewer.mode === 'walk', null, { timeout: 60000 });
+};
+
+/** Out of an open door on the platform, along the train, in again through the next car. */
+exports.platform = async ({ page, option, tab, settle, shot, ok }) => {
+  const now = () => state(page, () => {
+    const { viewer: { walk, inside, renderer }, formation } = window.k20;
+    const car = inside.car;
+    return { car: car.id, at: walk.at.toArray().map((n) => +n.toFixed(2)), out: walk.out, bogie: car.root.getObjectByName('bogie_1').visible, others: formation.cars.every((c) => c.root.getObjectByName('roof').visible && c.root.getObjectByName('body').children.every((o) => o.visible || !/^(decal_|display_|side_|window_|crew_)/.test(o.name))), light: +renderer.toneMappingExposure.toFixed(2) };
+  });
+  const walk = (yaw, s) => state(page, ([a, t]) => { const w = window.k20.viewer.walk; w.euler.set(0, a, 0); w.setStick(0, -1); for (let i = 0; i < t * 30; i++) w.update(1 / 30); w.setStick(0, 0); w.velocity.set(0, 0, 0); }, [yaw, s]);
+  const stand = (x, z) => state(page, ([a, b]) => { const { walk: w } = window.k20.viewer; w.at.x = a; w.at.z = b; w.look(0, 0); }, [x, z]);
+  const doors = (act, o) => state(page, ([a, b]) => { const { formation } = window.k20; formation[a]('R', b); for (let i = 0; i < 260; i++) formation.update(1 / 60, { speed: 0 }); }, [act, o]);
+  const [SEA, MOUNTAIN, FRONT] = [Math.PI / 2, -Math.PI / 2, Math.PI];
+  await tab('照明・画質'); await option('照明の種類', '昼間');
+  await tab('車内');
+  await enter(page, 'モハ210-5046 中央');
+  await doors('openDoors');
+  await stand(0, 0); await walk(SEA, 3);
+  const held = await now();
+  ok('no way out without a platform', held.at[0] > -1.2 && !held.out, JSON.stringify(held));
+  await tab('視点'); await option('ホームの位置', '海側');
+  await stand(0, 0); await walk(MOUNTAIN, 3);
+  ok('the other side stays shut', (await now()).at[0] < 1.2);
+  await stand(0, 0); await walk(SEA, 3);
+  const out = await now();
+  await settle();
+  ok('steps out on the platform', out.out && out.at[0] < -2 && Math.abs(out.at[1] - 1.09) < 0.03 && out.bogie && out.others, JSON.stringify(out));
+  const light = (await now()).light;
+  ok('exposure of the open air', light < held.light - 0.3, `${held.light} -> ${light}`);
+  await shot('out');
+  await stand(-2.4, 3); await walk(MOUNTAIN, 2);
+  const wall = await now();
+  ok('the side of the car is solid', wall.out && Math.abs(wall.at[0] + 1.68) < 0.02, `${wall.at}`);
+  await stand(-2.4, 6); await walk(FRONT, 8);
+  const along = await now();
+  ok('along the train to the next car', along.car === 'kumoha211-5046' && along.out && along.at[2] > -5.5, JSON.stringify(along));
+  await page.waitForFunction(() => window.k20.formation.car('kumoha211-5046').saloon, null, { timeout: 60000 });
+  await stand(-2.4, 0); await walk(MOUNTAIN, 2);
+  const back = await now();
+  ok('gets in there', !back.out && back.at[0] > -1.2 && back.at[1] === 1.18 && !back.bogie, JSON.stringify(back));
+  await stand(0, 0); await walk(SEA, 3);
+  await doors('closeDoors'); await walk(MOUNTAIN, 3);
+  const shut = await now();
+  ok('a shut door keeps him out', shut.out && shut.at[0] < -1.6, `${shut.at}`);
+  await tab('車内');
+  ok('no seat on the platform', await page.getByRole('button', { name: '座席に座る' }).isDisabled());
+  await stand(-2.4, 40); await walk(FRONT, 4);
+  const edge = await state(page, () => window.k20.viewer.walk.at.z + window.k20.viewer.inside.car.root.position.z);
+  ok('the platform ends', edge < 42.5, `${edge}`);
+  await stand(-2.4, 1);
+  await page.getByRole('slider', { name: '速度', exact: true }).first().fill('40');
+  const gone = await now();
+  ok('back in the car before it starts', !gone.out && Math.abs(gone.at[0]) < 1.2, JSON.stringify(gone));
+};
+
+/** Lamps and sliders of the doors when the saloons are loaded after the doors were opened. */
+exports.doors = async ({ page, tab, slide, ok }) => {
+  const ready = (id) => page.waitForFunction((i) => window.k20.formation.car(i).saloon, id, { timeout: 60000 });
+  // Door lamps of a saloon that is loaded after the doors were opened; sliders follow the buttons.
+  await tab('機器');
+  await page.getByRole('tabpanel', { name: '機器' }).getByRole('checkbox', { name: '中央の扉だけを開ける (締切)' }).click();
+  await page.getByRole('tabpanel', { name: '機器' }).getByRole('button', { name: '海側の扉を開ける' }).click();
+  for (const id of ['kuha210-5315', 'saha211-5003', 'moha210-5046', 'kumoha211-5046']) await ready(id);
+  await page.waitForFunction(() => window.k20.formation.doors.moves.size === 0, null, { timeout: 60000 });
+  const lamps = () => state(page, () => window.k20.formation.cars.map((c) => c.saloon.cutoutLamps.filter((l) => l.side === 'R').every((l) => l.material.emissiveIntensity > 0)));
+  const lit = await lamps();
+  ok('lamps of doors cut out', lit.every(Boolean), `${lit}`);
+  const slider = page.getByRole('slider', { name: '海側' });
+  ok('slider follows the button', await slider.inputValue() === '100');
+  await slide('海側', 0);
+  ok('lamps go out with the slider', (await lamps()).every((v) => !v) && await state(page, () => window.k20.formation.doors.closed('R')));
+};
+
+/** What the visitor does while something is still on its way, and files that do not arrive. */
+exports.late = async ({ page, click, option, tab, settle, ok }) => {
+  const asked = [];
+  const slow = { 'saha211-5003': 1500, 'moha210-5046': 'never' };
+  await page.route('**/*_interior.glb', async (route) => {
+    const id = /([a-z0-9-]+)_interior/.exec(route.request().url())[1];
+    asked.push(id);
+    if (slow[id] === 'never') return route.abort();
+    if (slow[id]) await new Promise((done) => { setTimeout(done, slow[id]); });
+    return route.continue();
+  });
+  const mode = () => state(page, () => window.k20.viewer.mode);
+  const cameraMode = () => page.getByRole('radiogroup', { name: 'カメラの動かし方' }).getByRole('radio').evaluateAll((l) => l.map((e) => e.checked).join());
+
+  // Another view chosen while the saloon is on its way.
+  await tab('車内');
+  await page.getByRole('button', { name: 'サハ211-5003 中央に入る' }).click();
+  await tab('視点'); await click('全景 屋根');
+  await page.waitForFunction(() => window.k20.formation.car('saha211-5003').saloon, null, { timeout: 60000 });
+  await settle();
+  ok('a later choice of view holds', await mode() === 'orbit');
+
+  // A file that does not come.
+  await tab('車内');
+  await page.getByRole('button', { name: 'モハ210-5046 中央に入る' }).click();
+  await page.getByText('車内を読み込めませんでした').first().waitFor();
+  ok('says that it could not be loaded', await mode() === 'orbit');
+  const before = asked.length;
+
+  // One car on show, then into another; its door to the car that is missing.
+  await tab('視点');
+  await page.getByRole('radio', { name: /^クハ210-5315/ }).check();
+  await page.getByRole('checkbox', { name: '選択車両だけを表示' }).click();
+  await tab('車内');
+  await enter(page, 'サハ211-5003 中津川方');
+  ok('all cars are back', await state(page, () => window.k20.formation.cars.every((c) => c.root.visible)) && !(await page.getByRole('checkbox', { name: '選択車両だけを表示', includeHidden: true }).isChecked()));
+  await page.waitForTimeout(3000);
+  ok('does not ask for it again and again', asked.slice(before).filter((i) => i === 'moha210-5046').length <= 1, asked.join());
+  await state(page, () => { document.querySelector('.toast').hidden = true; });
+  await click('中津川方を開ける');
+  await page.locator('.toast').getByText('車内を読み込めませんでした').waitFor();
+  ok('a door that cannot open says why', true);
+  const alone = await state(page, () => {
+    const { inside } = window.k20.viewer;
+    const all = inside.cars;
+    inside.cars = all.filter((c) => c.id !== 'moha210-5046');
+    const r = [inside.neighbour(inside.car, 'front'), inside.neighbour(inside.car, 'rear')?.id];
+    inside.cars = all;
+    return r;
+  });
+  ok('no way across a gap in the train', alone[0] === null && alone[1] === 'kuha210-5315', `${alone}`);
+
+  // Keys, and the way out by the choice of camera.
+  const look = () => state(page, () => window.k20.viewer.walk.euler.toArray().slice(0, 2).map((n) => +n.toFixed(2)));
+  const a = await look();
+  await page.locator('canvas').focus();
+  for (const key of ['ArrowRight', 'PageUp']) { await page.keyboard.down(key); await page.waitForTimeout(500); await page.keyboard.up(key); }
+  const b = await look();
+  ok('keys turn the head', b[1] < a[1] && b[0] > a[0], `${a} -> ${b}`);
+  ok('says what the keys do', (await page.locator('canvas').getAttribute('aria-label')).includes('左右の矢印キーで向き'));
+  // One long step must not carry anybody through a shut door.
+  const kept = await state(page, () => { const w = window.k20.viewer.walk; w.at.set(0, 1.18, -9.3); w.euler.set(0, 0, 0); w.fast = true; w.setStick(0, -1); w.velocity.set(0, 0, -2.4); w.update(0.1); w.setStick(0, 0); w.fast = false; return w.at.z; });
+  ok('a long step stops at the door', kept > -9.6, `${kept}`);
+  await tab('視点');
+  const inside = await cameraMode();
+  await option('カメラの動かし方', '周回');
+  ok('camera: neither inside, then outside', inside === 'false,false' && await mode() === 'orbit' && await cameraMode() === 'true,false', `${inside}`);
+
+  // A blind pulled up before the saloon is there.
+  await tab('車内');
+  await click('クモハ211-5046 運転席の後ろの窓の幕を上げる');
+  await page.waitForFunction(() => window.k20.formation.car('kumoha211-5046').saloon?.blinds.driver === 0, null, { timeout: 90000 });
+  await click('クモハ211-5046 運転席の後ろの窓の幕を下げる');
+  await page.waitForFunction(() => window.k20.formation.car('kumoha211-5046').saloon.blinds.driver === 1, null, { timeout: 60000 });
+  await click('クモハ211-5046 運転席の後ろの窓の幕を上げる');
+  await page.waitForFunction(() => window.k20.formation.car('kumoha211-5046').saloon.blinds.driver === 0, null, { timeout: 60000 });
+  ok('blind drawn before and after loading', true);
+};
+
+exports.late.expected = /ERR_FAILED|VehicleLoadError: moha210-5046/;      // the file that does not come
+
+/** A phone on its side, with the camera of the phone at the left. */
+exports.tilt = async ({ page, tab, settle, shot, ok }) => {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { left: 62, right: 62, bottom: 20 } });
+  await settle();
+  const edges = () => state(page, () => [...document.querySelectorAll('.ui button, .ui h1, .ui input')].filter((e) => e.offsetParent).map((e) => [e.textContent.trim() || e.ariaLabel || e.type, e.getBoundingClientRect()])
+    .filter(([, r]) => r.left < 62 || r.right > innerWidth - 62).map(([t, r]) => `${t} ${Math.round(r.left)}..${Math.round(r.right)}`));
+  if (await page.getByRole('button', { name: '操作パネルを開く' }).count()) await page.getByRole('button', { name: '操作パネルを開く' }).click();
+  for (const n of ['視点', '車内', '機器']) {
+    await tab(n); await settle();
+    const over = await edges();
+    ok(`tab ${n} keeps clear of the camera`, !over.length, over.slice(0, 4).join(', '));
+  }
+  const low = await state(page, () => [...document.querySelectorAll('.ui button')].filter((e) => e.offsetParent && e.getBoundingClientRect().height < 40).map((e) => e.textContent));
+  ok('buttons fit a finger', !low.length, low.join());
+  await shot('panel');
+  await tab('車内');
+  await enter(page, 'クハ210-5315 運転席');
+  await settle();
+  const seen = await state(page, () => ['.stick', '.stand', '.body'].map((q) => Boolean(document.querySelector(q).offsetParent)));
+  ok('on the seat: no stick, a way to get up, panel folded', seen.join() === 'false,true,false', seen.join());
+  await shot('driver');
+  await page.getByRole('button', { name: '席を立つ' }).click();
+  ok('gets up', await state(page, () => window.k20.viewer.walk.posture === 'stand' && Boolean(document.querySelector('.stick').offsetParent) && !document.querySelector('.stand').offsetParent));
+  const over = await edges();
+  ok('stick keeps clear of the edge', !over.length, over.join());
 };

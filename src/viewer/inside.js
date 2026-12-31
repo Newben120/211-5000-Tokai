@@ -4,19 +4,24 @@ import { loadSaloon, saloonSpace } from '../vehicle/index.js';
 const PROBES = [6.5, 0, -6.5];           // places along the car where reflections are taken: in front of the doors
 const AHEAD = 7;                         // the next car is loaded when the visitor comes this close to the door that leads there
 const PROBE_Y = 2.45;
+const OPEN_AIR = 0.4;                    // from outside, through the panes, small parts are made out over a shorter way
 const HALF = [1.5, 10];                  // half width and half length of a body, metres
 const CAB = { y: 2.5, z: 8.95, near: 7 };  // place where the reflections of a cab are taken; from how far away they are needed
+const RETRY = 6000;                      // a file that could not be had is not asked for again by itself within this time, ms
 const NEAR = 10;                         // beyond this distance a car shows the plain interior of its body
 const UNSEEN = /^(bogie_|coupler_|roof$|underfloor$)/;   // parts of a car that nobody sees from inside it
 const SMALL = /^(decal_|display_|side_|window_|door_|crew_|front_|headlight|taillight|gangway_front|skirt)/;   // nor those of the next car
 
 /** Loads saloons, shows the one the visitor is in, and keeps its reflections up to date. */
 export class Inside {
-  /** @param {{renderer: object, scene: object, base: string, interior: object}} options base: folder of the models; interior: data/interior.json */
-  constructor({ renderer, scene, base, interior }) {
-    Object.assign(this, { renderer, scene, base, interior });
+  /** @param {{renderer: object, scene: object, base: string, interior: object, side: object}} options base: folder of the models; interior: data/interior.json; side: of data/dimensions.json */
+  constructor({ renderer, scene, base, interior, side }) {
+    Object.assign(this, { renderer, scene, base, interior, side });
     this.car = null;                     // the car the visitor is in
+    this.out = false;                    // on the platform beside it
+    this.hidden = [];
     this.loading = new Map();
+    this.failed = new Map();             // carId -> time
     this.cars = [];                      // the whole set, in order from the front
     this.spaces = new Map();
     this.ready = [];                     // cars with a finished saloon
@@ -29,7 +34,7 @@ export class Inside {
   }
 
   space(car) {
-    if (!this.spaces.has(car.id)) this.spaces.set(car.id, saloonSpace(this.interior, car.id));
+    if (!this.spaces.has(car.id)) this.spaces.set(car.id, saloonSpace(this.interior, car.id, this.side));
     return this.spaces.get(car.id);
   }
 
@@ -51,16 +56,24 @@ export class Inside {
         if (this.level) saloon.setLevel(this.level);
         return saloon;
       });
-      work.catch(() => this.loading.delete(car.id));          // may be tried again
+      work.catch(() => {                                       // may be tried again
+        this.loading.delete(car.id);
+        this.failed.set(car.id, performance.now());
+      });
       this.loading.set(car.id, work);
     }
     return this.loading.get(car.id);
   }
 
-  /** The car coupled to one end, or null. @param {'front' | 'rear'} end */
+  /** The saloon of this car could not be loaded a moment ago. */
+  resting(car) {
+    return performance.now() - (this.failed.get(car.id) ?? -Infinity) < RETRY;
+  }
+
+  /** The car coupled to one end, or null; a car whose model is missing leaves a gap. @param {'front' | 'rear'} end */
   neighbour(car, end) {
-    const i = this.cars.indexOf(car);
-    return this.cars[end === 'front' ? i - 1 : i + 1] ?? null;
+    const index = car.def.index + (end === 'front' ? -1 : 1);
+    return this.cars.find((c) => c.def.index === index) ?? null;
   }
 
   /** The end of the car that the visitor is close to, if a door leads on from there. @param {number} z in the frame of the car */
@@ -109,16 +122,34 @@ export class Inside {
     for (const work of this.loading.values()) work.then(act, () => {});
   }
 
-  /** Go into a car, or out with null. @param {object[]} cars the whole set: of the others only the bodies are left to be seen through the end doors */
+  /** Go into a car, or away with null. @param {object[]} cars the whole set: of the others only the bodies are left to be seen through the end doors */
   enter(car, cars = []) {
-    this.hidden?.forEach((o) => { o.visible = true; });
-    this.car?.setInside(false);
+    this.#undress();
     this.car = car;
     this.cars = cars;
+    if (car && !this.out) this.#dress();
+    if (!car) this.out = false;
+  }
+
+  /** Step out on the platform or back in: from there the whole outside of the train is seen. */
+  step(out) {
+    if (out === this.out) return;
+    this.out = out;
+    this.#undress();
+    if (this.car && !out) this.#dress();
+  }
+
+  #undress() {
+    this.hidden.forEach((o) => { o.visible = true; });
     this.hidden = [];
-    if (!car) return;
+    this.car?.setInside(false);
+  }
+
+  /** Leave out what cannot be seen from inside. */
+  #dress() {
+    const { car } = this;
     car.setInside(true);
-    for (const c of cars) {
+    for (const c of this.cars) {
       for (const o of c.root.children) if (o.visible && UNSEEN.test(o.name)) this.hidden.push(o);
       if (c !== car) for (const o of c.root.getObjectByName('body')?.children ?? []) if (o.visible && SMALL.test(o.name)) this.hidden.push(o);
     }
@@ -137,11 +168,12 @@ export class Inside {
       if (!car.root.visible) continue;
       const z = camera.position.z - car.root.position.z;
       const away = Math.hypot(Math.max(Math.abs(camera.position.x) - HALF[0], 0), Math.max(Math.abs(z) - HALF[1], 0));
-      const far = car.saloon.cab?.isOpen ? NEAR * 3 : NEAR;     // through an open door of the cab the plain interior would show
+      const usual = NEAR * Math.min(Math.max(this.quality?.parts ?? 1, 0.5), 1);
+      const far = car.saloon.cab?.isOpen ? NEAR * 3 : usual;     // through an open door of the cab the plain interior would show
       const near = away < (car.saloon.root.visible ? far + 1 : far);
       if (near !== car.saloon.root.visible) car.showSaloon(near);
       if (!near) continue;
-      car.saloon.thin(z, this.quality?.parts);
+      car.saloon.thin(z, (this.quality?.parts ?? 1) * (away > 0 ? OPEN_AIR : 1), away < 3);
       this.#cab(car, z);
       const now = this.shown.get(car.id);
       let best = PROBES.reduce((b, p, i) => (Math.abs(p - z) < Math.abs(PROBES[b] - z) ? i : b), 0);

@@ -1,19 +1,24 @@
 import { Euler, MathUtils, Vector3 } from 'three';
 
-const KEYS = {
-  KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0],
-};
+const KEYS = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], KeyD: [1, 0] };
+const TURNS = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], PageUp: [0, 1], PageDown: [0, -1] };   // to the left, upwards
+const TURN = 1.5;                       // rad/s
 const EYE = { stand: 1.58, sit: 1.16 };
 const BODY = 0.2;                       // radius of the visitor
 const PACE = 1.35;                      // m/s
 const COUPLING = 10;                    // from the middle of a car to the plane where it meets the next, metres
+const STRIDE = 0.08;                    // longest way between two looks at the walls: less than half the body, so that no thin door is jumped over
+const SKIN = 1.475;                     // outer face of a car, metres from the axis
+const SILL = [1.4, 1.62];               // from the floor of the car to the platform
 const TAP = { time: 350, way: 7 };      // a touch that stays shorter and moves less is meant for what lies under it
 
-/** Walking inside a car: drag to look, keys or a stick to move, walls and seats are solid. */
+/** Walking inside a car and on a platform beside it: drag to look, keys or a stick to move, walls and seats are solid. */
 export class WalkControls {
   constructor(camera, element, onChange) {
     Object.assign(this, { camera, element, onChange, enabled: false, posture: 'stand', space: null });
     this.held = new Map();
+    this.turning = new Map();
+    this.out = false;                    // on the platform
     this.stick = { x: 0, y: 0 };
     this.fast = false;
     this.velocity = new Vector3();
@@ -48,18 +53,25 @@ export class WalkControls {
     }
     element.addEventListener('keydown', (e) => {
       this.fast = e.shiftKey;
-      if (!this.enabled || !KEYS[e.code] || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (!this.enabled || !(KEYS[e.code] || TURNS[e.code]) || e.ctrlKey || e.metaKey || e.altKey) return;
       e.preventDefault();
-      this.held.set(e.code, KEYS[e.code]);
+      if (KEYS[e.code]) this.held.set(e.code, KEYS[e.code]);
+      else this.turning.set(e.code, TURNS[e.code]);
       this.onChange();
     }, { signal });
-    window.addEventListener('keyup', (e) => { this.fast = e.shiftKey; this.held.delete(e.code); }, { signal });
-    window.addEventListener('blur', () => this.held.clear(), { signal });
+    window.addEventListener('keyup', (e) => { this.fast = e.shiftKey; this.held.delete(e.code); this.turning.delete(e.code); }, { signal });
+    window.addEventListener('blur', () => this.#letGo(), { signal });
+  }
+
+  #letGo() {
+    this.held.clear();
+    this.turning.clear();
   }
 
   setEnabled(on) {
     this.enabled = on;
-    this.held.clear();
+    this.out = false;
+    this.#letGo();
     this.stick = { x: 0, y: 0 };
     this.velocity.set(0, 0, 0);
     this.pointer = null;
@@ -87,11 +99,36 @@ export class WalkControls {
   /** In the driver's cab rather than in the saloon. */
   get inCab() {
     const { cab } = this.space ?? {};
-    return Boolean(cab) && this.at.z * cab.end > cab.z * cab.end;
+    return Boolean(cab) && !this.out && this.at.z * cab.end > cab.z * cab.end;
+  }
+
+  /** How far the eye is out in the open: 0 in the car, 1 on the platform. */
+  get openness() {
+    return this.out || this.#yard ? MathUtils.smoothstep(Math.abs(this.at.x), SILL[0] - 0.25, SILL[1] + 0.25) : 0;
+  }
+
+  /** The platform with the door next to the visitor, or null. */
+  get #yard() {
+    return this.platform?.() ?? null;
+  }
+
+  /** From the platform back into the car, through the nearest door. */
+  comeIn() {
+    if (!this.out) return;
+    this.at.x = Math.sign(this.at.x) * 0.7;
+    this.at.z = this.#exit().z;
+    this.velocity.set(0, 0, 0);
+    this.#apply();
+    this.onChange();
+  }
+
+  #exit() {
+    return this.space.exits.reduce((a, b) => (Math.abs(b.z - this.at.z) < Math.abs(a.z - this.at.z) ? b : a));
   }
 
   /** Sit down on the nearest seat, or get up again. @returns {boolean} seated */
   toggleSeat() {
+    if (this.out) return false;
     if (this.posture === 'sit') {
       this.posture = 'stand';
       if (this.seat?.stand) Object.assign(this.at, this.seat.stand);
@@ -131,6 +168,13 @@ export class WalkControls {
   /** @returns {boolean} true while moving */
   update(dt) {
     if (!this.enabled || !this.space) return false;
+    const turns = [...this.turning.values()];
+    if (turns.length) {
+      const [yaw, pitch] = turns.reduce(([a, b], [c, d]) => [a + c, b + d], [0, 0]);
+      this.euler.y += yaw * TURN * dt;
+      this.euler.x = MathUtils.clamp(this.euler.x + pitch * TURN * 0.6 * dt, -1.4, 1.4);
+      this.#apply();
+    }
     const goal = new Vector3(this.stick.x, 0, this.stick.y);
     for (const [x, z] of this.held.values()) goal.add(new Vector3(x, 0, z));
     const wish = goal.lengthSq() > 0.01;
@@ -142,20 +186,30 @@ export class WalkControls {
     this.velocity.lerp(goal, 1 - Math.exp(-dt * 9));
     if (!wish && this.velocity.lengthSq() < 1e-4) {
       this.velocity.set(0, 0, 0);
-      return false;
+      return turns.length > 0;
     }
-    this.at.addScaledVector(this.velocity, dt);
-    this.#push();
+    const steps = Math.ceil((this.velocity.length() * dt) / STRIDE) || 1;
+    let bumped = null;
+    for (let i = 0; i < steps; i++) {
+      const from = this.at.x;
+      this.at.addScaledVector(this.velocity, dt / steps);
+      this.#push(from);
+      bumped ??= this.bumped;
+    }
     this.#apply();
-    if (this.bumped && wish) this.onBump?.(this.bumped);
+    if (bumped && wish) this.onBump?.(bumped);
     if (Math.abs(this.at.z) > COUPLING) this.onLeave?.(this.at.z > 0 ? 'front' : 'rear');
     return true;
   }
 
-  /** Keep the visitor out of walls and furniture. */
-  #push() {
+  /** Keep the visitor out of walls and furniture. @param {number} from x before this step */
+  #push(from = this.at.x) {
     const { space, at } = this;
     this.bumped = null;
+    if (Math.abs(from) > space.x[1] - BODY + 1e-6) {
+      this.#side(from);
+      return;
+    }
     const shut = Object.keys(space.doors).filter((end) => !this.isOpen?.(end));
     for (const [x0, x1, z0, z1, end] of [...space.blocks, ...shut.map((e) => [...space.doors[e], e]), ...(this.openLeaves?.() ?? [])]) {
       const cx = MathUtils.clamp(at.x, x0, x1);
@@ -175,11 +229,41 @@ export class WalkControls {
         at.z += dz;
       }
     }
-    at.x = MathUtils.clamp(at.x, space.x[0] + BODY, space.x[1] - BODY);
+    this.#side(from);
     at.z = MathUtils.clamp(at.z, space.z[0] + BODY, space.z[1] - BODY);
   }
 
+  /** The sides of the car: solid, but for the open doors where there is a platform. @param {number} from x before this step */
+  #side(from) {
+    const { space, at, origin } = this;
+    const [inner, outer] = [space.x[1] - BODY, SKIN + BODY];
+    const yard = this.#yard;
+    if (!yard) {
+      if (!this.out) at.x = MathUtils.clamp(at.x, -inner, inner);
+      return;
+    }
+    const exit = this.#exit();
+    const free = this.exitOpen?.(yard.side, exit.door) ? space.exitHalf - BODY : -1;
+    const [was, x] = [from * yard.side, at.x * yard.side];
+    let to = x;
+    if (was > inner + 1e-6 && was < outer - 1e-6) {          // in the doorway
+      if (free < 0) to = was < (inner + outer) / 2 ? inner : outer;
+      else if (x > inner && x < outer) at.z = MathUtils.clamp(at.z, exit.z - free, exit.z + free);
+    } else if (Math.abs(at.z - exit.z) > free) to = was <= inner + 1e-6 ? Math.min(x, inner) : Math.max(x, outer);
+    at.x = MathUtils.clamp(to, -inner, yard.back - BODY) * yard.side;
+    if (to > inner) at.z = MathUtils.clamp(at.z + origin.z, -yard.half + BODY, yard.half - BODY) - origin.z;
+  }
+
   #apply() {
+    const yard = this.#yard;
+    const x = Math.abs(this.at.x);
+    const out = yard ? x > (SILL[0] + SILL[1]) / 2 : this.out && x > this.space.x[1];
+    if (yard) this.at.y = MathUtils.lerp(this.space.floor, yard.top - yard.fall * Math.max(x - yard.edge, 0), MathUtils.smoothstep(x, ...SILL));
+    else if (!out) this.at.y = this.space.floor;
+    if (out !== this.out) {
+      this.out = out;
+      this.onOut?.(out);
+    }
     this.camera.position.copy(this.at).add(this.origin);
     this.camera.position.y += this.eye;
     this.camera.quaternion.setFromEuler(this.euler);

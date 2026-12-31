@@ -8,11 +8,12 @@ import { random, stoneMaps } from './track.js';
 // A plain platform as long as the train, not that of any real station. Usual measures of a platform for electric trains
 // in Japan: 1.10 m above the rails, edge 1.56 m from the middle of the track, warning blocks from 0.8 m behind the edge.
 
-export const PLATFORM = { top: 1.1, edge: 1.56, half: 42.5, depth: 5.2 };
+export const PLATFORM = { top: 1.1, edge: 1.56, half: 42.5, depth: 5.2, fall: 0.01 };   // fall: the water runs off to the back
 const COPING = 0.6;                      // slabs along the edge
 const OVERHANG = 0.32;                   // of the slabs over the wall
 const BLOCK = { from: 0.8, width: 0.4, pitch: 0.3 };
 const GROUND_Y = -0.64;
+const FENCE = 0.25;                      // room it takes at the back and the ends
 const GONE = 150;                        // metres of travel after which it is out of sight
 
 /** Blocks with 5 x 5 studs and, on the side away from the track, a bar: one block of 0.4 x 0.3 m. */
@@ -118,6 +119,13 @@ export class Platform {
     this.scroll(0);
   }
 
+  /** Where one can stand, while the train stands at the platform; side 1 = 山側 (+x), -1 = 海側. */
+  get ground() {
+    if (!this.side || this.travelled) return null;
+    const { top, edge, half, depth, fall } = PLATFORM;
+    return { side: this.side === 'R' ? -1 : 1, top, edge, fall, back: edge + depth - FENCE, half: half - FENCE };
+  }
+
   /** The train leaves the platform behind. @param {number} distance metres travelled toward +z */
   scroll(distance) {
     this.travelled += distance;
@@ -145,7 +153,7 @@ export class Platform {
 
   #build() {
     this.built = true;
-    const { top, edge, half, depth } = PLATFORM;
+    const { top, edge, half, depth, fall: slope } = PLATFORM;
     const [asphalt, asphaltNormal] = stoneMaps(512, 72, 19, [[104, 102, 99], [96, 95, 93], [112, 109, 105], [88, 87, 86]], 0.5);
     const slab = concrete();
     const [block, blockNormal] = warningBlock();
@@ -175,7 +183,7 @@ export class Platform {
     const rnd = random(41);
     const patches = Array.from({ length: 200 }, () => 0.93 + rnd() * 0.12);
     const worn = (i) => patches[i % 200];
-    const fall = (x) => top - 0.01 * (x - edge);               // the water runs off to the back
+    const fall = (x) => top - slope * (x - edge);
     const at = (d) => [edge + d, fall(edge + d)];
     const { from, width, pitch } = BLOCK;
     const back = edge + depth;
