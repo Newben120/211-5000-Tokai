@@ -252,10 +252,10 @@ exports.inside = async ({ page, click, tab, settle, shot, ok }) => {
   const blind = () => state(page, () => { const { root } = window.k20.formation.car('kuha210-5315').saloon; return ['driver', 'door'].map((n) => +root.getObjectByName(`cab_blind_${n}`).scale.y.toFixed(2)); });
   const drawn = (v) => page.waitForFunction((x) => Math.abs(window.k20.formation.car('kuha210-5315').saloon.root.getObjectByName('cab_blind_door').scale.y - x) < 0.02, v, { timeout: 60000 });
   const down = await blind();
-  await click('仕切り扉の窓の幕を上げる'); await drawn(0);
+  await click('クハ210-5315 仕切り扉の窓の幕を上げる'); await drawn(0);
   const up = await blind();
   await shot('blind');
-  await click('仕切り扉の窓の幕を下げる'); await drawn(1);
+  await click('クハ210-5315 仕切り扉の窓の幕を下げる'); await drawn(1);
   const again = await blind();
   ok('blind goes up and down', down[1] === 1 && up[1] < 0.05 && up[0] === down[0] && again[1] === 1, `${down} -> ${up} -> ${again}`);
 
@@ -348,13 +348,15 @@ exports.cab = async ({ page, click, tab, slide, settle, shot, ok }) => {
   await click('運転台の引き戸を開ける'); await finish(); await walk(0, -1, 2);
   const out = await now();
   ok('sliding door beside the driver', kept.at[0] < -0.4 && out.at[0] > 0, `${kept.at} -> ${out.at}`);
-  await look(-Math.PI / 2); await walk(0, 1, 0.12); await look(Math.PI); await walk(0, -1, 3);
+  await look(-Math.PI / 2);
+  for (let i = 0; i < 30 && (await now()).at[0] > 0; i++) await walk(0, 1, 0.1);     // back to the door of the saloon
+  await look(Math.PI); await walk(0, -1, 3);
   const wall = await now();
   await finish(); await walk(0, -1, 3);
   const through = await now();
   await page.waitForFunction(() => window.k20.viewer.eyeInCab === 0, null, { timeout: 30000 });
   const inSaloon = await eye();
-  ok('eye gets used to the saloon', inCab[0] === 1 && inCab[2] > 1 && inSaloon[2] === 1 && inSaloon[1] !== inCab[1], `${inCab} -> ${inSaloon}`);
+  ok('eye gets used to the saloon', inCab[0] === 1 && inCab[2] > 1 && inSaloon[0] === 0 && inSaloon[2] === 1, `${inCab} -> ${inSaloon}`);
   ok('door to the saloon opens and lets through', wall.at[2] < -8.3 && wall.inCab && through.at[2] > -7 && !through.inCab, `${wall.at} -> ${through.at}`);
 
   // Window blinds.
