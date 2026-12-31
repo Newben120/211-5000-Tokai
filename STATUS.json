@@ -1,13 +1,13 @@
 {
-  "updated": "2026-12-30",
-  "phase": 1,
-  "state": "phase1_done_published",
+  "updated": "2026-12-31",
+  "phase": 2,
+  "state": "phase2_layout_waiting_for_user",
   "set": "K20",
   "repository": {
     "url": "https://github.com/Newben120/211-5000-Tokai",
     "visibility": "public",
     "defaultBranch": "claude/determined-feynman-72qov8",
-    "workBranch": "claude/determined-feynman-72qov8"
+    "workBranch": "claude/vibrant-brown-u3syp6"
   },
   "site": {
     "url": "https://newben120.github.io/211-5000-Tokai/",
@@ -43,11 +43,15 @@
     "最終の比較画像一式 (ビューア65枚) の保存",
     "オフライン描画37枚の保存 (docs/renders/)",
     "clone からの復元、ビルド、操作試験の確認",
-    "サイトの公開と、公開URLでの操作試験"
+    "サイトの公開と、公開URLでの操作試験",
+    "Phase 2: 内装資料の調査と寸法の逆算 (data/interior.json)",
+    "Phase 2: 4両の配置図 (docs/interior/)"
   ],
   "next": [
-    "Phase 2 (内装) は利用者の指示を待つ",
-    "資料が得られたら KNOWN_ISSUES.md の未確認事項を直す"
+    "利用者に配置図を確認してもらう",
+    "クハ210-5315 の車端1区画を完成品質で試作し、扉の動きと車側灯も含めて利用者の確認を受ける",
+    "クハの客室 → 他3両の客室 → 両先頭車の乗務員室 → 利用者の確認",
+    "照明・操作・歩く視点の組込み → 写真照合・別担当の審査・修正 → 利用者の承認後に公開"
   ],
   "checkpoint": "git log -1 で確認",
   "era": "final"

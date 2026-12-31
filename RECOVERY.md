@@ -1,5 +1,5 @@
 # 再開手順
-1. `git clone https://github.com/Newben120/211-5000-Tokai` の後、作業ブランチ `claude/determined-feynman-72qov8` を checkout。最新コミットは `git log -1` で確認する。
+1. `git clone https://github.com/Newben120/211-5000-Tokai` の後、作業ブランチ (`STATUS.json` の `workBranch`) を checkout。最新コミットは `git log -1` で確認する。
 2. `npm install`。モデル生成用に Python 3.13 の venv を作り `pip install bpy==5.3.1 pillow fonttools`。
 3. `STATUS.json` の `next` から再開する。
 
@@ -17,8 +17,10 @@
 - 復元の確認: 2026-12-30 に `88abbb4` を新しい場所へ clone し、`npm ci`、`npm run build`、操作試験3種類の合格を確認した。
 - 比較画像の作り直し: `npm run build` の後に `node scripts/capture.cjs docs/qa/final`。オフライン描画は `python blender/render.py <視点名> --mode day --out docs/renders` (1枚1分前後)。
 
-## Phase 2 (内装) の始め方
-- 利用者の指示があってから始める。
+## Phase 2 (内装) の進め方
+- 作業ブランチは `claude/vibrant-brown-u3syp6`。段階と利用者の確認の時点は `STATUS.json` の `next`。
+- 寸法と配置は `data/interior.json`、契約は `CONTRACT.md` の「Phase 2 (内装) の契約」、資料は `REFERENCES.md` の「内装の資料」。
+- 配置図の作り直し: `python scripts/draw_interior.py <出力先>` で SVG を書き出し、Chromium で画像にする。
 - いま窓の奥に見えるのは、`blender/parts/body.py` の `build_interior()` が作る仮の内装 (`interior_provisional`)。ここを実車どおりの内装に置き換える。
 - 運転室の内張りと、前面窓の外端の淡色の箱は、外から見える部分として Phase 1 で写真に合わせてある。内装を作るときもこの見え方を保つ。
 - 車体の外形と窓の開口は `data/dimensions.json` と `CONTRACT.md` に従う。
