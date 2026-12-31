@@ -24,7 +24,7 @@
 - 内装は車両ごとの別ファイル (`assets/web/<車両ID>_interior.glb` と `assets/web/interior/`)。近づくか車内に入ると読み込む。遠くからは、`blender/parts/body.py` の `build_interior()` が作る簡易な内装 (`interior_provisional`) が見える。
 - 運転室の内張りと、前面窓の外端の淡色の箱は、外から見える部分として Phase 1 で写真に合わせてある。内装を作るときもこの見え方を保つ。
 - 内装の再生成: `python blender/interior_art.py <フォント>`、`python blender/interior_tex.py`、`python blender/cab_art.py <フォント>`、`python blender/railway_map.py <フォント>`、車両ごとに `python blender/bake_interior.py <車両ID> --size 2048 --samples 40 --part-samples 80` (4コアで1両12分前後)、`node scripts/pack.mjs <車両ID>_interior` の順。乗務員室の形は `blender/parts/cab.py`、客室は `blender/parts/interior.py`。形や色だけを見るなら `--size 1024 --samples 16 --part-samples 16` (約2分)。
-- 扉の音: `assets/sound/` の `door_open.mp3`、`door_close.mp3`、`door_chime.mp3` (利用者提供の WAV を 48 kHz、160 kbps にしたもの)。録音の出所を利用者に確認するまで、このフォルダは公開リポジトリに入れない。なくてもビルドは通り、音のスイッチが出ないだけ。
+- 扉の音: `assets/sound/` の `door_open.mp3`、`door_close.mp3`、`door_chime.mp3` (利用者提供の WAV を 48 kHz、160 kbps にしたもの)。なくてもビルドは通り、音のスイッチが出ないだけ。
 - 内装の確認: `npm run build` の後に `node scripts/test_viewer.cjs` の `inside`、`cab`、`platform` (ホームへの乗り降り)、`doors` (締切灯とスライダー)、`sound` (扉の音)、`late` (読み込みの待ちと失敗)、`tilt` (横向きの電話)。光の計算と同時に何本も動かすと、時間切れで落ちることがある。
 - 面の裏返りの確認: `python blender/check_interior.py <車両ID>`。車内の視点から光線を飛ばし、裏から見えている面を材質ごとに数える (薄い印刷物と幕は両面から見えるので数に出る)。
 - 光の計算は1両12〜13分。形や材質を変えたら、その車両だけ計算し直して `pack.mjs` にかける。`bake_interior.py` が途中で止まっても `pack.mjs` は `build/` の古いファイルを圧縮してしまうので、`BUILT` の表示を確かめる。

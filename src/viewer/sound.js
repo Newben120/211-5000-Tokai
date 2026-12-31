@@ -1,7 +1,7 @@
 import { MathUtils, Vector3 } from 'three';
 
 // Sound of the passenger doors: recordings of the real set, played at every door in time with its movement.
-// The recordings may be missing (see RECOVERY.md); the doors are then silent and the switch is not offered.
+// Without the files in assets/sound the doors are silent and the switch is not offered.
 const FILES = import.meta.glob('/assets/sound/door_*.mp3', { eager: true, query: '?url', import: 'default' });
 const file = (name) => FILES[`/assets/sound/${name}.mp3`];
 

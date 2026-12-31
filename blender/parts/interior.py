@@ -707,10 +707,18 @@ class Saloon:
                 T.cyl((X(pole), top + .008, 0), .021, .010, 'y', 'im_chrome', 14, bevel=.003)
                 # the grab bar swings out towards the doorway and ends in the wall beside the post (N6-12, N2)
                 T.tube(dense(bent([(X(pole), gy, 0), (X(pole + .085), gy, .042), (X(1.30), gy, .050), (X(1.398), gy, .050)], .04), .2), .0135, 'im_chrome', 10, cap=False)
-                if s > 0 and doorway and k == 1 and z < 0 and abs(z + 6.5 + PART) < .03:
-                    # emergency door cock behind a red-framed lid, on the 名古屋方 / 山側 board (N9, N3)
-                    T.loft((X(1.21), 1.318, .122, .148, .006), [(.004, .009), (.004, .013), (-.006, .013), (-.006, .010)], 'im_red')
-                    T.cyl((X(1.18), 1.262, .012), .010, .008, 'z', 'im_chrome', 12)
+                if s > 0 and doorway and k == 1 and abs(abs(z + PART) - 6.5) < .03:
+                    # emergency door cock behind a hinged lid with a red frame, beside both end doors of the 山側 (N1, N3, N9)
+                    L = V(Q['cockLid'])
+                    cx, cy, w, h, b = X(L['x']), L['y'], L['width'], L['height'], L['frame']
+                    T.box((cx, cy, .009), (w - .004, h - .004, .003), 'im_steel', .001)
+                    T.loft((cx, cy, w, h, .008), [(0, .008), (0, .0118), (-.001, .0124), (-b, .0124), (-b, .0100)], 'im_red')
+                    T.cyl((cx, cy - h / 2 + .031, .017), .0125, .015, 'z', 'im_chrome', 18, bevel=.003)
+                    for q in (-1, 1):
+                        hx, hy = cx + q * .061, cy + h / 2 + .005
+                        T.cyl((hx, hy, .0115), .0042, .034, 'x', 'im_steel', 10)
+                        T.box((hx, hy + .009, .0085), (.032, .014, .002), 'im_steel', .0005)
+                        T.screws([(hx - .008, hy + .010), (hx + .008, hy + .010)], .009, .003)
 
     def strap_bars(self):
         T = self.T.at(Matrix.Identity(4))

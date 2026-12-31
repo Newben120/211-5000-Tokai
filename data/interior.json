@@ -22,6 +22,7 @@
    "aisleHalf": {"value": 0.85, "confidence": "measured", "ref": "N1, N2"},
    "topY": {"value": 1.843, "confidence": "measured", "ref": "N1, N2"},
    "panelBottomY": {"value": 1.466, "confidence": "measured", "ref": "N1"},
+   "cockLid": {"value": {"x": 1.221, "y": 1.300, "width": 0.194, "height": 0.204, "frame": 0.014}, "confidence": "measured", "ref": "N1, N3, N9", "note": "ドアコックの赤い枠のふた。山側の両端の扉の、名古屋方の座席の端 (N1 と N3 の3枚)。中央の扉は写真で見えず未確認のため付けていない"},
    "poleHalf": {"value": 0.955, "confidence": "measured", "ref": "N1, N2"},
    "grabY": {"value": 2.052, "confidence": "measured", "ref": "N1, N2"}
   },
