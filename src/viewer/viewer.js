@@ -70,8 +70,10 @@ export class Viewer {
     };
     this.walk.openLeaves = () => {
       const { car } = this.inside;
-      const { leaves = {} } = (car && this.inside.space(car).cab) ?? {};
-      return Object.keys(leaves).filter((name) => car.saloon?.cab?.value(name) > 0.95).map((name) => leaves[name]);
+      const { leaves = {}, shut = {} } = (car && this.inside.space(car).cab) ?? {};
+      const at = (name) => car.saloon?.cab?.value(name);
+      return [...Object.keys(leaves).filter((name) => at(name) > 0.95).map((name) => leaves[name]),
+        ...Object.keys(shut).filter((name) => at(name) < 0.05).map((name) => shut[name])];
     };
     this.walk.onBump = (end) => {        // walking up to a shut door opens it
       const { car } = this.inside;
@@ -266,7 +268,7 @@ export class Viewer {
     return m ? m.to === 1 : (car.saloon?.gangways[end]?.open ?? 0) > 0.5;
   }
 
-  /** Hinged door of the cab. @param {'partition_door' | 'crew_door_L' | 'crew_door_R' | 'front_gangway_door'} name @param {boolean} open */
+  /** Door of the cab. @param {'partition_door' | 'driver_door' | 'crew_door_L' | 'crew_door_R' | 'front_gangway_door'} name @param {boolean} open */
   async swingCabDoor(car, name, open) {
     await this.loadSaloon(car);
     const { cab } = car.saloon;

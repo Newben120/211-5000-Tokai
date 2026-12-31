@@ -5,7 +5,8 @@ Places come from the photographs N6 and N8 (REFERENCES.md), measured against the
 do not show (depth of the assistant's side, foot rest, conductor's panel) is estimated, see data/interior.json.
 
 Parts that move are nodes of their own. Their custom property 'turn' = [axis x, y, z, first angle, last angle] is given
-in the frame of the node, 'steps' = number of notches between the two (0 = stops anywhere).
+in the frame of the node, 'steps' = number of notches between the two (0 = stops anywhere). A part that slides has
+'slide' = [x, y, z] instead, its way from where it stands to the other end.
 """
 import math
 import bpy, bmesh
@@ -24,8 +25,9 @@ PX = V(R['photo'])['scale']                                      # N6-20: pixels
 # the car: grown about the camera, which leaves the picture as it is. Size and place of the camera come from N4-08, N5-11 and M3.
 EYE, CAMERA, GROW = (.957, 2.53, 8.60), V(R['photo'])['eye'], V(R['photo'])['grow']
 draw = lambda v, i: (v - CAMERA[i]) / GROW + EYE[i]              # a coordinate of the car in the frame of the drawing
-DESK = {k: v if k in ('slant', 'boardTop') else v / GROW if k == 'roll' else draw(v, {'y': 1, 'bottom': 1, 'front': 2}.get(k, 0)) if k != 'x' else [draw(q, 0) for q in v] for k, v in V(R['desk']).items()}
+DESK = {k: v if k == 'slant' else v / GROW if k == 'roll' else draw(v, {'y': 1, 'bottom': 1, 'front': 2}.get(k, 0)) if k != 'x' else [draw(q, 0) for q in v] for k, v in V(R['desk']).items()}
 YD, ZL, DESK_Z = DESK['y'], DESK['front'], V(R['desk'])['front']  # top and front lip of the desk; the lip in the car
+DESK_BELOW = V(R['desk'])['bottom']
 R_HEAD = V(R['header'])                                          # panel above the windscreens
 AX, X0, TILT = 440, 1176, math.radians(6.7)                      # optical axis of that picture (its verticals were straightened) and tilt of the camera
 HZ = 240                                                         # its horizon
@@ -570,25 +572,60 @@ class Cab:
         for y, pic in ((.028, 'pl_driver'), (-.030, 'pl_guard')):
             T.at(M).cyl((-.030, y, .009), .0155, .008, 'z', 'im_black', 26, bevel=.002); T.lathe([(.0135, .012), (.0125, .024), (.009, .026), (0, .026)], (-.030, y, 0), 'z', 'im_black', 14)
             self.label(M @ Matrix.Translation((0, 0, .005)), .026, y + .003, .036, pic); self.quad(M, -.030, y, .017, .017, .0264, 'icon_' + pic[3:])
-        # board along the slanting end of the desk, towards the way through, and the tube for the flags on its edge
-        self.base = self.C
+        self.booth()
+
+    def booth(self):
+        """What parts the driver's place from the way through: a post beside the desk, a sliding door that stands back towards the saloon, a low board ahead of the post."""
+        q = V(R['booth'])
+        (a, b), (za, zb) = q['post']['x'], q['post']['z']
+        (da, db), zd, y1 = q['door']['x'], q['door']['front'], q['door']['top']
+        l = q['door']['length']
         S, T, G = self.at(self.C)
-        q, top = V(R['desk'])['slant'], V(R['desk'])['boardTop']
-        A, B = Vector((q[0] - .043, 0, DESK_Z + .004)), Vector((q[1] - .028, 0, q[2] + .004))
-        d = (B - A).normalized()
-        M = frame((d.x, 0, d.z), (d.z, 0, -d.x), (A + B) / 2)
-        if M.to_3x3().determinant() < 0:
-            M = frame((-d.x, 0, -d.z), (d.z, 0, -d.x), (A + B) / 2)
-        w = (B - A).length
-        S.at(M).box((0, (FLOOR + top) / 2, 0), (w, top - FLOOR, .016), 'im_cab_wall', .004, 2)
-        T.at(M).box((0, top + .002, 0), (w, .012, .022), 'im_rubber', .004)
-        for a in (-1, 1):
-            T.at(M).box((0, FLOOR + .05, a * .009), (w, .10, .003), 'im_steel', .001)
-        xp, zp = A.x + .022, A.z - .022
-        T.at(self.C).cyl((xp, 2.238, zp), .0120, .210, 'y', 'im_cab_wall', 20)
-        T.lathe([(0, .024), (.010, .023), (.0140, .016), (.0140, .004), (.0120, 0)], (xp, 2.340, zp), 'y', 'im_black', 20)
-        for y in (2.310, 2.150):
-            T.box((xp - .014, y, zp + .014), (.026, .016, .026), 'im_cab_wall', .002)
+        S.box(((a + b) / 2, (FLOOR + CEIL) / 2, (za + zb) / 2), (b - a, CEIL - FLOOR, zb - za), 'im_cab_wall', .004, 2)
+        T.box(((da - .006 + a) / 2, (FLOOR + y1) / 2, za + .017), (a - da + .006, y1 - FLOOR, .034), 'im_rubber', .006)       # the door shuts against it
+        M = self.C @ frame((-1, 0, 0), (0, 0, -1), ((a + b) / 2, 0, za))                                                     # its face towards the saloon
+        y = q['strike']
+        T.at(M).box((0, y, .001), (.026, .115, .003), 'im_steel', .001)
+        T.box((-.002, y, .0026), (.010, .062, .002), 'im_dark', 0); T.screws([(0, y + k * .047) for k in (1, -1)], .0026, .0028)
+        # low board on to the front wall, black towards the desk
+        top = q['boardTop']
+        S, T, G = self.at(self.C)
+        for x, m in ((b - .006, 'im_console'), (b - .018, 'im_cab_wall')):
+            S.box((x, (FLOOR + top) / 2, (zb + ZF) / 2), (.012, top - FLOOR, ZF - zb), m, .001, 1)
+        T.box((b - .012, top, (zb + ZF) / 2), (.028, .006, ZF - zb), 'im_black', .002)
+        # tube for the flags between the post and the desk
+        x, z, y0, yt = q['tube']
+        T.cyl((x, (y0 + yt) / 2, z), .0140, yt - y0, 'y', 'im_cab_wall', 22)
+        T.lathe([(0, .026), (.010, .025), (.0160, .018), (.0160, .004), (.0140, 0)], (x, yt, z), 'y', 'im_black', 22)
+        for y in (yt - .030, y0 + .030):
+            T.box((x - .012, y, z - .012), (.024, .018, .004), 'im_cab_wall', .001); T.box((b + .0015, y, z - .012), (.003, .034, .030), 'im_cab_wall', .001)
+            T.at(self.C @ frame((0, 0, -1), (1, 0, 0), (b + .003, y, 0))).screws([(-(z - .012), 0)], .001, .0032); T.at(self.C)
+        # rail over the door and the fixed panel behind which it stands
+        S.box(((da - .012 + b) / 2, y1 + .040, (ZW + zb) / 2), (b - da + .012, .070, zb - ZW), 'im_steel', .003, 2)
+        zf = q['door']['panel']
+        S.box((db + .016, (FLOOR + y1) / 2, (ZW + zf) / 2), (.016, y1 - FLOOR + .02, zf - ZW), 'im_cab_wall', .002, 2)
+        T.box((db + .016, (FLOOR + y1) / 2, zf), (.022, y1 - FLOOR, .012), 'im_steel', .002)
+        T.box(((da + db) / 2, FLOOR + .003, (ZW + za) / 2), (.040, .006, za - ZW), 'im_steel', .001)
+        # the leaf, bare steel with a curved handle on both faces; its catch and lower plate are on the driver's side
+        c, w = (da + db) / 2, db - da
+        B, g, _ = self.move('driver_door', self.C @ Matrix.Translation((c, 0, zd)), None, big=True, slide=[0, 0, q['door']['stroke']])
+        for k in (1, -1):
+            F = frame((0, 0, -k), (k, 0, 0), (k * w / 2, 0, 0))
+            u = lambda d: k * d                                 # d: distance from the front edge
+            lo, hi = sorted((u(.001), u(l - .001)))
+            B.at(F).sheet([(lo, FLOOR + .012), (hi, FLOOR + .012), (hi, y1), (lo, y1)], 0, 'im_steel')
+            f = self.attach('driver_door').at(F)
+            h, x = q['door']['handleY'], u(.060)
+            f.box((x, h - .045, .003), (.040, .105, .006), 'im_cast', .003); f.screws([(x, h - .045 + t * .040) for t in (1, -1)], .006, .004)
+            f.tube(bent([(x, h - .052, .004), (x - k * .004, h - .052, .042), (x - k * .004, h + .030, .052), (x + k * .004, h + .080, .030)], .032), .0095, 'im_chrome', 14)
+            for y in (FLOOR + .25, 1.75, 2.60, y1 - .10):
+                f.screws([(u(.016), y), (u(l - .03), y)], .0008, .0034)
+            if k > 0:
+                f.box((x, q['strike'] - .010, .010), (.050, .080, .020), 'im_cast', .004); f.cyl((x - .030, q['strike'] - .012, .016), .0065, .036, 'x', 'im_chrome', 14)
+                f.box((u(.150), 1.905, .006), (.034, .070, .012), 'im_steel_dark', .003)
+        f = self.attach('driver_door').at(Matrix.Identity(4))
+        for z in (0, -l):
+            f.box((0, (FLOOR + .012 + y1) / 2, z), (w, y1 - FLOOR - .012, .003), 'im_steel', .001, 1)
 
     def under_desk(self):
         self.base = self.drawn()
@@ -613,6 +650,12 @@ class Cab:
         T.screws([(a * .075, b) for a in (1, -1) for b in (.045, -.045)], .001, .004)
         self.label(M @ Matrix.Translation((0, 0, .0025)), 0, -.022, .038, 'ats_box_plate', .0006); self.label(M @ Matrix.Translation((0, 0, .0025)), 0, -.034, .038, 'ats_box_note', .0004)
         T.at(M).box((.054, -.030, .003), (.013, .018, .003), 'im_steel_dark', .001)
+        # right of the driver's feet: a pale wall and a box with a steel edge (N8, N6-20)
+        b, zb = V(R['booth'])['post']['x'][1], 9.50
+        S, T, G = self.at(self.C)
+        S.box(((b + .60) / 2, (FLOOR + DESK_BELOW) / 2, zb + .006), (.60 - b, DESK_BELOW - FLOOR, .012), 'im_cab_wall', .001)
+        S.box(((b + .575) / 2 + .004, (FLOOR + 1.90) / 2, 9.405), (.575 - b - .008, 1.90 - FLOOR, .180), 'im_steel_dark', .004)
+        T.box(((b + .575) / 2 + .004, 1.904, 9.405), (.585 - b - .008, .010, .190), 'im_steel', .002)
         # step for the driver's feet with the heater behind its grille
         self.base = self.C
         S, T, G = self.at(self.C)
@@ -787,11 +830,10 @@ class Cab:
         b.loft(W, [(.024, .0005), (.022, .006), (.006, .006), (0, .001), (0, -.020)], 'im_alu'); b.loft(W, [(.0005, -.003), (-.012, -.004), (-.014, -.020)], 'im_rubber')
         for y in (1.42, 2.02, 2.78):                              # hinges on the assistant's side
             b.cyl((.338, y, .006), .009, .095, 'y', 'im_steel_dark', 14)
-        x = -.288
-        b.box((x, 1.880, .003), (.050, .150, .006), 'im_cast', .003)     # curved handle, as in N8
-        b.tube(bent([(x, 1.825, .004), (x - .004, 1.825, .050), (x - .004, 1.945, .062), (x + .004, 1.995, .034)], .035), .0095, 'im_chrome', 14)
-        b.box((x - .012, 2.140, .010), (.050, .080, .020), 'im_cast', .004); b.cyl((x + .022, 2.135, .016), .007, .040, 'x', 'im_chrome', 14)
-        b.box((x, 1.640, .006), (.034, .066, .012), 'im_steel_dark', .003)
+        x = -.318                                                # lever and hook as seen through the partition (N5-11, N5-12)
+        b.box((x, 1.835, .005), (.050, .044, .010), 'im_cast', .004); b.cyl((x, 1.835, .020), .011, .030, 'z', 'im_chrome', 16, bevel=.002)
+        b.tube(bent([(x - .012, 1.835, .036), (x + .030, 1.835, .038), (x + .085, 1.826, .034)], .02), .0070, 'im_chrome', 12)
+        b.box((x + .004, 2.012, .003), (.058, .016, .006), 'im_cast', .002); b.tube([(x + .012, 2.006, .010), (x + .066, 1.948, .012)], .0042, 'im_chrome', 10)
         b.box((0, 1.985, .004), (.600, .020, .008), 'im_steel_dark', .002)
         for a in (-.20, .20):
             b.screws([(a, 1.30), (a, 1.92)], .001, .004)

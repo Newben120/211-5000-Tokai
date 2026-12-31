@@ -199,7 +199,7 @@ export function createUi({ viewer, formation, stage, placeholder }) {
     if (!formation.cars.some((c) => c.def.cab)) return null;
     const at = () => viewer.inside.car;
     const doors = [
-      ['partition_door', '仕切り扉'], ['crew_door_R', '乗務員室扉 海側'], ['crew_door_L', '乗務員室扉 山側'], ['front_gangway_door', '前面貫通扉'],
+      ['partition_door', '仕切り扉'], ['driver_door', '運転台の引き戸'], ['crew_door_R', '乗務員室扉 海側'], ['crew_door_L', '乗務員室扉 山側'], ['front_gangway_door', '前面貫通扉'],
     ].map(([name, label]) => {
       const b = h('button', { type: 'button', onclick: () => viewer.swingCabDoor(at(), name, !viewer.cabDoorOpen(at(), name)).then(refresh, (error) => console.warn(error)) });
       return { name, label, b };

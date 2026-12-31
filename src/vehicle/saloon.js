@@ -159,7 +159,7 @@ irradiance += PI * baked;
 #endif`;
 
 const PRINTED = /^im_(print|decal|map|cab_print|cab_lit|cab_dial)$/;   // the first texture coordinates are those of a picture
-const PICTURED = /^(saloon_lit|saloon_seat|cab_lit|partition_door|((gangway_|front_gangway_|crew_)?door_.*|front_gangway_door)_in)$/;   // surfaces whose light is a picture
+const PICTURED = /^(saloon_lit|saloon_seat|cab_lit|partition_door|driver_door|((gangway_|front_gangway_|crew_)?door_.*|front_gangway_door)_in)$/;   // surfaces whose light is a picture
 const SHADE = new Matrix4();
 const SIZE = new Vector3();
 const load = (url, options = {}) => new TextureLoader().loadAsync(url).then((t) => Object.assign(t, options));

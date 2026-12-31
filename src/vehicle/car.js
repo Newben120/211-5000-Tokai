@@ -199,7 +199,7 @@ export class Car {
   }
 
   /**
-   * Turn something in the driver's cab: 'partition_door', 'crew_door_L', 'crew_door_R', 'front_gangway_door', 'master_controller',
+   * Turn or slide something in the driver's cab: 'partition_door', 'driver_door', 'crew_door_L', 'crew_door_R', 'front_gangway_door', 'master_controller',
    * 'brake_valve', 'reverser', 'gauge_speed', 'gauge_pressure_main', 'gauge_pressure_brake', 'gauge_voltage'.
    * Only a loaded saloon has them. @param {string} name @param {number} value 0..1
    */

@@ -332,10 +332,16 @@ exports.cab = async ({ page, click, tab, slide, settle, shot, ok }) => {
   await click('乗務員室扉 海側を閉める'); await click('前面貫通扉を閉める'); await finish();
   await click('立つ');
   const up = await now();
-  ok('gets up beside the seat', up.inCab && Math.abs(up.at[0]) < 0.3, `${up.at}`);
+  ok('gets up beside the seat', up.inCab && up.at[0] < -0.4 && up.at[0] > -0.7, `${up.at}`);
   await walk(0, -1, 4);
   ok('stops at the front', (await now()).at[2] > -9.6, `${(await now()).at}`);
-  await look(Math.PI); await walk(0, -1, 3);
+  // The sliding door between the driver's place and the way through.
+  await click('運転台の引き戸を閉める'); await finish(); await look(-Math.PI / 2); await walk(0, -1, 2);
+  const kept = await now();
+  await click('運転台の引き戸を開ける'); await finish(); await walk(0, -1, 2);
+  const out = await now();
+  ok('sliding door beside the driver', kept.at[0] < -0.4 && out.at[0] > 0, `${kept.at} -> ${out.at}`);
+  await look(-Math.PI / 2); await walk(0, 1, 0.12); await look(Math.PI); await walk(0, -1, 3);
   const wall = await now();
   await finish(); await walk(0, -1, 3);
   const through = await now();

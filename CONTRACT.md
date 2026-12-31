@@ -84,6 +84,7 @@ cab                             先頭車のみ
 ├─ cab_lit / cab_fine / cab_glass / cab_print     大きな面 / 細かい部品 / ガラス / 印刷物
 ├─ cab_lamp                     天井の灯
 ├─ partition_door               客室との仕切り扉 (cab_blind_door を子に持つ)
+├─ driver_door                  運転台と通路の間の引き戸 (模型では開いた位置)
 ├─ crew_door_<L|R>_in           乗務員室扉の内側。車体側の crew_door_<L|R> と一緒に回る
 ├─ front_gangway_door_in        前面貫通扉の内側。車体側の front_gangway_door と一緒に回る (幌の接続は Phase 3)
 ├─ master_controller / brake_valve / reverser     ハンドル
@@ -91,7 +92,7 @@ cab                             先頭車のみ
 ├─ lamp_doors_closed            戸閉灯
 └─ cab_monitor_<1..4> / cab_monitor_open          扉が開いている号車の数字 / 「戸 開」
 ```
-- 回る部品は extras に `turn` = [軸 x, y, z, 始めの角度, 終わりの角度] (度、部品自身の座標)、`steps` = 段の数 (0 = 無段階)、`start` = 初期値 (0〜1) を持つ。扉は 0 = 閉、1 = 開。
+- 回る部品は extras に `turn` = [軸 x, y, z, 始めの角度, 終わりの角度] (度、部品自身の座標)、`steps` = 段の数 (0 = 無段階)、`start` = 初期値 (0〜1) を持つ。扉は 0 = 閉、1 = 開。引き戸 `driver_door` だけは `turn` の代わりに `slide` = [x, y, z] (開いた位置から閉じる位置までの移動、m) を持ち、最初は開いている。
 - 乗務員室の印刷物と表示器の画像は `assets/web/interior/cab.webp` (`blender/cab_art.py`)。車端の路線図は `map.webp` (`blender/railway_map.py`)。
 
 ### 車内の光 ★
@@ -118,7 +119,7 @@ cab                             先頭車のみ
 |---|---|
 | `Viewer.drawWindowBlind(car, 番号, 0..1)` / `drawWindowBlinds(car, 0..1)` | 窓の日よけ。1 = 下りた状態。途中で止まる |
 | `Viewer.slideGangwayDoor(car, 'front' | 'rear', open)` | 車両間の貫通扉。先に隣の車両を読み込む |
-| `Viewer.swingCabDoor(car, 名前, open)` | `partition_door`、`crew_door_L`、`crew_door_R`、`front_gangway_door` |
+| `Viewer.swingCabDoor(car, 名前, open)` | `partition_door`、`driver_door` (引き戸)、`crew_door_L`、`crew_door_R`、`front_gangway_door` |
 | `Viewer.turnHandle(car, 名前, 0..1)` | ハンドルと計器の針。ハンドルは一番近い段で止まる |
 | `Car.setCabPart(名前, 0..1)` ほか `Car.setWindowBlind` / `setGangwayDoor` | 位置を直接決める (運転シミュレーター用) |
 | `Viewer.setCabLamp(on)` / `Saloon.setCabLamp(on)` | 乗務員室の灯 (両先頭車)。最初は消えている。客室の蛍光灯とは別 |

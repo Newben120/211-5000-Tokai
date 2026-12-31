@@ -55,19 +55,21 @@ export function saloonSpace(interior, carId) {
     const turn = ([x0, x1, z0, z1]) => [Math.min(q * x0, q * x1), Math.max(q * x0, q * x1), Math.min(q * z0, q * z1), Math.max(q * z0, q * z1)];
     const [d0, d1] = interior.cabWall.doorX.value.map((v) => -v).reverse();
     const wall = room.frontWallZ.value;
-    const { desk, assist, locker, seat } = Object.fromEntries(['desk', 'assist', 'locker', 'seat'].map((k) => [k, room[k].value]));
+    const { desk, assist, locker, seat, booth } = Object.fromEntries(['desk', 'assist', 'locker', 'seat', 'booth'].map((k) => [k, room[k].value]));
     blocks.push(...[
       [d1, 1.6, ...PARTITION], [-1.6, d0, ...PARTITION],
-      [desk.slant[0] - 0.05, 1.6, desk.front, wall], [desk.slant[1], 1.6, desk.front + 0.2, wall], [-1.6, -assist.x[0], assist.front, wall],
+      [booth.door.x[0], booth.post.x[0], PARTITION[1], booth.door.panel - 0.05], [booth.door.x[0], booth.post.x[1], booth.post.z[0], wall],
+      [desk.slant[0], 1.6, desk.front, wall], [desk.slant[1], 1.6, desk.front + 0.2, wall], [-1.6, -assist.x[0], assist.front, wall],
       [-locker.x[1], -locker.x[0], ...locker.z],
       [seat.x - 0.215, seat.x + 0.215, seat.z - 0.2, seat.z + 0.2],
     ].map(turn));
     doors.cab = turn([d0, d1, ...PARTITION]);
-    seats.push({ x: q * seat.x, z: q * (seat.z + 0.04), yaw: q > 0 ? Math.PI : 0, eye: DRIVER_EYE, room: 'cab', stand: { x: q * 0.12, z: q * 8.78 } });
+    seats.push({ x: q * seat.x, z: q * (seat.z + 0.04), yaw: q > 0 ? Math.PI : 0, eye: DRIVER_EYE, room: 'cab', stand: { x: q * 0.54, z: q * 8.98 } });
     const hinge = d0 - 0.01;
     cab = {
       end: q, z: q * PARTITION[1], doorX: turn([d0, d1, 0, 0]).slice(0, 2),
       leaves: { partition_door: turn([hinge - 0.03, hinge + 0.05, PARTITION[1], 8.95]), front_gangway_door: turn([-0.43, -0.32, 9.08, wall]) },
+      shut: { driver_door: turn([...booth.door.x, booth.door.panel, booth.post.z[0]]) },
     };
     z[q > 0 ? 1 : 0] = q * wall;
   }

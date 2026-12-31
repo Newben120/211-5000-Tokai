@@ -188,6 +188,7 @@ export class Lighting {
   /** Expose for the saloon (the world outside gets brighter, as on a photograph) or for the train in the open. */
   setInside(inside) {
     this.isInside = inside;
+    this.key.shadow.radius = inside ? 1.1 : 2.2;                 // what shades a wall in there is close to it
     this.#expose();
   }
 

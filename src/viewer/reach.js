@@ -3,7 +3,7 @@ import { Box3, Raycaster, Vector2, Vector3 } from 'three';
 const ARM = 2.7;                        // metres from the eye within which something can be worked
 const DOOR = { half: 0.42, low: 1.18, high: 3.06 };
 const EDGE = 0.1;                       // a tap this close to the upper or lower end of a window means the whole way
-const CAB_DOORS = ['partition_door', 'crew_door_L', 'crew_door_R', 'front_gangway_door'];
+const CAB_DOORS = ['partition_door', 'driver_door', 'crew_door_L', 'crew_door_R', 'front_gangway_door'];
 const HANDLES = ['master_controller', 'brake_valve', 'reverser'];
 const PANE = { low: 1.98, high: 2.98 };  // window of the door to the cab, behind its blind
 const MARGIN = 0.015;                   // handles are thin

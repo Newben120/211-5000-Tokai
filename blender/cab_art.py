@@ -166,9 +166,9 @@ def labels():
         a.text(30, 24 + 29 * i, t, 'b', 25, (200, 48, 32), 'mm')
     put('ats_on', a)
     a = Art(70, 20, 210, (232, 230, 220, 255)); a.text(35, 6, '避難はしご搭載箇所', 'n', 6.6, INK, 'mm'); a.text(35, 14.4, "Ｔｃ'車イススペース", 'n', 6.6, INK, 'mm'); put('ladder_note', a)
-    a = Art(210, 108, 480, (66, 74, 88, 255))                    # protection radio
+    a = Art(210, 108, 480, (90, 94, 101, 255))                    # protection radio
     w = (226, 228, 230)
-    a.rect(6, 12, 30, 62, None, 0, (44, 50, 60), .8); a.oval(20, 32, 10, fill=(20, 76, 190)); a.oval(13, 14, 2.4, fill=(40, 150, 226))
+    a.rect(6, 12, 30, 62, None, 0, (62, 65, 70), .8); a.oval(20, 32, 10, fill=(20, 76, 190)); a.oval(13, 14, 2.4, fill=(40, 150, 226))
     a.text(47, 40, '試験', 'b', 7, w, 'mm'); a.text(100, 40, '音量', 'b', 7, w, 'mm')
     for i in range(5):
         for j in range(4):

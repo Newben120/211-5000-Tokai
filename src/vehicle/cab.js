@@ -2,6 +2,7 @@ import { Color, MathUtils, Quaternion, Vector3 } from 'three';
 
 // Driver's cab of an end car: everything in it that turns, and the lamps of the desk. A part that turns carries
 // `turn` = [axis x, y, z, first angle, last angle] in degrees and `steps` = number of notches between the two (0 = stops anywhere).
+// The sliding door beside the driver stands open in the model and carries `slide` = [x, y, z] instead: its way until it is shut (0 = shut, 1 = open).
 // Handles and needles are moved by hand; they neither drive the train nor follow it (CONTRACT.md).
 
 const AMBER = new Color(1, 0.5, 0.09);
@@ -16,7 +17,11 @@ export class Cab {
     this.monitors = [];
     this.closedLamp = [];
     node.traverse((o) => {
-      const { turn, steps = 0, start = 0 } = o.userData;
+      const { turn, slide, steps = 0, start = 0 } = o.userData;
+      if (slide) {
+        o.traverse((c) => { c.matrixAutoUpdate = true; });
+        this.parts.set(o.name, { node: o, steps, value: 1, stand: o.position.clone(), way: new Vector3(...slide).applyQuaternion(o.quaternion) });
+      }
       if (turn) {
         const name = o.name.replace(/_in$/, '');
         const part = { node: o, axis: new Vector3(...turn.slice(0, 3)), from: turn[3], to: turn[4], steps, value: start, rest: o.quaternion.clone() };
@@ -63,6 +68,10 @@ export class Cab {
     const p = this.parts.get(name);
     if (!p) return;
     p.value = MathUtils.clamp(value, 0, 1);
+    if (p.way) {
+      p.node.position.copy(p.stand).addScaledVector(p.way, 1 - p.value);
+      return;
+    }
     const angle = MathUtils.degToRad(p.from + (p.to - p.from) * p.value);
     p.node.quaternion.copy(p.rest).multiply(TURN.setFromAxisAngle(p.axis, angle));
     if (p.outer) p.outer.rotation.y = angle;                  // the axis of a door is upright in both frames
