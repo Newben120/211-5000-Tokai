@@ -200,7 +200,9 @@ exports.inside = async ({ page, click, tab, settle, shot, ok }) => {
   // Steps of the walk are taken directly: frames are slow here.
   const walk = (x, y, s) => state(page, ([a, b, t]) => { const w = window.k20.viewer.walk; w.setStick(a, b); for (let i = 0; i < t * 30; i++) w.update(1 / 30); w.setStick(0, 0); }, [x, y, s]);
   const a = await at();
-  await page.locator('canvas').focus(); await page.keyboard.down('KeyW'); await page.waitForTimeout(700); await page.keyboard.up('KeyW');
+  await page.locator('canvas').focus(); await page.keyboard.down('KeyW');
+  await page.waitForFunction((z) => window.k20.viewer.walk.at.z < z - 0.1, a[2], { timeout: 8000 }).catch(() => {});     // however long the frames take
+  await page.keyboard.up('KeyW');
   const b = await at();
   ok('W walks forward', b[2] < a[2] - 0.05, `${a} -> ${b}`);
   await walk(0, -1, 12);

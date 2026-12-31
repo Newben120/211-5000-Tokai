@@ -1,7 +1,7 @@
 name: site
 on:
   push:
-    paths: ['src/**', 'data/**', 'assets/web/**', 'index.html', 'package*.json', 'vite.config.js', '.github/workflows/site.yml']
+    paths: ['src/**', 'data/**', 'assets/web/**', 'assets/sound/**', 'index.html', 'package*.json', 'vite.config.js', '.github/workflows/site.yml']
   workflow_dispatch:
     inputs:
       deploy:
