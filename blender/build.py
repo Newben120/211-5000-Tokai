@@ -4,6 +4,7 @@ scripts/pack.mjs then makes the web models in assets/web.
     python blender/build.py kumoha211-5046          # one car
     python blender/build.py                         # all four
     python blender/build.py kuha210-5315 --blend    # also save master/<id>.blend
+    python blender/build.py kuha210-5315 --interior # saloon only: build/<id>_interior.glb
 """
 import json, os, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -44,20 +45,27 @@ def build_car(car, only_body=False):
     return root
 
 
+def build_saloon(car):
+    """The saloon is a model of its own; the viewer loads it when somebody goes inside."""
+    import interior
+    return interior.build(car)[0]
+
+
 if __name__ == '__main__':
+    INSIDE = '--interior' in sys.argv
     ids = [a for a in sys.argv[1:] if not a.startswith('--')]
     for car in FORMATION['cars']:
         if ids and car['id'] not in ids:
             continue
         t = time.time()
         reset()
-        root = build_car(car, '--body-only' in sys.argv)
+        root = build_saloon(car) if INSIDE else build_car(car, '--body-only' in sys.argv)
         n = tris(root.children_recursive)
-        out = os.path.join(ROOT, 'build', car['id'] + '.glb')
+        out = os.path.join(ROOT, 'build', car['id'] + ('_interior' if INSIDE else '') + '.glb')
         os.makedirs(os.path.dirname(out), exist_ok=True)
         export_glb(root, out)
         if '--blend' in sys.argv:
             os.makedirs(os.path.join(ROOT, 'master'), exist_ok=True)
             bpy.ops.file.pack_all()
-            bpy.ops.wm.save_as_mainfile(filepath=os.path.join(ROOT, 'master', car['id'] + '.blend'), compress=True)
+            bpy.ops.wm.save_as_mainfile(filepath=os.path.join(ROOT, 'master', os.path.basename(out)[:-4] + '.blend'), compress=True)
         print(f"BUILT {car['id']} {n} tris {os.path.getsize(out) / 1e6:.2f} MB {time.time() - t:.1f}s")

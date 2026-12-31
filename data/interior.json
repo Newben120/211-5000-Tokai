@@ -28,14 +28,31 @@
    "frontHalf": {"value": 0.99, "confidence": "measured", "ref": "N1, N2"},
    "frontY": {"value": 2.96, "confidence": "measured", "ref": "N1, N2"},
    "tubeY": {"value": 3.03, "confidence": "measured", "ref": "N1"},
-   "tubes": {"value": 7, "confidence": "measured", "ref": "N1, N2"},
-   "type": "パイプ式 (W1)"
+   "tubes": {"value": 8, "confidence": "measured", "ref": "N1, N3", "note": "先端の下に太い管1本、上に太い管1本、細い管5本、壁側に太い管1本"},
+   "type": "パイプ式 (W1)",
+   "section": {
+    "value": [
+     [0.99, 2.96, 0.0165],
+     [1.055, 3.035, 0.0165],
+     [1.112, 3.036, 0.0095],
+     [1.162, 3.032, 0.0095],
+     [1.212, 3.027, 0.0095],
+     [1.262, 3.022, 0.0095],
+     [1.312, 3.017, 0.0095],
+     [1.368, 3.012, 0.0165]
+    ],
+    "confidence": "measured",
+    "ref": "N1",
+    "note": "管の中心 (中心からの距離, 高さ, 半径)"
+   },
+   "stationsFromDoor": {"value": [0.82, 1.79, 2.76, 3.74, 4.71, 5.68], "confidence": "measured", "ref": "N1, N2", "note": "腕金の位置。扉中心から隣の扉へ"}
   },
   "strapBar": {
    "half": {"value": 0.61, "confidence": "measured", "ref": "N1, N2"},
    "lowY": {"value": 3.06, "confidence": "measured", "ref": "N1, N2", "note": "座席の上"},
    "highY": {"value": 3.24, "confidence": "measured", "ref": "N1, N2", "note": "扉の前"},
-   "crossBarFromDoor": {"value": [0.85, 2.5, 4.0, 5.65], "confidence": "measured", "ref": "N1, N2, N6-10", "note": "枕木方向の横棒。扉中心から隣の扉へ"}
+   "crossBarFromDoor": {"value": [0.85, 2.5, 4.0, 5.65], "confidence": "measured", "ref": "N1, N2, N6-10", "note": "枕木方向の横棒。扉中心から隣の扉へ"},
+   "post": {"value": [0.85, 2.5, 4.0, 5.65], "confidence": "measured", "ref": "N1, N2", "note": "天井からの縦の棒。横棒と同じ位置"}
   },
   "lamp": {
    "half": {"value": 0.63, "confidence": "measured", "ref": "N1, N2"},
@@ -43,17 +60,26 @@
    "length": {"value": 1.2, "confidence": "estimated", "ref": "40 W 直管の規格長"},
    "pitch": {"value": 1.625, "confidence": "measured", "ref": "N1, N2", "note": "扉間 6.5 m の4等分。扉中心にも1本"}
   },
-  "grille": {"half": {"value": 0.165, "confidence": "measured", "ref": "N1, N2, N4-05"}, "y": {"value": 3.44, "confidence": "measured", "ref": "N1"}},
-  "slotHalf": {"value": 0.49, "confidence": "measured", "ref": "N1", "note": "蛍光灯の内側の黒い吹出し溝"},
+  "grille": {
+   "half": {"value": 0.165, "confidence": "measured", "ref": "N1, N2, N4-05"},
+   "y": {"value": 3.44, "confidence": "measured", "ref": "N1"},
+   "frameHalf": {"value": 0.19, "confidence": "measured", "ref": "N1, N3"}
+  },
+  "slotHalf": {"value": [0.395, 0.445], "confidence": "measured", "ref": "N1, N3", "note": "中央の天井板と灯具の間の黒い溝"},
   "ad": {
    "half": {"value": 0.515, "confidence": "measured", "ref": "N1, N2", "note": "B3 横2枚"},
    "topY": {"value": 3.42, "confidence": "measured", "ref": "N1"},
    "pitch": {"value": 2.1667, "confidence": "measured", "ref": "N1, N2", "note": "中吊り。扉間 6.5 m の3等分。扉中心にも1組"}
-  }
+  },
+  "liningHalf": {"value": 1.4, "confidence": "measured", "ref": "N1, N2, N9", "note": "内張りの面。扉の戸が内張りと外板の間に入るため、実測の 1.42 (誤差 ±0.03) を 1.40 にした"},
+  "cove": {"value": {"yStart": 3.25, "radius": 0.21, "ceilingY": 3.465}, "confidence": "measured", "ref": "N3, N4-05", "note": "側壁から天井へ移る丸み"},
+  "bandJointY": {"value": 3.045, "confidence": "measured", "ref": "N9", "note": "側壁と幕板の継ぎ目"},
+  "strap": {"value": {"drop": 0.224, "ringOuter": 0.115, "ringTube": 0.0145, "beltWidth": 0.027}, "confidence": "measured", "ref": "N9, N1", "note": "棒の中心から輪の下端まで。輪の面は棒と平行"},
+  "lampHousing": {"value": [0.445, 0.69], "confidence": "measured", "ref": "N1", "note": "灯具の白い台座"}
  },
  "doorway": {
   "ref": "N1, N2, N4-09, N4-10",
-  "leafWindow": {"value": {"width": 0.44, "yBottom": 2.03, "yTop": 2.9}, "confidence": "estimated", "ref": "外側の窓の開口 (dimensions.json) に合わせて試作時に確定"},
+  "leafWindow": {"value": {"width": 0.467, "yBottom": 2.03, "yTop": 2.88, "frame": 0.035}, "confidence": "measured", "ref": "N9"},
   "matHalfLength": {"value": 0.63, "confidence": "measured", "ref": "N1", "note": "黄色い滑り止め"},
   "matInnerHalf": {"value": 0.98, "confidence": "measured", "ref": "N1"},
   "pillarRailY": {"value": [1.71, 2.645], "confidence": "measured", "ref": "N1", "note": "戸袋柱の縦手すり"},
@@ -79,6 +105,18 @@
     [2.95, 0]
    ],
    "doorOffset": {"range": [0, 0.1], "rule": "扉ごとに、操作のたびに乱数。大半はごく小さい。左右の戸はずらさない (利用者の指示)", "confidence": "試作で利用者が確認"}
+  },
+  "pillar": {"value": [0.655, 0.745], "confidence": "measured", "ref": "N9", "note": "戸袋柱 (ステンレス)。扉中心から"},
+  "header": {"value": {"panelY": [3.025, 3.285], "stripY": [3.29, 3.325], "stripHalf": 0.755, "frame": [-0.55, 0.55, 3.06, 3.215]}, "confidence": "measured", "ref": "N9"},
+  "routeMap": {"value": {"u": [-0.535, 0.5], "y": [3.022, 3.272]}, "confidence": "measured", "ref": "N2", "note": "神領の K9 では鴨居の額の上に路線図を貼る。静岡の車両は額が空"},
+  "cutoutLampAt": {"value": {"lamp": [0.077, 0.167, 3.229, 3.269], "sticker": [0.202, 0.438, 3.228, 3.266]}, "confidence": "measured", "ref": "N9, N5-10", "note": "扉中心から。壁に向かって右が正"},
+  "leafEdge": {"value": {"gasketHalf": 0.025, "kickPlateTop": 1.318, "pull": [0.055, 2.075], "numberY": 2.985}, "confidence": "measured", "ref": "N9"},
+  "handrail": {"value": {"u": 0.687, "y": [1.71, 2.62], "width": 0.035}, "confidence": "measured", "ref": "N9"},
+  "adPositions": {
+   "value": {"offset": [-0.84, -0.28, 0.27, 0.8], "numberY": 3.335, "clipY": 3.345, "pairGap": 0.05},
+   "confidence": "measured",
+   "ref": "N9, N4-10",
+   "note": "扉の上の曲面の広告枠。番号札と押さえの帯"
   }
  },
  "endWall": {
@@ -97,7 +135,26 @@
   "doorTopY": {"value": 3.05, "confidence": "measured", "ref": "N4-08"},
   "driverWindow": {"value": {"x": [-1.343, -0.42], "y": [2.339, 2.952]}, "confidence": "measured", "ref": "N4-08"},
   "assistWindow": {"value": {"x": [0.437, 1.32], "y": [2.009, 2.941]}, "confidence": "measured", "ref": "N4-08"},
-  "doorWindow": {"value": {"x": [-0.161, 0.437], "y": [2.006, 2.943]}, "confidence": "measured", "ref": "N4-08"}
+  "doorWindow": {"value": {"x": [-0.161, 0.437], "y": [2.006, 2.943]}, "confidence": "measured", "ref": "N4-08"},
+  "pillarX": {"value": [-0.407, -0.256], "confidence": "measured", "ref": "N4-08", "note": "ステンレスの柱"},
+  "doorPanelY": {"value": [3.1, 3.41], "confidence": "measured", "ref": "N4-08"},
+  "kickY": {"value": 1.318, "confidence": "measured", "ref": "N4-08"},
+  "railY": {"value": 2.314, "confidence": "measured", "ref": "N4-08"},
+  "blackStripX": {"value": [0.394, 0.488], "confidence": "measured", "ref": "N4-08"},
+  "lockerFrame": {"value": [-1.14, -0.462, 3.123, 3.41], "confidence": "measured", "ref": "N4-08"},
+  "lockerSplitX": {"value": -0.815, "confidence": "measured", "ref": "N4-08"},
+  "noSmoking": {"value": [-1.053, -0.918, 3.154, 3.286], "confidence": "measured", "ref": "N4-08"},
+  "switchBox": {"value": [-1.026, -0.932, 3.319, 3.413], "confidence": "measured", "ref": "N4-08, N5-11"},
+  "clock": {"value": [-0.571, -0.492, 2.977, 3.075], "confidence": "measured", "ref": "N4-08, N5-11", "note": "小さな表示器。用途は未確認"},
+  "lowerPanel": {"value": [-1.177, -0.472, 1.564, 2.312], "confidence": "measured", "ref": "N4-08"},
+  "handle": {"value": [-0.18, 1.903], "confidence": "measured", "ref": "N4-08"},
+  "keyhole": {"value": [-0.215, 1.797], "confidence": "measured", "ref": "N4-08"},
+  "sosBox": {"value": [0.489, 0.678, 3.115, 3.394], "confidence": "measured", "ref": "N4-08, N5-11", "note": "非常通報の箱"},
+  "displayBox": {"value": [0.68, 0.82, 3.132, 3.393], "confidence": "measured", "ref": "N4-08, N5-11", "note": "黒い窓。用途は未確認"},
+  "upperRight": {"value": [0.835, 1.319, 3.113, 3.394], "confidence": "measured", "ref": "N4-08"},
+  "speaker": {"value": [0.959, 3.181], "confidence": "measured", "ref": "N4-08"},
+  "numberPlate": {"value": [0.62, 0.97, 3.41, 3.45], "confidence": "measured", "ref": "N4-08"},
+  "sosSign": {"value": [0.55, 0.66, 2.96, 3.09], "confidence": "measured", "ref": "N5-11"}
  },
  "strapRule": {
   "betweenDoors": {"value": 14, "confidence": "measured", "ref": "N1, N2, N6-12", "note": "1列。約 0.36 m おき"},
@@ -113,16 +170,7 @@
    "cab": "front",
    "interior": {"z": [-9.5, 8.25]},
    "seats": [
-    {
-     "kind": "long",
-     "side": "mountain",
-     "z": [0.82, 5.68],
-     "seats": 11,
-     "groups": [4, 3, 4],
-     "moquette": "red",
-     "confidence": "measured",
-     "ref": "N2, N3, N4-01, N6-12"
-    },
+    {"kind": "long", "side": "mountain", "z": [0.82, 5.68], "seats": 11, "groups": [4, 3, 4], "moquette": "red", "confidence": "measured", "ref": "N2, N3, N4-01, N6-12"},
     {
      "kind": "long",
      "side": "mountain",
@@ -133,26 +181,8 @@
      "confidence": "measured",
      "ref": "N2, N3, N4-01, N6-12"
     },
-    {
-     "kind": "long",
-     "side": "sea",
-     "z": [0.82, 5.68],
-     "seats": 11,
-     "groups": [4, 3, 4],
-     "moquette": "red",
-     "confidence": "measured",
-     "ref": "N2, N3, N4-01, N6-12"
-    },
-    {
-     "kind": "long",
-     "side": "sea",
-     "z": [-5.68, -0.82],
-     "seats": 11,
-     "groups": [4, 3, 4],
-     "moquette": "red",
-     "confidence": "measured",
-     "ref": "N2, N3, N4-01, N6-12"
-    },
+    {"kind": "long", "side": "sea", "z": [0.82, 5.68], "seats": 11, "groups": [4, 3, 4], "moquette": "red", "confidence": "measured", "ref": "N2, N3, N4-01, N6-12"},
+    {"kind": "long", "side": "sea", "z": [-5.68, -0.82], "seats": 11, "groups": [4, 3, 4], "moquette": "red", "confidence": "measured", "ref": "N2, N3, N4-01, N6-12"},
     {"kind": "long", "side": "mountain", "z": [7.32, 8.25], "seats": 2, "groups": [2], "moquette": "red", "confidence": "measured", "ref": "N2"},
     {"kind": "long", "side": "sea", "z": [7.32, 8.25], "seats": 2, "groups": [2], "moquette": "red", "confidence": "measured", "ref": "N2"},
     {
@@ -165,16 +195,7 @@
      "confidence": "measured",
      "ref": "N3, N4-04, N4-05, N6-14"
     },
-    {
-     "kind": "long",
-     "side": "sea",
-     "z": [-9.5, -7.32],
-     "seats": 5,
-     "groups": [2, 3],
-     "moquette": "priority",
-     "confidence": "measured",
-     "ref": "N3, N4-04, N4-05, N6-14"
-    }
+    {"kind": "long", "side": "sea", "z": [-9.5, -7.32], "seats": 5, "groups": [2, 3], "moquette": "priority", "confidence": "measured", "ref": "N3, N4-04, N4-05, N6-14"}
    ],
    "seatTotal": 58,
    "items": [],
@@ -213,16 +234,7 @@
    "cab": null,
    "interior": {"z": [-9.5, 9.5]},
    "seats": [
-    {
-     "kind": "long",
-     "side": "mountain",
-     "z": [0.82, 5.68],
-     "seats": 11,
-     "groups": [4, 3, 4],
-     "moquette": "red",
-     "confidence": "measured",
-     "ref": "N2, N3, N4-01, N6-12"
-    },
+    {"kind": "long", "side": "mountain", "z": [0.82, 5.68], "seats": 11, "groups": [4, 3, 4], "moquette": "red", "confidence": "measured", "ref": "N2, N3, N4-01, N6-12"},
     {
      "kind": "long",
      "side": "mountain",
@@ -233,26 +245,8 @@
      "confidence": "measured",
      "ref": "N2, N3, N4-01, N6-12"
     },
-    {
-     "kind": "long",
-     "side": "sea",
-     "z": [0.82, 5.68],
-     "seats": 11,
-     "groups": [4, 3, 4],
-     "moquette": "red",
-     "confidence": "measured",
-     "ref": "N2, N3, N4-01, N6-12"
-    },
-    {
-     "kind": "long",
-     "side": "sea",
-     "z": [-5.68, -0.82],
-     "seats": 11,
-     "groups": [4, 3, 4],
-     "moquette": "red",
-     "confidence": "measured",
-     "ref": "N2, N3, N4-01, N6-12"
-    },
+    {"kind": "long", "side": "sea", "z": [0.82, 5.68], "seats": 11, "groups": [4, 3, 4], "moquette": "red", "confidence": "measured", "ref": "N2, N3, N4-01, N6-12"},
+    {"kind": "long", "side": "sea", "z": [-5.68, -0.82], "seats": 11, "groups": [4, 3, 4], "moquette": "red", "confidence": "measured", "ref": "N2, N3, N4-01, N6-12"},
     {"kind": "long", "side": "mountain", "z": [7.32, 9.5], "seats": 5, "groups": [3, 2], "moquette": "red", "confidence": "measured", "ref": "N4-01"},
     {"kind": "long", "side": "sea", "z": [7.32, 9.5], "seats": 5, "groups": [3, 2], "moquette": "red", "confidence": "measured", "ref": "N4-01"},
     {
@@ -265,16 +259,7 @@
      "confidence": "measured",
      "ref": "N3, N4-04, N4-05, N6-14"
     },
-    {
-     "kind": "long",
-     "side": "sea",
-     "z": [-9.5, -7.32],
-     "seats": 5,
-     "groups": [2, 3],
-     "moquette": "priority",
-     "confidence": "measured",
-     "ref": "N3, N4-04, N4-05, N6-14"
-    }
+    {"kind": "long", "side": "sea", "z": [-9.5, -7.32], "seats": 5, "groups": [2, 3], "moquette": "priority", "confidence": "measured", "ref": "N3, N4-04, N4-05, N6-14"}
    ],
    "seatTotal": 64,
    "items": [],
@@ -312,16 +297,7 @@
    "cab": null,
    "interior": {"z": [-9.5, 9.5]},
    "seats": [
-    {
-     "kind": "long",
-     "side": "mountain",
-     "z": [0.82, 5.68],
-     "seats": 11,
-     "groups": [4, 3, 4],
-     "moquette": "red",
-     "confidence": "measured",
-     "ref": "N2, N3, N4-01, N6-12"
-    },
+    {"kind": "long", "side": "mountain", "z": [0.82, 5.68], "seats": 11, "groups": [4, 3, 4], "moquette": "red", "confidence": "measured", "ref": "N2, N3, N4-01, N6-12"},
     {
      "kind": "long",
      "side": "mountain",
@@ -332,26 +308,8 @@
      "confidence": "measured",
      "ref": "N2, N3, N4-01, N6-12"
     },
-    {
-     "kind": "long",
-     "side": "sea",
-     "z": [0.82, 5.68],
-     "seats": 11,
-     "groups": [4, 3, 4],
-     "moquette": "red",
-     "confidence": "measured",
-     "ref": "N2, N3, N4-01, N6-12"
-    },
-    {
-     "kind": "long",
-     "side": "sea",
-     "z": [-5.68, -0.82],
-     "seats": 11,
-     "groups": [4, 3, 4],
-     "moquette": "red",
-     "confidence": "measured",
-     "ref": "N2, N3, N4-01, N6-12"
-    },
+    {"kind": "long", "side": "sea", "z": [0.82, 5.68], "seats": 11, "groups": [4, 3, 4], "moquette": "red", "confidence": "measured", "ref": "N2, N3, N4-01, N6-12"},
+    {"kind": "long", "side": "sea", "z": [-5.68, -0.82], "seats": 11, "groups": [4, 3, 4], "moquette": "red", "confidence": "measured", "ref": "N2, N3, N4-01, N6-12"},
     {"kind": "long", "side": "mountain", "z": [7.32, 9.5], "seats": 5, "groups": [3, 2], "moquette": "red", "confidence": "measured", "ref": "N4-01"},
     {"kind": "long", "side": "sea", "z": [7.32, 9.5], "seats": 5, "groups": [3, 2], "moquette": "red", "confidence": "measured", "ref": "N4-01"},
     {
@@ -364,16 +322,7 @@
      "confidence": "measured",
      "ref": "N3, N4-04, N4-05, N6-14"
     },
-    {
-     "kind": "long",
-     "side": "sea",
-     "z": [-9.5, -7.32],
-     "seats": 5,
-     "groups": [2, 3],
-     "moquette": "priority",
-     "confidence": "measured",
-     "ref": "N3, N4-04, N4-05, N6-14"
-    }
+    {"kind": "long", "side": "sea", "z": [-9.5, -7.32], "seats": 5, "groups": [2, 3], "moquette": "priority", "confidence": "measured", "ref": "N3, N4-04, N4-05, N6-14"}
    ],
    "seatTotal": 64,
    "items": [],
@@ -411,36 +360,9 @@
    "cab": "rear",
    "interior": {"z": [-8.25, 9.5]},
    "seats": [
-    {
-     "kind": "long",
-     "side": "mountain",
-     "z": [0.82, 5.68],
-     "seats": 11,
-     "groups": [4, 3, 4],
-     "moquette": "red",
-     "confidence": "measured",
-     "ref": "N2, N3, N4-01, N6-12"
-    },
-    {
-     "kind": "long",
-     "side": "sea",
-     "z": [0.82, 5.68],
-     "seats": 11,
-     "groups": [4, 3, 4],
-     "moquette": "red",
-     "confidence": "measured",
-     "ref": "N2, N3, N4-01, N6-12"
-    },
-    {
-     "kind": "long",
-     "side": "sea",
-     "z": [-5.68, -0.82],
-     "seats": 11,
-     "groups": [4, 3, 4],
-     "moquette": "red",
-     "confidence": "measured",
-     "ref": "N2, N3, N4-01, N6-12"
-    },
+    {"kind": "long", "side": "mountain", "z": [0.82, 5.68], "seats": 11, "groups": [4, 3, 4], "moquette": "red", "confidence": "measured", "ref": "N2, N3, N4-01, N6-12"},
+    {"kind": "long", "side": "sea", "z": [0.82, 5.68], "seats": 11, "groups": [4, 3, 4], "moquette": "red", "confidence": "measured", "ref": "N2, N3, N4-01, N6-12"},
+    {"kind": "long", "side": "sea", "z": [-5.68, -0.82], "seats": 11, "groups": [4, 3, 4], "moquette": "red", "confidence": "measured", "ref": "N2, N3, N4-01, N6-12"},
     {
      "kind": "long",
      "side": "mountain",
@@ -451,26 +373,8 @@
      "confidence": "measured",
      "ref": "N4-08, N5-11, N5-12, N6-16"
     },
-    {
-     "kind": "long",
-     "side": "sea",
-     "z": [-8.25, -7.32],
-     "seats": 2,
-     "groups": [2],
-     "moquette": "priority",
-     "confidence": "measured",
-     "ref": "N4-08, N5-11, N5-12, N6-16"
-    },
-    {
-     "kind": "long",
-     "side": "mountain",
-     "z": [-4.36, -0.82],
-     "seats": 8,
-     "groups": [4, 4],
-     "moquette": "red",
-     "confidence": "measured",
-     "ref": "W1, N4-06, N5-03, N5-04"
-    },
+    {"kind": "long", "side": "sea", "z": [-8.25, -7.32], "seats": 2, "groups": [2], "moquette": "priority", "confidence": "measured", "ref": "N4-08, N5-11, N5-12, N6-16"},
+    {"kind": "long", "side": "mountain", "z": [-4.36, -0.82], "seats": 8, "groups": [4, 4], "moquette": "red", "confidence": "measured", "ref": "W1, N4-06, N5-03, N5-04"},
     {"kind": "long", "side": "mountain", "z": [7.32, 8.245], "seats": 2, "groups": [2], "moquette": "red", "confidence": "measured", "ref": "N4-07"},
     {"kind": "long", "side": "sea", "z": [7.32, 8.645], "seats": 3, "groups": [3], "moquette": "red", "confidence": "measured", "ref": "N7d, N4-03"},
     {
@@ -488,36 +392,21 @@
    ],
    "seatTotal": 52,
    "items": [
-    {"id": "wheelchair", "label": "車椅子スペース", "side": "mountain", "z": [-5.68, -4.63], "confidence": "measured", "ref": "W1, N4-06, N5-03"},
+    {"id": "wheelchair", "label": "車椅子スペース", "side": "mountain", "z": [-5.68, -4.63], "confidence": "measured", "ref": "W1, N9, N4-06, N5-03"},
     {
      "id": "heater",
      "label": "暖房器 (上に手すり)",
      "side": "mountain",
-     "z": [-5.52, -4.63],
-     "x": [1.27, 1.42],
-     "yTop": 1.72,
+     "z": [-5.7, -4.63],
+     "x": [1.26, 1.4],
+     "yTop": 1.845,
      "confidence": "measured",
-     "ref": "N4-06, N5-03, N5-05, N7e"
+     "ref": "N9, N4-06, N5-03",
+     "frontTopY": 1.77,
+     "rail": {"y": 1.96, "x": 1.3}
     },
-    {
-     "id": "ladder",
-     "label": "避難用はしご箱",
-     "side": "mountain",
-     "z": [-4.63, -4.44],
-     "x": [0.68, 1.36],
-     "yTop": 1.96,
-     "confidence": "measured",
-     "ref": "N4-06, N5-03"
-    },
-    {
-     "id": "cabinet_wall",
-     "label": "機器箱の壁 (広告枠、点検ぶた、消火器の空き枠)",
-     "side": "mountain",
-     "z": [8.245, 8.3],
-     "x": [0.5, 1.42],
-     "confidence": "measured",
-     "ref": "N4-07"
-    },
+    {"id": "ladder", "label": "避難用はしご箱", "side": "mountain", "z": [-4.63, -4.44], "x": [0.68, 1.36], "yTop": 1.96, "confidence": "measured", "ref": "N4-06, N5-03"},
+    {"id": "cabinet_wall", "label": "機器箱の壁 (広告枠、点検ぶた、消火器の空き枠)", "side": "mountain", "z": [8.245, 8.3], "x": [0.5, 1.42], "confidence": "measured", "ref": "N4-07"},
     {
      "id": "toilet",
      "label": "便所 (扉は閉めきり、内部は作らない)",
@@ -565,5 +454,17 @@
    }
   }
  },
- "seatCheck": {"ref": "W1 の車両定員 (ロングシート車: クモハ 58、中間車 64、制御車 55)", "kuhaBeforeWheelchairSpace": 55, "note": "写真から数えた席数はクモハ 58、モハ・サハ 64、クハ 52 (車椅子スペース設置で3席減) で一致"}
+ "seatCheck": {"ref": "W1 の車両定員 (ロングシート車: クモハ 58、中間車 64、制御車 55)", "kuhaBeforeWheelchairSpace": 55, "note": "写真から数えた席数はクモハ 58、モハ・サハ 64、クハ 52 (車椅子スペース設置で3席減) で一致"},
+ "windowUnit": {
+  "value": {"small": {"half": 0.305, "y": [1.985, 2.925]}, "coverY": [2.945, 3.015], "coverHalfMargin": 0.0},
+  "confidence": "measured",
+  "ref": "N9",
+  "note": "小窓の枠板と、その上の日よけの箱"
+ },
+ "stickers": {
+  "value": {"emergency": {"fromDoor": -0.93, "y": [2.67, 2.875], "width": 0.096}, "wheelchair": {"fromDoor": 1.73, "y": [2.5, 2.583], "pramY": [2.432, 2.497], "width": 0.082}},
+  "confidence": "measured",
+  "ref": "N9"
+ },
+ "refNote": "N9 = Wikimedia Commons の車椅子スペースの写真 (クハ210-5300番台、2023年2月)。扉3の山側を正面から写したもの"
 }

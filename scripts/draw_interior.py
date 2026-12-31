@@ -175,7 +175,7 @@ def ceiling(sh, car, ox, oy, k, big):
     for s in (1, -1):
         r = 'mountain' if s > 0 else 'sea'
         lim = 8.25 if toilet and s > 0 else b
-        sh.line(X(a), Y(s * val(S['slotHalf'])), X(lim), Y(s * val(S['slotHalf'])), '#111', 2.5)
+        sh.line(X(a), Y(s * val(S['slotHalf'])[1]), X(lim), Y(s * val(S['slotHalf'])[1]), '#111', 2.5)
         for z in c['lamps']:
             if not (toilet and s > 0 and z > 7):
                 sh.rect(X(z - .6), Y(s * val(S['lamp']['half']) + .035), 1.2 * k, .07 * k, '#fff4a8', '#8a7a10', 1.2)
